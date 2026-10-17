@@ -1,0 +1,12 @@
+-- WorkImageRef.createdAt 列名映射对齐（纯 schema 变更，零 DDL）
+--
+-- 背景（2026-10-17 迁移漂移排查）：
+--   20261002180000_add_gallery_pipeline 实勘建表 DDL 中该列为 snake "created_at"，
+--   而 schema.prisma 的 createdAt 字段没有 @map → Prisma 按 camelCase 生成 "createdAt"，
+--   与库列不符。当前运行期两处查询（asset.service.ts groupBy/count）均不触碰该列，
+--   故未爆雷；但任何未来的 select/orderBy { createdAt } 都会 42703 column does not exist。
+--   这与历史 User.wxOpenid（camelCase 库列 vs @map wx_openid）是同一类坑。
+--
+-- 修法：schema 补 @map("created_at")，与迁移实勘 DDL、新环境 migrate deploy 的现实逐字对齐。
+-- 本地库列名本就正确 → 本迁移不执行任何 DDL（注释即全部内容），仅把该 schema 状态记入 migrate 历史，
+-- 避免「schema 领先 migrations」的二次漂移。

@@ -46572,6 +46572,7 @@ export namespace Prisma {
     description: string | null
     scene: string | null
     sortOrder: number | null
+    projectId: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -46583,6 +46584,7 @@ export namespace Prisma {
     description: string | null
     scene: string | null
     sortOrder: number | null
+    projectId: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -46594,6 +46596,7 @@ export namespace Prisma {
     description: number
     scene: number
     sortOrder: number
+    projectId: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -46615,6 +46618,7 @@ export namespace Prisma {
     description?: true
     scene?: true
     sortOrder?: true
+    projectId?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -46626,6 +46630,7 @@ export namespace Prisma {
     description?: true
     scene?: true
     sortOrder?: true
+    projectId?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -46637,6 +46642,7 @@ export namespace Prisma {
     description?: true
     scene?: true
     sortOrder?: true
+    projectId?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -46735,6 +46741,7 @@ export namespace Prisma {
     description: string | null
     scene: string | null
     sortOrder: number
+    projectId: string | null
     createdAt: Date
     updatedAt: Date
     _count: MarketingGroupCountAggregateOutputType | null
@@ -46765,6 +46772,7 @@ export namespace Prisma {
     description?: boolean
     scene?: boolean
     sortOrder?: boolean
+    projectId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     members?: boolean | MarketingGroup$membersArgs<ExtArgs>
@@ -46778,6 +46786,7 @@ export namespace Prisma {
     description?: boolean
     scene?: boolean
     sortOrder?: boolean
+    projectId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["marketingGroup"]>
@@ -46789,6 +46798,7 @@ export namespace Prisma {
     description?: boolean
     scene?: boolean
     sortOrder?: boolean
+    projectId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
@@ -46811,6 +46821,7 @@ export namespace Prisma {
       description: string | null
       scene: string | null
       sortOrder: number
+      projectId: string | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["marketingGroup"]>
@@ -47213,6 +47224,7 @@ export namespace Prisma {
     readonly description: FieldRef<"MarketingGroup", 'String'>
     readonly scene: FieldRef<"MarketingGroup", 'String'>
     readonly sortOrder: FieldRef<"MarketingGroup", 'Int'>
+    readonly projectId: FieldRef<"MarketingGroup", 'String'>
     readonly createdAt: FieldRef<"MarketingGroup", 'DateTime'>
     readonly updatedAt: FieldRef<"MarketingGroup", 'DateTime'>
   }
@@ -49304,6 +49316,7 @@ export namespace Prisma {
     description: 'description',
     scene: 'scene',
     sortOrder: 'sortOrder',
+    projectId: 'projectId',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -53377,6 +53390,7 @@ export namespace Prisma {
     description?: StringNullableFilter<"MarketingGroup"> | string | null
     scene?: StringNullableFilter<"MarketingGroup"> | string | null
     sortOrder?: IntFilter<"MarketingGroup"> | number
+    projectId?: StringNullableFilter<"MarketingGroup"> | string | null
     createdAt?: DateTimeFilter<"MarketingGroup"> | Date | string
     updatedAt?: DateTimeFilter<"MarketingGroup"> | Date | string
     members?: MarketingGroupMemberListRelationFilter
@@ -53389,6 +53403,7 @@ export namespace Prisma {
     description?: SortOrderInput | SortOrder
     scene?: SortOrderInput | SortOrder
     sortOrder?: SortOrder
+    projectId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     members?: MarketingGroupMemberOrderByRelationAggregateInput
@@ -53404,6 +53419,7 @@ export namespace Prisma {
     description?: StringNullableFilter<"MarketingGroup"> | string | null
     scene?: StringNullableFilter<"MarketingGroup"> | string | null
     sortOrder?: IntFilter<"MarketingGroup"> | number
+    projectId?: StringNullableFilter<"MarketingGroup"> | string | null
     createdAt?: DateTimeFilter<"MarketingGroup"> | Date | string
     updatedAt?: DateTimeFilter<"MarketingGroup"> | Date | string
     members?: MarketingGroupMemberListRelationFilter
@@ -53416,6 +53432,7 @@ export namespace Prisma {
     description?: SortOrderInput | SortOrder
     scene?: SortOrderInput | SortOrder
     sortOrder?: SortOrder
+    projectId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: MarketingGroupCountOrderByAggregateInput
@@ -53435,6 +53452,7 @@ export namespace Prisma {
     description?: StringNullableWithAggregatesFilter<"MarketingGroup"> | string | null
     scene?: StringNullableWithAggregatesFilter<"MarketingGroup"> | string | null
     sortOrder?: IntWithAggregatesFilter<"MarketingGroup"> | number
+    projectId?: StringNullableWithAggregatesFilter<"MarketingGroup"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"MarketingGroup"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"MarketingGroup"> | Date | string
   }
@@ -57873,6 +57891,7 @@ export namespace Prisma {
     description?: string | null
     scene?: string | null
     sortOrder?: number
+    projectId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     members?: MarketingGroupMemberCreateNestedManyWithoutGroupInput
@@ -57885,6 +57904,7 @@ export namespace Prisma {
     description?: string | null
     scene?: string | null
     sortOrder?: number
+    projectId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     members?: MarketingGroupMemberUncheckedCreateNestedManyWithoutGroupInput
@@ -57897,6 +57917,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     scene?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
+    projectId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     members?: MarketingGroupMemberUpdateManyWithoutGroupNestedInput
@@ -57909,6 +57930,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     scene?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
+    projectId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     members?: MarketingGroupMemberUncheckedUpdateManyWithoutGroupNestedInput
@@ -57921,6 +57943,7 @@ export namespace Prisma {
     description?: string | null
     scene?: string | null
     sortOrder?: number
+    projectId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -57932,6 +57955,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     scene?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
+    projectId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -57943,6 +57967,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     scene?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
+    projectId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -60830,6 +60855,7 @@ export namespace Prisma {
     description?: SortOrder
     scene?: SortOrder
     sortOrder?: SortOrder
+    projectId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -60845,6 +60871,7 @@ export namespace Prisma {
     description?: SortOrder
     scene?: SortOrder
     sortOrder?: SortOrder
+    projectId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -60856,6 +60883,7 @@ export namespace Prisma {
     description?: SortOrder
     scene?: SortOrder
     sortOrder?: SortOrder
+    projectId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -72589,6 +72617,7 @@ export namespace Prisma {
     description?: string | null
     scene?: string | null
     sortOrder?: number
+    projectId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -72600,6 +72629,7 @@ export namespace Prisma {
     description?: string | null
     scene?: string | null
     sortOrder?: number
+    projectId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -72627,6 +72657,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     scene?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
+    projectId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -72638,6 +72669,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     scene?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
+    projectId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }

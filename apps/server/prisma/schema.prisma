@@ -319,7 +319,9 @@ model WorkImageRef {
   usage   String   @default("decor") // cover | decor
   crop    Json?    // {x,y,w,h,rotation,scale,zoom}
   zIndex  Int      @default(0) @map("z_index")
-  createdAt DateTime @default(now())
+  // @map 对齐 20261002180000_add_gallery_pipeline 迁移实勘 DDL（该列建为 snake created_at）：
+  // 缺 @map 时 Prisma 按 camelCase 生成 "createdAt"，与库列不符 → 任何 select/orderBy createdAt 必 42703（潜伏漂移，2026-10-17 修复）
+  createdAt DateTime @default(now()) @map("created_at")
 
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 

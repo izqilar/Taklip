@@ -738,6 +738,7 @@ exports.Prisma.MarketingGroupScalarFieldEnum = {
   description: 'description',
   scene: 'scene',
   sortOrder: 'sortOrder',
+  projectId: 'projectId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
