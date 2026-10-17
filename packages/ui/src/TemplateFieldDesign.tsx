@@ -71,7 +71,15 @@ const arr = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-const KEY_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+/**
+ * 字段 key 命名规范：**小写字母开头**，仅含小写字母/数字/下划线。
+ *
+ * 2026-10-17 由 `/^[a-zA-Z][a-zA-Z0-9_]*$/` 收紧而来。原因：旧规则允许大写开头，
+ * 与 packages/core/src/schema.ts:152 的文档规范、VariablePanel.tsx:119 的重命名守卫
+ * （均为 `^[a-z][a-z0-9_]*$`）三方不一致，正是 `Gentleman`/`Male` 这类大写歧义键的成因。
+ * 现三处口径统一，从源头阻止新歧义键产生。
+ */
+const KEY_RE = /^[a-z][a-z0-9_]*$/;
 
 /** 本地校验，给出首条错误原因（与后端 saveFieldDesign 口径一致） */
 function validateLocal(fields: GuestFieldDef[], lockFirst: boolean): string | null {
@@ -79,7 +87,7 @@ function validateLocal(fields: GuestFieldDef[], lockFirst: boolean): string | nu
   const seen = new Set<string>();
   for (let i = 0; i < fields.length; i++) {
     const f = fields[i];
-    if (!KEY_RE.test(f.key)) return `第 ${i + 1} 行字段 key 须以字母开头、仅含字母数字下划线`;
+    if (!KEY_RE.test(f.key)) return `第 ${i + 1} 行字段 key 须以小写字母开头、仅含小写字母数字下划线`;
     if (seen.has(f.key)) return `字段 key「${f.key}」重复`;
     if (!f.label.trim()) return `字段「${f.key}」中文表头必填`;
     seen.add(f.key);

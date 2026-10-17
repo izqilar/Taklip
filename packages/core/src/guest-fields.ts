@@ -77,12 +77,69 @@ export const GUEST_FIELD_KEYS: readonly string[] = GUEST_FIELD_DEFS.map((d) => d
 export const getGuestFieldDef = (key: string): GuestFieldDef | undefined => DEF_BY_KEY[key];
 
 /**
+ * 婚礼新人姓名「旧键 → 标准键」别名表（2026-10-17 全量迁移后仅作**读时兜底**）。
+ *
+ * 背景：系统内曾长期存在 12 个互不相通的婚礼新人姓名键（`Gentleman`/`gentleman`/
+ * `guest_husband`/`ext_husband`/`d_h`/`Male` 等），已一次性迁移为 `husband_name`/`wife_name`
+ * （见 `docs/歧义键名统一-实施文档.md`）。
+ *
+ * 用途：**只做读时兼容，不做写时拒绝**。写路径一律以新键落库；本表仅防御
+ * ① 迁移漏项 ② 外部脚本/历史接口 payload 直接写库 ③ 用户粘贴旧格式数据。
+ * 新增字段时**不要**往这里加条目——这里是历史债务清单，不是扩展点。
+ */
+export const GUEST_FIELD_KEY_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  Gentleman: 'husband_name',
+  Gentlewoman: 'wife_name',
+  gentleman: 'husband_name',
+  gentlewoman: 'wife_name',
+  guest_husband: 'husband_name',
+  guest_wife: 'wife_name',
+  ext_husband: 'husband_name',
+  ext_wife: 'wife_name',
+  d_h: 'husband_name',
+  d_w: 'wife_name',
+  Male: 'husband_name',
+  Female: 'wife_name',
+});
+
+/** 旧键 → 标准键；非旧键原样返回 */
+export const canonicalGuestFieldKey = (key: string): string => GUEST_FIELD_KEY_ALIASES[key] ?? key;
+
+/** 标准键 → 指向它的旧键列表（由 GUEST_FIELD_KEY_ALIASES 反推，供取值兜底） */
+const OLD_KEYS_BY_STANDARD: Record<string, string[]> = (() => {
+  const acc: Record<string, string[]> = {};
+  for (const [oldKey, stdKey] of Object.entries(GUEST_FIELD_KEY_ALIASES)) {
+    (acc[stdKey] ??= []).push(oldKey);
+  }
+  return acc;
+})();
+
+/**
+ * 从 input 中取字段值，依次尝试：标准 key → 指向该标准键的旧键别名 → 中文表头。
+ * 三级兜底顺序不可调换：标准 key 优先，保证迁移后的数据不被旧键覆盖。
+ */
+function pickFieldValue(
+  input: Record<string, unknown>,
+  key: string,
+  label: string,
+): unknown {
+  if (input == null) return undefined;
+  const direct = input[key];
+  if (direct != null && direct !== '') return direct;
+  for (const oldKey of OLD_KEYS_BY_STANDARD[key] ?? []) {
+    const v = input[oldKey];
+    if (v != null && v !== '') return v;
+  }
+  return input[label];
+}
+
+/**
  * 名单列定义归一化（供批量生成「人员名单」弹窗表头/取数）。
  *
  * 服务端 `listRecords` 响应带回 `columnDefs`（名单创建时快照的模板字段数组，
- * 例如婚礼模板为 `[{key:'ext_husband'},{key:'ext_wife'}]`）。弹窗必须据此渲染列，
+ * 例如婚礼模板为 `[{key:'husband_name'},{key:'wife_name'}]`）。弹窗必须据此渲染列，
  * 而不能硬编码 `GUEST_FIELD_DEFS` —— 否则像婚礼这类「首列非 guest_name」的模板，
- * 名单数据以 `ext_*` 为键，而标准前 5 列（姓名/称谓/性别/单位/桌号）全空 → 整列空白。
+ * 名单数据以 `husband_name`/`wife_name` 为键，而标准前 5 列（姓名/称谓/性别/单位/桌号）全空 → 整列空白。
  *
  * 为空 / 非数组时回落到标准前 5 列，保证历史或异常数据仍有可用表头。
  */
@@ -95,7 +152,7 @@ export function toColumnDefs(input: unknown): GuestFieldDef[] {
  * 从名单记录的实际数据键推导列定义（供 `columnDefs` 缺失/为空时兜底）。
  *
  * 场景：名单创建时未带模板（或模板无字段），`listRecords` 返回的 `columnDefs` 为空对象，
- * 此时不能再硬编码 `GUEST_FIELD_DEFS` —— 否则像婚礼这类以 `ext_husband/ext_wife` 为键的名单
+ * 此时不能再硬编码 `GUEST_FIELD_DEFS` —— 否则像婚礼这类以 `husband_name`/`wife_name` 为键的名单
  * 会被渲染成「姓名/称谓/性别/单位/桌号」全空白列。
  *
  * 取值规则：取所有记录 data 键的并集；标准 key 用中文表头，自定义 `ext_*` key 用 key 本身作表头，
@@ -143,9 +200,8 @@ export function normalizeGuestData(
 ): GuestData {
   const out: GuestData = {};
   for (const def of defs) {
-    const raw: unknown = input?.[def.key];
-    // 未登记列：按「中文表头 → key」兜底再找一次，兼容用户用中文表头导入
-    const rawVal: unknown = raw ?? input?.[def.label];
+    // 取值三级兜底：标准 key → 旧键别名（GUEST_FIELD_KEY_ALIASES）→ 中文表头
+    const rawVal: unknown = pickFieldValue(input, def.key, def.label);
     let v = typeof rawVal === 'string' ? rawVal : rawVal == null ? '' : String(rawVal);
     v = v.trim();
     if (def.key === 'gender' && v) v = v.toUpperCase();

@@ -7,12 +7,16 @@
  *     故 `npm run seed` / `npx prisma db seed` 也会一并播种（幂等 upsert by id）。
  *
  * 三套系统模板（ownerType=SYSTEM, isSystem=true）：
- *   ① 简易宾客模板：男宾客、女宾客（均为文本，非必填；每行可录入多位夫妻姓名）
+ *   ① 简易宾客模板：新郎姓名、新娘姓名（均为文本，非必填；每行可录入多位夫妻姓名）
  *   ② 婚礼请柬诚邀模板：丈夫姓名(必填)、夫人姓名(必填)、桌号、手机号、微信号、地址、备注
  *   ③ 通用诚邀模板：沿用系统现有 8 字段（姓名/称谓/性别/单位/桌号/手机号/地址/备注）
  *
  * 注：字段定义在此内联，避免对 @h5design/core 构建产物的依赖；与
  * packages/core/src/guest-fields.ts 的 GUEST_FIELD_DEFS 保持一致。
+ *
+ * 键名规范（2026-10-17 统一）：婚礼新人姓名一律用 `husband_name` / `wife_name`，
+ * 历史歧义键（gentleman/Gentleman/guest_husband/ext_husband/d_h/Male 等）已全量迁移，
+ * 读取侧兼容见 packages/core/src/guest-fields.ts 的 GUEST_FIELD_KEY_ALIASES。
  */
 import { PrismaClient } from './prisma-client';
 
@@ -28,10 +32,10 @@ type FieldDef = {
   example: string;
 };
 
-/** ③ 简易宾客模板字段：仅男宾客 / 女宾客两列，文本类型，非必填 */
+/** ③ 简易宾客模板字段：新郎姓名 / 新娘姓名两列，文本类型，非必填（2026-10-17 由 gentleman/gentlewoman 统一） */
 const SIMPLE_GUEST_FIELDS: FieldDef[] = [
-  { key: 'gentleman', label: '男宾客', type: 'string', required: false, maxLen: 200, example: '张三、李四' },
-  { key: 'gentlewoman', label: '女宾客', type: 'string', required: false, maxLen: 200, example: '张三夫人、李四夫人' },
+  { key: 'husband_name', label: '新郎姓名', type: 'string', required: false, maxLen: 200, example: '张三、李四' },
+  { key: 'wife_name', label: '新娘姓名', type: 'string', required: false, maxLen: 200, example: '张三夫人、李四夫人' },
 ];
 
 /** ② 通用诚邀模板字段（与 GUEST_FIELD_DEFS 一致） */

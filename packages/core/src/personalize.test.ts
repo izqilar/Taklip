@@ -165,6 +165,49 @@ test('归一化：空串→null、去空格、未登记列被忽略', () => {
   assert.equal(Object.keys(d).length, 8, '输出恒为已登记字段集合');
 });
 
+/* ───────── 2026-10-17 婚礼新人姓名旧键 → husband_name / wife_name 读时兼容 ───────── */
+
+const WEDDING_DEFS = [
+  { key: 'husband_name', label: '丈夫姓名', type: 'string' as const, required: true, example: '张伟' },
+  { key: 'wife_name', label: '夫人姓名', type: 'string' as const, required: true, example: '李娜' },
+];
+
+test('旧键别名：12 个历史歧义键均能归一到 husband_name / wife_name', () => {
+  const cases: [string, string][] = [
+    ['Gentleman', 'husband_name'], ['Gentlewoman', 'wife_name'],
+    ['gentleman', 'husband_name'], ['gentlewoman', 'wife_name'],
+    ['guest_husband', 'husband_name'], ['guest_wife', 'wife_name'],
+    ['ext_husband', 'husband_name'], ['ext_wife', 'wife_name'],
+    ['d_h', 'husband_name'], ['d_w', 'wife_name'],
+    ['Male', 'husband_name'], ['Female', 'wife_name'],
+  ];
+  for (const [oldKey, expectKey] of cases) {
+    const d = normalizeGuestData({ [oldKey]: '测试值' }, WEDDING_DEFS);
+    assert.equal(d[expectKey], '测试值', `旧键 ${oldKey} 应归一到 ${expectKey}`);
+    assert.ok(!(oldKey in d), `旧键 ${oldKey} 不应残留在输出中`);
+    assert.equal(Object.keys(d).length, 2, '输出恒为 defs 键集合');
+  }
+});
+
+test('旧键别名：标准 key 优先于旧键，不被覆盖', () => {
+  const d = normalizeGuestData(
+    { husband_name: '标准值', Gentleman: '旧值', wife_name: '标准妻', Female: '旧妻' },
+    WEDDING_DEFS,
+  );
+  assert.equal(d.husband_name, '标准值', '标准 key 优先，旧键不得覆盖');
+  assert.equal(d.wife_name, '标准妻');
+});
+
+test('旧键别名：中文表头兜底仍然有效', () => {
+  const d = normalizeGuestData({ 丈夫姓名: '表头值' }, WEDDING_DEFS);
+  assert.equal(d.husband_name, '表头值');
+});
+
+test('旧键别名：空值不拦截后续兜底', () => {
+  const d = normalizeGuestData({ Gentleman: '', 丈夫姓名: '表头值' }, WEDDING_DEFS);
+  assert.equal(d.husband_name, '表头值', '旧键空串应继续向中文表头兜底');
+});
+
 /* ───────── 方案 S1 · ElementBinding 扩展（fallback / D2 隐藏 / 设计态样例） ───────── */
 
 const elOf = (p: Project, id: string) => {
