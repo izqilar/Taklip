@@ -199,7 +199,7 @@ export default function WebTemplateFieldDesign() {
     <div className="p-4">
       <div className="mb-4 flex items-end gap-2">
         <h2 className="mr-auto text-lg font-semibold text-gray-800">
-          {t('common:userCenter.menu.fieldDesign', { defaultValue: '模板字段设计' })}
+          {t('common:userCenter.menu.fieldDesign', { defaultValue: '名单模板' })}
         </h2>
         <button
           onClick={() => { setNewName(''); setMode('new'); }}

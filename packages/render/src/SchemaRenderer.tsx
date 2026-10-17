@@ -1477,6 +1477,11 @@ function AnimatedPage({ page, width, height, animated = true, animationPlayer = 
   const useSeparateBgImageLayer =
     !!page.backgroundImage && bgOpacity != null && bgOpacity < 1;
 
+  // ★ 页面背景合成基准与编辑器画布对齐（编辑器外层恒为白色 bg-white）：
+  // 半透明背景色（如 rgba(255,172,197,0.17)）若直接挂在容器上，宿主深色外底
+  // （发布页 bg-gray-950 / 暗色主题）会透出来 → 整页发黑、深色文字不可读。
+  // 改为容器恒垫纯白（同时保留「导出不出透明底」的保证），页面背景色/背景图
+  // 独立成层叠加在白色之上、内容元素之下 —— 编辑器 / 预览 / 发布三端同一视觉。
   return (
     <div
       ref={containerRef}
@@ -1488,19 +1493,32 @@ function AnimatedPage({ page, width, height, animated = true, animationPlayer = 
         // 强制本容器成为独立层叠上下文，使任意 z-index（含 0）的元素
         // 始终绘制在页面背景之上，避免「置底」对象被背景盖住。
         isolation: 'isolate',
-        // 页面未设置背景色时默认纯白，避免导出图片/视频出现透明底
-        backgroundColor: page.background ? rgbaToCss(parseCssColor(page.background)) : '#ffffff',
-        backgroundImage:
-          page.backgroundImage && !useSeparateBgImageLayer
-            ? safeBackgroundImage(page.backgroundImage)
-            : undefined,
-        backgroundSize: page.backgroundSize ?? 'contain',
-        backgroundRepeat: page.backgroundRepeat ?? 'no-repeat',
-        backgroundPosition: 'center',
+        // 白色垫底：半透明页面背景的合成基准（与编辑器画布白色外底一致）
+        backgroundColor: '#ffffff',
         overflow: 'hidden',
       }}
     >
-      {/* 背景图独立层：位于背景色之上、内容元素之下（首个绝对定位子节点，DOM 序靠前） */}
+      {/* 页面背景层：背景色（可半透明）+ 背景图（非独立透明度时）同层，
+          位于白色垫底之上、内容元素之下（首个绝对定位子节点，DOM 序靠前） */}
+      {(!!page.background || (!!page.backgroundImage && !useSeparateBgImageLayer)) && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            backgroundColor: page.background ? rgbaToCss(parseCssColor(page.background)) : undefined,
+            backgroundImage:
+              page.backgroundImage && !useSeparateBgImageLayer
+                ? safeBackgroundImage(page.backgroundImage)
+                : undefined,
+            backgroundSize: page.backgroundSize ?? 'contain',
+            backgroundRepeat: page.backgroundRepeat ?? 'no-repeat',
+            backgroundPosition: 'center',
+          }}
+        />
+      )}
+      {/* 背景图独立层：位于背景色层之上、内容元素之下（背景色需单独透明度时启用） */}
       {useSeparateBgImageLayer && (
         <div
           style={{

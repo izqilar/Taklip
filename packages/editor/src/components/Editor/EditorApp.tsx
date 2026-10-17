@@ -3,6 +3,7 @@
  * 顶部功能区 + 左侧页面/图层面板 + 中间画布 + 右侧属性面板
  */
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useThemeMode } from '../../theme';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toCanvas } from 'html-to-image';
@@ -343,22 +344,8 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
   const { t } = useTranslation(['common', 'editor', 'errors']);
   const navigate = useNavigate();
 
-  // ── 编辑器主题：浅色/深色，持久化到 localStorage，同步到根节点 class="dark" ──
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('editor.theme') === 'dark';
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem('editor.theme', isDark ? 'dark' : 'light');
-    } catch {
-      /* 忽略持久化失败 */
-    }
-    document.documentElement.classList.toggle('dark', isDark);
-  }, [isDark]);
+  // ── 编辑器主题：浅色/深色（共享模块：web 与运营端 admin 共用同一套实现）──
+  const [isDark, toggleTheme] = useThemeMode();
 
   const title = useEditorStore((s) => s.project.title);
   const setProjectTitle = useEditorStore((s) => s.setProjectTitle);
@@ -1187,7 +1174,7 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
           )}
           {/* 主题切换：浅色显示 sun、深色显示 moon，实时跟随当前主题 */}
           <button
-            onClick={() => setIsDark((v) => !v)}
+            onClick={toggleTheme}
             title={isDark ? t('editor:toolbar.lightMode', { defaultValue: '切换为浅色主题' }) : t('editor:toolbar.darkMode', { defaultValue: '切换为深色主题' })}
             aria-label={isDark ? t('editor:toolbar.lightMode', { defaultValue: '切换为浅色主题' }) : t('editor:toolbar.darkMode', { defaultValue: '切换为深色主题' })}
             className="flex items-center justify-center rounded p-2 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"

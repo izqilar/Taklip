@@ -175,7 +175,7 @@ export default function UserGuestLists() {
   return (
     <div className="p-4">
       <h2 className="mb-4 text-lg font-semibold text-gray-800">
-        {t('common:userCenter.menu.guestLists', { defaultValue: '诚邀名单制作' })}
+        {t('common:userCenter.menu.guestLists', { defaultValue: '宾客名单' })}
       </h2>
 
       {/*

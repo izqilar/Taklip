@@ -944,7 +944,7 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
 
   return (
     <div style={{ padding: 16 }}>
-      <h2 style={{ margin: '0 0 16px', fontSize: 18, fontWeight: 600, color: C.ink1 }}>请柬批量生成</h2>
+      <h2 style={{ margin: '0 0 16px', fontSize: 18, fontWeight: 600, color: C.ink1 }}>批量生成</h2>
 
       {error && (
         <div style={{ marginBottom: 12, borderRadius: 4, background: C.errBg, padding: '8px 12px', fontSize: 12, color: C.err }}>

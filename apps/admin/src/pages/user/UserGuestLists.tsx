@@ -235,7 +235,7 @@ export default function UserGuestLists() {
 
   return (
     <div style={{ padding: 16 }}>
-      <h2 style={{ margin: '0 0 16px', fontSize: 18, fontWeight: 600, color: C.ink1 }}>诚邀名单制作</h2>
+      <h2 style={{ margin: '0 0 16px', fontSize: 18, fontWeight: 600, color: C.ink1 }}>宾客名单</h2>
 
       {/*
         新建区：模板选择 → 文件格式 → 下载模板 → 名单名称 → 新建名单

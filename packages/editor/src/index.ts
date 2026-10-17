@@ -52,3 +52,15 @@ export * from './store/editorStore';
 
 // —— 元素注册 ——
 export * from './elements/registry';
+
+// —— 主题（web / 运营端 admin 共用同一套实现）——
+// 引入 @h5design/editor 即自动获得暗色样式（theme.ts 内 import editor-dark.css），
+// 故 web 与 admin 两端主题切换行为一致且均生效。
+export {
+  useThemeMode,
+  getThemeMode,
+  setThemeMode,
+  toggleThemeMode,
+  subscribeTheme,
+} from './theme';
+export type { ThemeMode } from './theme';

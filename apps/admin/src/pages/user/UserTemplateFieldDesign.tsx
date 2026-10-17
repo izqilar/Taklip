@@ -215,7 +215,7 @@ export default function UserTemplateFieldDesign() {
           lockFirstField={false}
           lockedKeys={[]}
           onSaved={() => setMode('list')}
-          labels={{ desc: '新建一套模板字段，保存后可在「诚邀名单制作」下载对应线下填写模板。' }}
+          labels={{ desc: '新建一套模板字段，保存后可在「宾客名单」下载对应线下填写模板。' }}
         />
       </div>
     );
@@ -267,7 +267,7 @@ export default function UserTemplateFieldDesign() {
     <div style={{ padding: 16 }}>
       <div style={{ marginBottom: 16, display: 'flex', alignItems: 'flex-end', gap: 8 }}>
         <h2 style={{ margin: 0, marginRight: 'auto', fontSize: 18, fontWeight: 600, color: C.ink1 }}>
-          模板字段设计
+          名单模板
         </h2>
         <button
           onClick={() => {

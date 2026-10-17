@@ -94,9 +94,9 @@ export type MenuGroupKey =
   | 'trade'
   | 'message'
   | 'personal'
-  | 'resourcecenter' // 资源中心（我的图库 + 我的作品；用户/代理商共用）
+  | 'resourcecenter' // 资源中心（代理商图库入口；用户图库已并入请柬事务中心）
   // ── 请柬事务中心（§18：与 web 端 USER_CENTER_NAV 同名的独立一级分组）──
-  | 'invitationcenter' // 模板字段设计 / 诚邀名单制作 / 请柬批量生成（用户视角专属，对齐 web 端三项）
+  | 'invitationcenter' // 我的图库 / 我的请柬 / 名单模板 / 宾客名单 / 批量生成（用户视角专属，对齐 web 端五项）
   // ── 服务商视角七组（原型 MENU.provider）──
   | 'databoard'
   | 'orderfulfill'
@@ -124,7 +124,7 @@ export const GROUP_ORDER: MenuGroupKey[] = [
   'ops',
   'regionops',
   'recruit',
-  // ── 用户视角分组顺序对齐 web 端 USER_CENTER_NAV：交易中心 → 资源中心 → 请柬事务中心 ──
+  // ── 用户视角分组顺序对齐 web 端 USER_CENTER_NAV：交易中心 → 请柬事务中心 ──
   'trade',
   'resourcecenter',
   'invitationcenter',
@@ -497,37 +497,44 @@ export const resources: ResourceProps[] = [
     meta: META('档期管理', 'provider', { group: 'orderfulfill', icon: <CalendarOutlined /> }),
   },
   // ── 服务与内容 ──
+  // ⚠️ 2026-10-17 调整：「我的图库 / 作品管理」已迁出本组，归入下方「请柬事务中心」(invitation)，
+  //    并按 web 端 USER_CENTER_NAV 的顺序与命名对齐（见 §18）。本组保留：我的客户 / 模板管理 / 服务管理。
   {
     name: 'sp/clients',
     list: '/sp/clients',
     meta: META('我的客户', 'provider', { group: 'servicecontent', icon: <BankOutlined /> }),
   },
+  // ── 请柬事务中心（§16.4 触发 B：服务商侧栏，组名与 web 端 USER_CENTER_NAV 分组同名）──
+  // ⚠️ 2026-10-17 与 web 端对齐（§18）：本组的**顺序与命名**严格镜像
+  //    apps/web/src/user/shared.tsx USER_CENTER_NAV 的「请柬事务中心」五项：
+  //        我的图库 → 我的请柬 → 名单模板 → 宾客名单 → 批量生成
+  //    「我的图库 / 作品管理」由 servicecontent 迁入，后者按 web 端命名改为「我的请柬」。
+  //    ⚠️ 只动 group + label：name / list 路由 / 页面 / 权限(action)一律不变。
+  //    「营销分组」为服务商专有能力（web 端 USER_CENTER_NAV 无对应项），故排在五项之后。
   {
     name: 'sp/gallery',
     list: '/sp/gallery',
-    meta: META('我的图库', 'provider', { group: 'servicecontent', icon: <FileImageOutlined /> }),
+    meta: META('我的图库', 'provider', { group: 'invitation', icon: <FileImageOutlined /> }),
   },
   {
     name: 'sp/works',
     list: '/sp/works',
-    meta: META('作品管理', 'provider', { group: 'servicecontent', icon: <FileImageOutlined /> }),
+    meta: META('我的请柬', 'provider', { group: 'invitation', icon: <FileImageOutlined /> }),
   },
-  // ── 请柬事务中心（§16.4 触发 B：服务商侧栏，组名与 web 端 USER_CENTER_NAV 分组同名；
-  //     顺序对齐 web：模板字段设计 → 宾客名单制作 → 请柬批量生成 → 营销分组）──
   {
     name: 'sp/invitations/fields',
     list: '/sp/invitations/fields',
-    meta: META('模板字段设计', 'provider', { group: 'invitation', icon: <ProfileOutlined /> }),
+    meta: META('名单模板', 'provider', { group: 'invitation', icon: <ProfileOutlined /> }),
   },
   {
     name: 'sp/invitations/lists',
     list: '/sp/invitations/lists',
-    meta: META('宾客名单制作', 'provider', { group: 'invitation', icon: <TeamOutlined /> }),
+    meta: META('宾客名单', 'provider', { group: 'invitation', icon: <TeamOutlined /> }),
   },
   {
     name: 'sp/invitations/generate',
     list: '/sp/invitations/generate',
-    meta: META('请柬批量生成', 'provider', { group: 'invitation', icon: <FileImageOutlined /> }),
+    meta: META('批量生成', 'provider', { group: 'invitation', icon: <FileImageOutlined /> }),
   },
   {
     name: 'sp/invitations/groups',
@@ -645,30 +652,30 @@ export const resources: ResourceProps[] = [
   {
     name: 'user/gallery',
     list: '/user/gallery',
-    meta: META('我的图库', 'user', { group: 'resourcecenter', icon: <FileImageOutlined /> }),
+    meta: META('我的图库', 'user', { group: 'invitationcenter', icon: <FileImageOutlined /> }),
   },
   {
     name: 'user/works',
     list: '/user/works',
-    meta: META('我的作品', 'user', { group: 'resourcecenter', icon: <FileImageOutlined /> }),
+    meta: META('我的请柬', 'user', { group: 'invitationcenter', icon: <FileImageOutlined /> }),
   },
   // ── 请柬事务中心（独立一级分组）：严格对齐 web 端 USER_CENTER_NAV 同名分组的三项 ──
-  // 基准：apps/web/src/user/shared.tsx USER_CENTER_NAV（顺序 模板字段设计 → 诚邀名单制作 → 请柬批量生成）
+  // 基准：apps/web/src/user/shared.tsx USER_CENTER_NAV（顺序 我的图库 → 我的请柬 → 名单模板 → 宾客名单 → 批量生成；资源中心已并入）
   // 运营端已原生实现，不再 iframe 内嵌 web 端；路由路径与 web 端逐一对齐。
   {
     name: 'user/invitations/fields',
     list: '/user/invitations/fields',
-    meta: META('模板字段设计', 'user', { group: 'invitationcenter', icon: <UnorderedListOutlined /> }),
+    meta: META('名单模板', 'user', { group: 'invitationcenter', icon: <UnorderedListOutlined /> }),
   },
   {
     name: 'user/invitations/lists',
     list: '/user/invitations/lists',
-    meta: META('诚邀名单制作', 'user', { group: 'invitationcenter', icon: <UserAddOutlined /> }),
+    meta: META('宾客名单', 'user', { group: 'invitationcenter', icon: <UserAddOutlined /> }),
   },
   {
     name: 'user/invitations/jobs',
     list: '/user/invitations/jobs',
-    meta: META('请柬批量生成', 'user', { group: 'invitationcenter', icon: <FileTextOutlined /> }),
+    meta: META('批量生成', 'user', { group: 'invitationcenter', icon: <FileTextOutlined /> }),
   },
   {
     name: 'user/reviews',

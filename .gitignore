@@ -66,6 +66,11 @@ scripts/e2e_*.mjs
 scripts/parity_*.mjs
 scripts/inspect_*.mjs
 scripts/_blank_full.png
+# table data dumps (guest PII) — local safety net only, never commit
+scripts/_backup_*/
+
+# scratch exports (design schema dumps / one-off probes)
+draft_schema.json
 scripts/out_*.png
 apps/server/e2e/_diag_*.cjs
 apps/web/parity-text.html

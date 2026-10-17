@@ -937,7 +937,7 @@ export default function InvitationJobs() {
   return (
     <div className="p-4">
       <h2 className="mb-4 text-lg font-semibold text-gray-800">
-        {t('common:userCenter.menu.invitationJobs', { defaultValue: '请柬批量生成' })}
+        {t('common:userCenter.menu.invitationJobs', { defaultValue: '批量生成' })}
       </h2>
 
       {error && <div className="mb-3 rounded bg-red-50 px-3 py-2 text-xs text-red-600">{error}</div>}

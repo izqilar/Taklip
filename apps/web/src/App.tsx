@@ -138,7 +138,7 @@ export default function App() {
             <Route path="notices/:id" element={<NoticeDetailPage />} />
             <Route path="notices/fill" element={<NoticeFillPage />} />
             <Route path="account" element={<UserAccount />} />
-            {/* 资源中心：我的图库（§2.2 终端用户图片管理） */}
+            {/* 请柬事务中心：我的图库（§2.2 终端用户图片管理，已并入请柬事务中心分组） */}
             <Route path="gallery" element={<UserGallery />} />
             {/* 批量请柬（§16.4 入口 A）：名单模板下载 / 导入 / 在线编辑 + 生成任务进度 */}
             <Route path="invitations/lists" element={<UserGuestLists />} />
