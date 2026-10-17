@@ -1091,11 +1091,16 @@ model MarketingGroup {
   description String?
   scene       String?  @map("scene")
   sortOrder   Int      @default(0) @map("sort_order")
+  // 与该分组 1:1 绑定的批量请柬项目（"按分组一键生成"的执行句柄）。
+  // 不设外键：BatchRenderProject 由 invitation 模块管理且可被清理，绑定关系由应用层维护。
+  // 语义：分组是"投放对象包"，项目是"投放结果/句柄"，二者不可混为成员（见策划文档 §2.5）。
+  projectId   String?  @map("project_id")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
   members     MarketingGroupMember[]
 
   @@index([providerId])
+  @@index([projectId])
 }
 
 model MarketingGroupMember {

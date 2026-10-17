@@ -670,7 +670,7 @@ export class InvitationService implements OnModuleInit {
         for (const r of rows) dataByRecordId[r.id] = (r.data ?? {}) as unknown as GuestData;
         // 保持子集顺序（而非 DB 返回顺序）
         recordIds = subset.filter((id) => dataByRecordId[id]);
-        if (!recordIds.length) throw err400('EMPTY_SELECTION', '勾选人员无有效姓名，无法渲染');
+        if (!recordIds.length) throw err400('EMPTY_SELECTION', '勾选人员不存在或已被删除');
       }
 
       // 跨名单所有权校验（B4）：目标 ids 可分布在多个名单，但每个都必须归属本作用域可见名单
@@ -1888,6 +1888,83 @@ export class InvitationService implements OnModuleInit {
       orphaned,
       superseded,
     };
+  }
+
+  /**
+   * 分组生成的字段预检（策划文档 §3.6 / 决策 9：放行+提示，只警告不阻断）。
+   *
+   * 三段式口径（缺一不可）：
+   *  ① 主：list.columnDefs；
+   *  ② 兜：columnDefs 为空 → 记录 data 并集推导（resolveListColumnDefs 已实现，36% 名单走此路）；
+   *  ③ 末：模板零变量定义 → PlaceholderRegistry（scope='record' 且 requiredDef=true，现仅 guest_name）。
+   *
+   * 绑定项目的 variableMapping / elementBindings 必须参与（opts 传入），
+   * 否则已自定义映射的分组会按原始变量 key 误报缺失。未绑定项目传空 opts（恒等映射）。
+   */
+  async precheckFields(
+    scope: OwnerScope,
+    templateId: string,
+    listIds: string[],
+    opts?: { variableMapping?: Record<string, string>; elementBindings?: ElementBindings },
+  ) {
+    const work = await this.mustGetOwnedTemplate(scope, templateId);
+    const base = ((work as { draftSchema?: unknown; schema?: unknown } | null)?.draftSchema ??
+      (work as { schema?: unknown } | null)?.schema) as unknown as Project | undefined;
+    const effectiveBase = opts?.elementBindings ? applyElementBindings(base, opts.elementBindings) : base;
+    const vars = collectBindings(effectiveBase);
+    const mapping = opts?.variableMapping ?? {};
+
+    // ③ 末位兜底：模板零变量定义时退回注册表 record 域必填项
+    const requiredKeys: { key: string; label: string }[] = vars.length
+      ? vars.map((v) => ({ key: mapping[v.key] ?? v.key, label: v.label || v.key }))
+      : (
+          await this.prisma.placeholderRegistry.findMany({
+            where: { scope: 'record', requiredDef: true },
+            select: { key: true, label: true },
+          })
+        ).map((r) => ({ key: r.key, label: r.label || r.key }));
+    const source: 'template' | 'registry' = vars.length ? 'template' : 'registry';
+
+    const lists: {
+      listId: string;
+      listName: string;
+      total: number;
+      missing: { key: string; label: string }[];
+      emptyHits: { key: string; label: string; rows: number }[];
+    }[] = [];
+    for (const listId of listIds) {
+      const list = await this.prisma.guestList.findFirst({
+        where: { id: listId, deletedAt: null },
+        select: { id: true, name: true, columnDefs: true },
+      });
+      if (!list) {
+        lists.push({ listId, listName: listId, total: 0, missing: [], emptyHits: [] });
+        continue;
+      }
+      const defs = await this.resolveListColumnDefs(list, listId);
+      const listKeys = new Set(defs.map((d) => d.key));
+      const rows = await this.prisma.guestRecord.findMany({
+        where: { listId, deletedAt: null },
+        select: { id: true, data: true },
+      });
+      const rowData = rows.map((r) => (r.data ?? {}) as unknown as GuestData);
+      const missing: { key: string; label: string }[] = [];
+      const emptyHits: { key: string; label: string; rows: number }[] = [];
+      for (const rk of requiredKeys) {
+        if (!listKeys.has(rk.key)) {
+          missing.push({ key: rk.key, label: rk.label });
+          continue;
+        }
+        let empty = 0;
+        for (const d of rowData) {
+          const val = (d as Record<string, unknown>)[rk.key];
+          if (val == null || val === '') empty += 1;
+        }
+        if (empty > 0) emptyHits.push({ key: rk.key, label: rk.label, rows: empty });
+      }
+      lists.push({ listId, listName: list.name, total: rowData.length, missing, emptyHits });
+    }
+    return { source, lists };
   }
 
   /** 生成期画布点选：返回模板可点选元素列表 + 预览 schema（D 方案） */

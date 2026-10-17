@@ -5,7 +5,7 @@ import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState } from '../components/common/EmptyState';
 import { T } from '../config/theme';
-import { useSubjectScope } from './user/invitationShared';
+import { ApiError, apiGet, useSubjectScope, type WorkItem } from './user/invitationShared';
 import {
   listGroups,
   getGroup,
@@ -15,10 +15,14 @@ import {
   addMembers,
   removeMembers,
   listCandidates,
+  generateFromGroup,
+  precheckGroupFields,
   type MarketingGroup,
   type GroupMember,
   type MemberType,
   type Candidate,
+  type GenerateGroupResult,
+  type PrecheckGroupResult,
 } from './marketingGroupApi';
 
 const SCENE_OPTIONS = [
@@ -247,7 +251,7 @@ export function SPInvitationGroups() {
 export function SPInvitationGroupDetail() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const { subject, canWrite } = useSubjectScope();
+  const { subject, canWrite, q } = useSubjectScope();
 
   const [group, setGroup] = useState<MarketingGroup | null>(null);
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -261,6 +265,18 @@ export function SPInvitationGroupDetail() {
   const [addCandidates, setAddCandidates] = useState<Candidate[]>([]);
   const [addSelected, setAddSelected] = useState<string[]>([]);
   const [addLoading, setAddLoading] = useState(false);
+
+  const [genOpen, setGenOpen] = useState(false);
+  const [genTemplates, setGenTemplates] = useState<WorkItem[]>([]);
+  const [genTplLoading, setGenTplLoading] = useState(false);
+  const [genTplId, setGenTplId] = useState<string | undefined>();
+  const [genOwnerType, setGenOwnerType] = useState<'ORG' | 'CLIENT'>('ORG');
+  const [genClientId, setGenClientId] = useState<string | undefined>();
+  const [genClients, setGenClients] = useState<Candidate[]>([]);
+  const [genLoading, setGenLoading] = useState(false);
+  const [precheck, setPrecheck] = useState<PrecheckGroupResult | null>(null);
+  const [precheckLoading, setPrecheckLoading] = useState(false);
+  const [precheckError, setPrecheckError] = useState('');
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -353,6 +369,128 @@ export function SPInvitationGroupDetail() {
     }
   };
 
+  const guestListCount = members.filter((m) => m.memberType === 'GUEST_LIST').length;
+
+  const openGenerate = () => {
+    setGenTplId(undefined);
+    setGenOwnerType('ORG');
+    setGenClientId(undefined);
+    setPrecheck(null);
+    setPrecheckError('');
+    setGenOpen(true);
+    setGenTplLoading(true);
+    apiGet<WorkItem[]>(q('/projects'))
+      .then((d) => {
+        const list = (Array.isArray(d) ? d : []).filter((p) => {
+          const schema = p.draftSchema ?? p.schema;
+          // 列表未带 schema 的作品保留；带 schema 的须含页
+          return schema ? Boolean(schema?.pages?.length) : true;
+        });
+        setGenTemplates(list);
+      })
+      .catch(() => setGenTemplates([]))
+      .finally(() => setGenTplLoading(false));
+    listCandidates('CLIENT', subject)
+      .then((c) => setGenClients(Array.isArray(c) ? c : []))
+      .catch(() => setGenClients([]));
+  };
+
+  const confirmGenerate = async () => {
+    if (!genTplId) {
+      message.warning('请选择请柬模板');
+      return;
+    }
+    if (genOwnerType === 'CLIENT' && !genClientId) {
+      message.warning('代客生成必须选择客户');
+      return;
+    }
+    setGenLoading(true);
+    try {
+      const r: GenerateGroupResult = await generateFromGroup(
+        id,
+        {
+          templateId: genTplId,
+          ownerType: genOwnerType,
+          ...(genOwnerType === 'CLIENT' ? { clientId: genClientId } : {}),
+        },
+        subject,
+      );
+      if (r.skippedLists?.length) {
+        message.warning(
+          `已提交生成：本次渲染 ${r.rendered} 条；${r.skippedLists.length} 个名单被跳过（${r.skippedLists
+            .map((s) => s.name)
+            .join('、')}）`,
+        );
+      } else {
+        message.success(`已提交生成任务：本次渲染 ${r.rendered} 条${r.newCycle ? '（新周期）' : ''}`);
+      }
+      setGenOpen(false);
+      void load();
+    } catch (e) {
+      if (e instanceof ApiError) {
+        if (e.code === 'QUOTA_EXCEEDED') {
+          const remaining = (e.body as { remaining?: number } | undefined)?.remaining;
+          message.error(
+            remaining != null ? `渲染次数不足，请先购买（剩余 ${remaining} 次）` : '渲染次数不足，请先购买',
+          );
+        } else {
+          message.error(e.message || '生成失败，请稍后再试');
+        }
+      } else {
+        message.error(e instanceof Error ? e.message : String(e));
+      }
+    } finally {
+      setGenLoading(false);
+    }
+  };
+
+  // 选择齐备后自动预检字段匹配（策划文档 §3.6：只警告不阻断）
+  useEffect(() => {
+    if (!genOpen || !genTplId) return;
+    if (genOwnerType === 'CLIENT' && !genClientId) {
+      // 切到 CLIENT 尚未选客户：清掉上一作用域的预检结果，避免陈旧警告框残留
+      setPrecheckLoading(false);
+      setPrecheck(null);
+      return;
+    }
+    let alive = true;
+    setPrecheckLoading(true);
+    setPrecheckError('');
+    setPrecheck(null);
+    precheckGroupFields(
+      id,
+      {
+        templateId: genTplId,
+        ownerType: genOwnerType,
+        ...(genOwnerType === 'CLIENT' ? { clientId: genClientId } : {}),
+      },
+      subject,
+    )
+      .then((r) => {
+        if (!alive) return;
+        setPrecheck(r);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        if (e instanceof ApiError && (e.code === 'TEMPLATE_CHANGED' || e.code === 'TEMPLATE_INVALID')) {
+          setPrecheckError(e.message);
+        } else {
+          setPrecheckError('字段预检失败，可继续生成；结果以实际渲染为准');
+        }
+      })
+      .finally(() => {
+        if (alive) setPrecheckLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [genOpen, genTplId, genOwnerType, genClientId]);
+
+  const precheckWarnLists = precheck
+    ? precheck.lists.filter((l) => l.missing.length || l.emptyHits.length)
+    : [];
+
   const toggleCheck = (memberId: string) =>
     setCheckedIds((prev) => {
       const next = new Set(prev);
@@ -390,7 +528,7 @@ export function SPInvitationGroupDetail() {
                   )
                 }
               />
-              <Info label="成员数" value={String(group?.memberCount ?? 0)} />
+              <Info label="成员数" value={String(members.length)} />
               <Info label="更新时间" value={fmt(group?.updatedAt)} />
               <Info label="描述" value={group?.description || '—'} />
             </div>
@@ -403,6 +541,13 @@ export function SPInvitationGroupDetail() {
               </Button>
               <Button danger disabled={!canWrite || checkedIds.size === 0} onClick={() => void removeChecked()}>
                 批量移除{checkedIds.size ? ` (${checkedIds.size})` : ''}
+              </Button>
+              <Button
+                disabled={!canWrite || guestListCount === 0}
+                onClick={openGenerate}
+                title={guestListCount === 0 ? '请先添加宾客名单成员' : undefined}
+              >
+                按分组生成
               </Button>
             </div>
             {!members.length ? (
@@ -487,6 +632,106 @@ export function SPInvitationGroupDetail() {
             />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        open={genOpen}
+        title="按分组生成"
+        onCancel={() => setGenOpen(false)}
+        onOk={confirmGenerate}
+        okText="开始生成"
+        cancelText="取消"
+        confirmLoading={genLoading}
+        destroyOnClose
+      >
+        <Form layout="vertical">
+          <Form.Item label="请柬模板" required extra="仅显示您名下的作品；首次生成后模板将锁定，更换模板需新建分组">
+            <Select
+              placeholder="选择请柬模板"
+              loading={genTplLoading}
+              value={genTplId}
+              options={genTemplates.map((t) => ({ label: t.title || t.id, value: t.id }))}
+              onChange={(v) => setGenTplId(v)}
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Form.Item label="生成作用域" required>
+            <Select
+              value={genOwnerType}
+              options={[
+                { label: '服务商名下（ORG）', value: 'ORG' },
+                { label: '代客生成（CLIENT）', value: 'CLIENT' },
+              ]}
+              onChange={(v) => {
+                setGenOwnerType(v);
+                setGenClientId(undefined);
+              }}
+            />
+          </Form.Item>
+          {genOwnerType === 'CLIENT' && (
+            <Form.Item label="选择客户" required>
+              <Select
+                placeholder="选择客户"
+                value={genClientId}
+                options={genClients.map((c) => ({ label: c.label, value: c.id }))}
+                onChange={(v) => setGenClientId(v)}
+                showSearch
+                optionFilterProp="label"
+              />
+            </Form.Item>
+          )}
+          <div style={{ fontSize: 12, color: T.ink3, lineHeight: 1.6 }}>
+            将展开分组内 {guestListCount} 个宾客名单的全部记录进行批量生成；客户与请柬项目类型的成员不参与生成。
+          </div>
+        </Form>
+
+        {/* 字段预检（策划文档 §3.6：只警告不阻断，纯展示） */}
+        <div style={{ marginTop: 12 }}>
+          {precheckLoading ? (
+            <div style={{ fontSize: 12, color: T.ink3, lineHeight: 1.6 }}>正在校验字段匹配…</div>
+          ) : precheckError ? (
+            <div style={{ fontSize: 12, color: T.down, lineHeight: 1.6 }}>{precheckError}</div>
+          ) : (
+            precheck && (
+              <>
+                {precheckWarnLists.length ? (
+                  <div
+                    style={{
+                      background: T.warnBg,
+                      border: `1px solid ${T.warn}`,
+                      color: T.warnInk,
+                      borderRadius: T.rSm,
+                      padding: 10,
+                      fontSize: 12,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {precheckWarnLists.map((l) => (
+                      <div key={l.listId}>
+                        名单「{l.listName}」：缺少字段 {l.missing.map((m) => m.label).join('、')}
+                        {l.emptyHits.length
+                          ? `；${l.emptyHits.map((h) => `${h.rows} 条记录缺${h.label}`).join('；')}`
+                          : ''}
+                      </div>
+                    ))}
+                    <div>以上仅为警告，不会阻断生成；字段不匹配可能导致图上对应位置留白。</div>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 12, color: T.up, lineHeight: 1.6 }}>
+                    字段匹配校验通过（{precheck.lists.length} 个名单）
+                    {precheck.source === 'registry' ? '（模板无变量定义，已按注册表必填项校验）' : ''}
+                  </div>
+                )}
+                {precheck.skippedLists.length > 0 && (
+                  <div style={{ fontSize: 12, color: T.ink3, lineHeight: 1.6, marginTop: 4 }}>
+                    {precheck.skippedLists.length} 个名单不在所选作用域或已删除，将不参与生成
+                  </div>
+                )}
+              </>
+            )
+          )}
+        </div>
       </Modal>
     </>
   );

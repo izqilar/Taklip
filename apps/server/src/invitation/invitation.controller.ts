@@ -11,6 +11,7 @@ import {
   Res,
   UseGuards,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
@@ -388,12 +389,25 @@ export class InvitationController {
 
   /* ────────── §8.3 购买人次（D2：挂项目/客户维度） ────────── */
 
+  /**
+   * 购买渲染额度入口。
+   *
+   * 决策 10（上线前必堵）：当前无订单/支付/回调链路，登录用户凭 token 即可无限
+   * 追加 purchasedHeadcount / purchasedRerender → 资产流失。环境闸门默认关闭，
+   * 仅本地/联调显式 INVITATION_PURCHASE_MODE=mock 开放（与 RESET_DELIVERY_MODE
+   * 同口径）；未接入真实支付前生产必须保持关闭。
+   */
   @Post('purchase')
   @Roles('USER', 'SERVICE_PROVIDER', 'ADMIN')
   purchase(
     @Req() req: AuthedRequest,
     @Body() body: { projectId?: string; headcount?: number; kind?: 'headcount' | 'rerender'; ownerType?: string; clientId?: string; subject?: string },
   ) {
+    // 决策 10（上线前必堵）：无订单/支付/回调，凭 token 可无限加渲染额度 → 资产流失。
+    // 默认关闭；仅本地/联调环境显式 INVITATION_PURCHASE_MODE=mock 开放（与 RESET_DELIVERY_MODE 同口径）。
+    if ((process.env.INVITATION_PURCHASE_MODE ?? '').toLowerCase() !== 'mock') {
+      throw new ForbiddenException({ code: 'PURCHASE_DISABLED', message: '支付通道建设中，请稍后再试' });
+    }
     if (!body?.projectId) throw new BadRequestException({ code: 'INVALID_PARAMS', message: 'projectId 必填' });
     return this.svc.purchase(
       this.scope(req, body.ownerType, body.clientId, body.subject),
