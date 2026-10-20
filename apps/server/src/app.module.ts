@@ -21,6 +21,9 @@ import { ContributionModule } from './contribution/contribution.module';
 import { GuestListModule } from './guest-list/guest-list.module';
 import { InvitationModule } from './invitation/invitation.module';
 import { MarketingGroupModule } from './marketing-group/marketing-group.module';
+import { SocialCircleModule } from './social-circle/social-circle.module';
+import { SocialActivityModule } from './social-activity/social-activity.module';
+import { WechatMpModule } from './wechat-mp/wechat-mp.module';
 import { HealthController } from './health/health.controller';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -49,6 +52,9 @@ import { AppService } from './app.service';
     GuestListModule,
     InvitationModule,
     MarketingGroupModule,
+    SocialCircleModule,
+    SocialActivityModule,
+    WechatMpModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

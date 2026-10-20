@@ -456,9 +456,20 @@ export class UserConsoleController {
     });
     // 返回完整 schema（含 version / pages / elements），由前端统一渲染器消费。
     // 草稿优先：draftSchema ?? schema，与编辑器（loadProject draftSchema ?? schema）及 web 端 findAll 对齐。
+    // 冻结标记（批量生成期）：一次批量查询覆盖全部行；运营端用户视角「编辑」按钮
+    // 据此先弹编辑提示对话框（编辑 / 创建副本 / 取消），与 web 端行为一致。
+    const frozenIds = new Set(
+      (
+        await this.prisma.batchRenderProject.findMany({
+          where: { templateId: { in: rows.map((r) => r.id) }, state: { not: 'DRAFT' } },
+          select: { templateId: true },
+        })
+      ).map((r) => r.templateId),
+    );
     const items = rows.map((r) => ({
       ...r,
       schema: (r.draftSchema && typeof r.draftSchema === 'object') ? r.draftSchema : r.schema,
+      frozen: frozenIds.has(r.id),
     }));
     return { items, total: items.length };
   }

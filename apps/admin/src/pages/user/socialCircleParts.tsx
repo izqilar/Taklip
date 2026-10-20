@@ -1,0 +1,301 @@
+/**
+ * 运营端（用户 / 服务商视角）· 社交圈体系共享零件
+ *
+ * 与 web 端 `apps/web/src/user/socialCircleParts.tsx` 的类型、徽色、键名一一对应，
+ * 仅渲染方式改为运营端既有约定：内联样式（C 色板）+ web-common 命名空间。
+ * 作用域：`useLayer()` 取 subject（ADMIN 视察他人时透传）；readonly 闸门由页面消费。
+ */
+import type { ReactNode } from 'react';
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { CollectFieldDef } from '@h5design/core';
+
+export interface CircleView {
+  id: string;
+  name: string;
+  type: string;
+  description: string | null;
+  tags: string[];
+  visibility: string;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  ownerId: string;
+  myRole: 'CREATOR' | 'MEMBER' | null;
+  myStatus: string | null;
+  myJoinSource: string | null;
+  /** 「活动设计」采集字段快照（创建页勾选结果，设计期固化；未设计时为 []） */
+  collectFieldDefs: CollectFieldDef[];
+  /**
+   * 本圈已绑定的活动摘要（2026-10-21「一票一活动」）。
+   * 有值 → 入口按钮渲染「活动详情」跳 `/user/social-activities/:id`；null → 渲染「发起活动」。
+   */
+  activity: { id: string; title: string; status: string } | null;
+  memberCount: number;
+}
+
+export interface MemberView {
+  id: string;
+  memberName: string;
+  memberTitle: string | null;
+  relation: string | null;
+  status: string;
+  joinSource: string;
+  joinedAt: string | null;
+  isCreator: boolean;
+  userId: string | null;
+  gender: string | null;
+  phoneMasked: string | null;
+  unit: string | null;
+  wechat?: string | null;
+  qq?: string | null;
+  address?: string | null;
+  remark?: string | null;
+  /** 无专属列的采集字段（桌号/丈夫姓名/夫人姓名等）：仅圈主视角下发，成员端恒不存在 */
+  extra?: Record<string, string>;
+}
+
+export interface CircleDetail {
+  circle: CircleView;
+  members: MemberView[];
+}
+
+export interface PartitionedCircles {
+  joined: CircleView[];
+  pending: CircleView[];
+  available: CircleView[];
+}
+
+export const CIRCLE_TYPES = ['WEDDING', 'CLASSMATE', 'COLLEAGUE', 'FAMILY', 'OTHER'] as const;
+export const MEMBER_RELATIONS = ['KIN', 'COLLEAGUE', 'CLASSMATE', 'FRIEND', 'OTHER'] as const;
+export const MEMBER_GENDERS = ['M', 'F', 'U'] as const;
+export const ACTIVITY_TYPES = ['WEDDING', 'BIRTHDAY', 'FULLMOON', 'PARTY', 'OTHER'] as const;
+export const STATUS_FLOW = ['DRAFT', 'COLLECTING', 'RENDERING', 'READY', 'PUSHING', 'DONE'] as const;
+
+/** 运营端用户视角页统一色板（与 UserGuestLists.tsx 同源） */
+export const C = {
+  brand: '#c81e42',
+  ink1: '#1f2937',
+  ink2: '#4b5563',
+  ink3: '#6b7280',
+  ink4: '#9ca3af',
+  line: '#e5e7eb',
+  lineSoft: '#f3f4f6',
+  head: '#f9fafb',
+  box: '#f9fafb',
+  err: '#dc2626',
+  errBg: '#fef2f2',
+  okBg: '#f0fdf4',
+  ok: '#15803d',
+  warnBg: '#fffbeb',
+  warn: '#b45309',
+  infoBg: '#eff6ff',
+  info: '#1d4ed8',
+};
+
+export const inputStyle: React.CSSProperties = {
+  borderRadius: 4,
+  border: `1px solid ${C.line}`,
+  padding: '6px 10px',
+  fontSize: 14,
+  outline: 'none',
+  background: '#fff',
+  width: '100%',
+};
+export const btnGhost: React.CSSProperties = {
+  borderRadius: 4,
+  border: `1px solid #d1d5db`,
+  background: '#fff',
+  padding: '6px 14px',
+  fontSize: 14,
+  cursor: 'pointer',
+  color: C.ink2,
+};
+export const btnPrimary: React.CSSProperties = {
+  borderRadius: 4,
+  border: 'none',
+  background: C.brand,
+  color: '#fff',
+  padding: '6px 16px',
+  fontSize: 14,
+  cursor: 'pointer',
+};
+
+/* ─────────────────────────── i18n 助手 ─────────────────────────── */
+
+/** 统一走 web-common 命名空间（与 web 端 common.json 同构）。
+ *  ⚠️ 必须返回稳定引用：返回内联箭头函数会让每个渲染都拿到新的 `tt`，
+ *  而页面 `load = useCallback(..., [tt])` + `useEffect(() => load(), [load])` 会因此
+ *  陷入「渲染→新 tt→新 load→effect 重跑→setState→再渲染」的无限请求循环，
+ *  表现为详情/列表页数据永远 loading、控制台刷 ERR_INSUFFICIENT_RESOURCES。 */
+export function useWcT() {
+  const { t } = useTranslation(['web-common']);
+  return useCallback(
+    (key: string, fallback: string, opts?: Record<string, unknown>) =>
+      t(`common:userCenter.${key}`, { defaultValue: fallback, ...(opts ?? {}) }),
+    [t],
+  );
+}
+
+const TYPE_TONE: Record<string, { bg: string; fg: string }> = {
+  WEDDING: { bg: '#fdecea', fg: '#c0392b' },
+  CLASSMATE: { bg: '#e8f1fb', fg: '#1f6fb2' },
+  COLLEAGUE: { bg: '#e6f5f1', fg: '#0f7b63' },
+  FAMILY: { bg: '#fdf3e0', fg: '#a9701a' },
+  OTHER: { bg: '#f3f4f6', fg: '#6b7280' },
+};
+const TYPE_FALLBACK: Record<string, string> = {
+  WEDDING: '婚礼', CLASSMATE: '同学', COLLEAGUE: '同事', FAMILY: '家族', OTHER: '其他',
+};
+const MEMBER_STATUS_TONE: Record<string, { bg: string; fg: string }> = {
+  JOINED: { bg: '#f0fdf4', fg: '#15803d' },
+  PENDING: { bg: '#fffbeb', fg: '#b45309' },
+  LEFT: { bg: '#f3f4f6', fg: '#6b7280' },
+  REJECTED: { bg: '#fef2f2', fg: '#dc2626' },
+};
+const MEMBER_STATUS_FALLBACK: Record<string, string> = {
+  JOINED: '已加入', PENDING: '待加入', LEFT: '已退出', REJECTED: '已拒绝',
+};
+
+function Badge({ tone, children }: { tone: { bg: string; fg: string }; children: ReactNode }) {
+  return (
+    <span style={{ background: tone.bg, color: tone.fg, borderRadius: 4, padding: '1px 8px', fontSize: 12 }}>
+      {children}
+    </span>
+  );
+}
+
+export function CircleTypeBadge({ type }: { type: string }) {
+  const tt = useWcT();
+  return <Badge tone={TYPE_TONE[type] ?? TYPE_TONE.OTHER}>{tt(`circle.type.${type}`, TYPE_FALLBACK[type] ?? type)}</Badge>;
+}
+
+export function VisibilityBadge({ visibility }: { visibility: string }) {
+  const tt = useWcT();
+  const shared = visibility === 'SHARED';
+  return (
+    <Badge tone={shared ? { bg: '#f0fdf4', fg: '#15803d' } : { bg: '#f3f4f6', fg: '#6b7280' }}>
+      {tt(`circle.visibility.${visibility}`, shared ? '共享给他人' : '仅本人可见')}
+    </Badge>
+  );
+}
+
+export function MemberStatusBadge({ status }: { status: string }) {
+  const tt = useWcT();
+  return (
+    <Badge tone={MEMBER_STATUS_TONE[status] ?? { bg: '#f3f4f6', fg: '#6b7280' }}>
+      {tt(`member.status.${status}`, MEMBER_STATUS_FALLBACK[status] ?? status)}
+    </Badge>
+  );
+}
+
+/* ─────────────────────────── 通用小部件 ─────────────────────────── */
+
+export function FeedbackBar({ tone, children }: { tone: 'error' | 'warn' | 'ok' | 'info'; children: ReactNode }) {
+  const map = {
+    error: { bg: C.errBg, fg: C.err },
+    warn: { bg: C.warnBg, fg: C.warn },
+    ok: { bg: C.okBg, fg: C.ok },
+    info: { bg: C.infoBg, fg: C.info },
+  } as const;
+  const s = map[tone];
+  return (
+    <div style={{ background: s.bg, color: s.fg, borderRadius: 4, padding: '8px 12px', fontSize: 13, marginBottom: 12 }}>
+      {children}
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
+      <div>
+        <h2 style={{ fontSize: 16, fontWeight: 600, color: C.ink1, margin: 0 }}>{title}</h2>
+        {subtitle && <p style={{ margin: '4px 0 0', fontSize: 13, color: C.ink3 }}>{subtitle}</p>}
+      </div>
+      {actions && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{actions}</div>}
+    </div>
+  );
+}
+
+export function SectionCard({ title, desc, actions, children }: { title: string; desc?: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section style={{ border: `1px solid ${C.line}`, borderRadius: 6, background: '#fff', marginBottom: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottom: `1px solid ${C.lineSoft}`, padding: '10px 14px' }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: C.ink1 }}>{title}</h3>
+          {desc && <p style={{ margin: '2px 0 0', fontSize: 12, color: C.ink3 }}>{desc}</p>}
+        </div>
+        {actions && <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{actions}</div>}
+      </div>
+      <div style={{ padding: 14 }}>{children}</div>
+    </section>
+  );
+}
+
+export function TableShell({ head, children }: { head: ReactNode; children: ReactNode }) {
+  return (
+    <div style={{ overflowX: 'auto', border: `1px solid ${C.line}`, borderRadius: 6 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <thead style={{ background: C.head }}>{head}</thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Th({ children, style }: { children?: ReactNode; style?: React.CSSProperties }) {
+  return <th style={{ borderBottom: `1px solid ${C.line}`, padding: '8px 10px', textAlign: 'left', fontWeight: 500, color: C.ink3, ...(style ?? {}) }}>{children}</th>;
+}
+
+export function Td({ children, style }: { children?: ReactNode; style?: React.CSSProperties }) {
+  return <td style={{ borderBottom: `1px solid ${C.lineSoft}`, padding: '8px 10px', color: C.ink2, ...(style ?? {}) }}>{children}</td>;
+}
+
+export function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} style={{ padding: '32px 10px', textAlign: 'center', color: C.ink4, fontSize: 13 }}>
+        {text}
+      </td>
+    </tr>
+  );
+}
+
+export function Field({ label, children, hint, required = false }: { label: string; children: ReactNode; hint?: string; required?: boolean }) {
+  return (
+    <label style={{ display: 'block' }}>
+      <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>
+        {label}
+        {required && <span style={{ color: C.err, marginLeft: 2 }}>*</span>}
+      </span>
+      {children}
+      {hint && <span style={{ display: 'block', marginTop: 4, fontSize: 12, color: C.ink4 }}>{hint}</span>}
+    </label>
+  );
+}
+
+export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,.4)', padding: 16 }} onClick={onClose}>
+      <div style={{ background: '#fff', borderRadius: 8, width: '100%', maxWidth: 640, maxHeight: '86vh', overflowY: 'auto', padding: 20 }} onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ margin: '0 0 16px', fontSize: 15, fontWeight: 600, color: C.ink1 }}>{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** 服务端错误体还原成人话 */
+export function errText(e: unknown, fallback: string): string {
+  const anyErr = e as { body?: { message?: string }; message?: string };
+  return anyErr?.body?.message || anyErr?.message || fallback;
+}
+
+export function fmtDateTime(v: string | Date | null | undefined): string {
+  if (!v) return '—';
+  const d = v instanceof Date ? v : new Date(v);
+  if (Number.isNaN(d.getTime())) return '—';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

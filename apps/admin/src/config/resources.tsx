@@ -542,6 +542,11 @@ export const resources: ResourceProps[] = [
     meta: META('营销分组', 'provider', { group: 'invitation', icon: <GroupOutlined /> }),
   },
   {
+    name: 'sp/recycle',
+    list: '/sp/recycle',
+    meta: META('回收站', 'provider', { group: 'invitation', icon: <DeleteOutlined /> }),
+  },
+  {
     name: 'sp/templates',
     list: '/sp/templates',
     meta: META('模板管理', 'provider', { group: 'servicecontent', icon: <AppstoreOutlined />, badgeKey: 'templates' }),
@@ -676,6 +681,17 @@ export const resources: ResourceProps[] = [
     name: 'user/invitations/jobs',
     list: '/user/invitations/jobs',
     meta: META('批量生成', 'user', { group: 'invitationcenter', icon: <FileTextOutlined /> }),
+  },
+  // 社交圈体系（2026-10-19）：与 web 端 USER_CENTER_NAV「我的社交圈」同名同序，位于请柬事务中心末项
+  {
+    name: 'user/social-circles',
+    list: '/user/social-circles',
+    meta: META('我的社交圈', 'user', { group: 'invitationcenter', icon: <TeamOutlined /> }),
+  },
+  {
+    name: 'user/recycle',
+    list: '/user/recycle',
+    meta: META('回收站', 'user', { group: 'invitationcenter', icon: <DeleteOutlined /> }),
   },
   {
     name: 'user/reviews',

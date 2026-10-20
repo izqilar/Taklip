@@ -943,7 +943,12 @@
   }
 ,
   "placeholders": {
-    "colLabel": "标签",
+    "colLabel": "标签",
+    "colSort": "序号",
+    "sortTip": "调整展示顺序（插入式）：填入 3 即落到第 3 位，原第 3 位及其之后的记录依次后移一位；序号始终唯一连续。新建留空则排到末尾。",
+    "sortPh": "留空则排到末尾",
+    "sortMoved": "已移动到第 {{n}} 位",
+    "sortFailed": "排序失败",
     "labelSection": "标签",
     "label": "标签",
     "labelTip": "在当前语言环境下录入的单语言标签，编辑器绑定下拉直接展示此值",

@@ -1129,7 +1129,8 @@ export class AdminService {
 
     let all = await this.prisma.placeholderRegistry.findMany({
       where,
-      orderBy: { createdAt: 'asc' },
+      // 序号是运营端可维护的展示序（1..N 唯一连续）；createdAt 仅作同序兜底
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
 
     if (params.keyword) {
@@ -1157,7 +1158,11 @@ export class AdminService {
     const exists = await this.prisma.placeholderRegistry.findUnique({ where: { key } });
     if (exists) throw new ConflictException('该变量名已存在');
 
-    return this.prisma.placeholderRegistry.create({
+    // 序号：默认追加到末尾（max+1）；显式传入则先落末尾再按插入式重排
+    const maxAgg = await this.prisma.placeholderRegistry.aggregate({ _max: { sortOrder: true } });
+    const nextOrder = (maxAgg._max.sortOrder ?? 0) + 1;
+
+    const created = await this.prisma.placeholderRegistry.create({
       data: {
         key,
         type: dto.type,
@@ -1167,11 +1172,17 @@ export class AdminService {
         scope: dto.scope ?? 'batch',
         requiredDef: dto.requiredDef ?? false,
         status: dto.status ?? 'visible',
+        sortOrder: nextOrder,
       },
     });
+
+    if (dto.sortOrder !== undefined && dto.sortOrder !== nextOrder) {
+      return this.reorderPlaceholder(created.id, dto.sortOrder);
+    }
+    return created;
   }
 
-  /** 编辑占位符：key 不可改；仅更新传入字段。 */
+  /** 编辑占位符：key 不可改；仅更新传入字段。传 sortOrder 时按插入式重排。 */
   async updatePlaceholder(id: string, dto: UpdatePlaceholderDto) {
     const existing = await this.prisma.placeholderRegistry.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('占位符不存在');
@@ -1185,15 +1196,77 @@ export class AdminService {
     if (dto.requiredDef !== undefined) data.requiredDef = dto.requiredDef;
     if (dto.status !== undefined) data.status = dto.status;
 
-    return this.prisma.placeholderRegistry.update({ where: { id }, data });
+    const updated = Object.keys(data).length
+      ? await this.prisma.placeholderRegistry.update({ where: { id }, data })
+      : existing;
+
+    // 序号变更：插入式重排（B→3：B 落第 3 位，原第 3 位及其后依次后移一位）
+    if (dto.sortOrder !== undefined && dto.sortOrder !== existing.sortOrder) {
+      return this.reorderPlaceholder(id, dto.sortOrder);
+    }
+    return updated;
   }
 
-  /** 删除占位符：系统内置（legacy）不可删，防断渲染。 */
+  /** 删除占位符：系统内置（legacy）不可删，防断渲染；删除后重排序号保持连续。 */
   async deletePlaceholder(id: string) {
     const existing = await this.prisma.placeholderRegistry.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('占位符不存在');
     if (existing.legacy) throw new BadRequestException('系统内置占位符不可删除');
     await this.prisma.placeholderRegistry.delete({ where: { id } });
+    await this.normalizePlaceholderOrder();
     return { success: true };
+  }
+
+  // ───────────── 占位符序号：插入式重排（1..N 唯一连续）─────────────
+
+  /**
+   * 把某条占位符移动到目标序号（插入式）。
+   *
+   * 实现要点：
+   *  - 事务 + `pg_advisory_xact_lock` 串行化并发重排（事务级锁，提交即释放）；
+   *  - 两段式写序号：先整体抬高 1000000 避开 `sort_order` 唯一索引的瞬时冲突，再逐行落最终值；
+   *  - 位置越界钳制到 [1, N]，保证序号恒为 1..N 连续。
+   */
+  private async reorderPlaceholder(id: string, position: number) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('placeholder_registry_order'))`;
+
+      const rows = await tx.placeholderRegistry.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true },
+      });
+      const ids = rows.map((r) => r.id);
+      const from = ids.indexOf(id);
+      if (from < 0) throw new NotFoundException('占位符不存在');
+
+      const to = Math.min(Math.max(Math.trunc(position), 1), ids.length) - 1;
+      if (to !== from) {
+        ids.splice(from, 1);
+        ids.splice(to, 0, id);
+      }
+      await this.writePlaceholderOrder(tx, ids);
+
+      return tx.placeholderRegistry.findUnique({ where: { id } });
+    });
+  }
+
+  /** 按当前序号顺序整体重编号（删除后消除空档，保持 1..N 连续）。 */
+  private async normalizePlaceholderOrder() {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('placeholder_registry_order'))`;
+      const rows = await tx.placeholderRegistry.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true },
+      });
+      await this.writePlaceholderOrder(tx, rows.map((r) => r.id));
+    });
+  }
+
+  /** 两段式落序号：先整体抬高，再逐行写最终 1..N（规避唯一索引瞬时冲突）。 */
+  private async writePlaceholderOrder(tx: Prisma.TransactionClient, ids: string[]) {
+    await tx.$executeRaw`UPDATE "PlaceholderRegistry" SET "sort_order" = "sort_order" + 1000000`;
+    for (let i = 0; i < ids.length; i++) {
+      await tx.$executeRaw`UPDATE "PlaceholderRegistry" SET "sort_order" = ${i + 1} WHERE id = ${ids[i]}`;
+    }
   }
 }

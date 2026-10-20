@@ -24,16 +24,10 @@ export class PublishService {
       include: { user: { select: { role: true, regionPath: true } } },
     });
     if (!project) throw new NotFoundException('作品不存在');
-    // 模板样式冻结闸门（批量生成绑定）：发布会原子替换线上 schema，生成期内禁止
-    const frozenRef = await this.prisma.batchRenderProject.findFirst({
-      where: { templateId: projectId, state: { not: 'DRAFT' } },
-    });
-    if (frozenRef) {
-      throw new HttpException(
-        { code: 'PROJECT_FROZEN', message: '该作品已进入批量生成期，不可修改（如需调整请新建批量任务）' },
-        409,
-      );
-    }
+    // 冻结期作品**允许发布**（产品决策，与草稿保存同口径）：
+    // 批量渲染在 job 开始时实时读 draftSchema ?? schema，RenderSnapshot 不存 schema——
+    // 不改占位符 key 名称则既有映射/续渲不受影响；该风险已由列表页「编辑提示」
+    // 对话框警示后交由用户自担。（unpublish 仍拦截：下线会使已交付 /p/ 链接失效。）
     // 字体授权闸口（作品用付费字体须来自已购付费模板，业务码 6002）
     await assertWorkFontLicense(this.prisma, project, userId);
 

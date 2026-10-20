@@ -939,7 +939,12 @@
   }
 ,
   "placeholders": {
-    "colLabel": "Label",
+    "colLabel": "Label",
+    "colSort": "Order",
+    "sortTip": "Reorder (insert mode): entering 3 puts the record at position 3 and shifts every record from position 3 onward one place down. Order numbers stay unique and continuous. Leave empty on create to append at the end.",
+    "sortPh": "Leave empty to append",
+    "sortMoved": "Moved to position {{n}}",
+    "sortFailed": "Reorder failed",
     "labelSection": "Label",
     "label": "Label",
     "labelTip": "Single-language label entered in the current locale; shown directly in the editor binding dropdown",

@@ -223,6 +223,31 @@ export type MarketingGroup = $Result.DefaultSelection<Prisma.$MarketingGroupPayl
  * 
  */
 export type MarketingGroupMember = $Result.DefaultSelection<Prisma.$MarketingGroupMemberPayload>
+/**
+ * Model SocialCircle
+ * 社交圈：关系沉淀载体，可复用于多场活动
+ */
+export type SocialCircle = $Result.DefaultSelection<Prisma.$SocialCirclePayload>
+/**
+ * Model CircleMember
+ * 社交圈成员：一人可归属多圈（多对多），圈内身份属性相互独立
+ */
+export type CircleMember = $Result.DefaultSelection<Prisma.$CircleMemberPayload>
+/**
+ * Model InvitationActivity
+ * 活动：单场活动的公共常量，是请柬渲染的 batch 常量来源
+ */
+export type InvitationActivity = $Result.DefaultSelection<Prisma.$InvitationActivityPayload>
+/**
+ * Model ActivityGuest
+ * 活动宾客：活动维度的专属信息与状态；基础身份从 User/CircleMember/GuestRecord 复用
+ */
+export type ActivityGuest = $Result.DefaultSelection<Prisma.$ActivityGuestPayload>
+/**
+ * Model ActivityInteraction
+ * 互动行为：祝福 / 礼金 / 签到（Phase 3 上线，模型先就位避免后续迁移）
+ */
+export type ActivityInteraction = $Result.DefaultSelection<Prisma.$ActivityInteractionPayload>
 
 /**
  * Enums
@@ -264,6 +289,14 @@ export const UserStatus: {
 };
 
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus]
+
+
+export const MemberLevel: {
+  PROVISIONAL: 'PROVISIONAL',
+  FORMAL: 'FORMAL'
+};
+
+export type MemberLevel = (typeof MemberLevel)[keyof typeof MemberLevel]
 
 
 export const ServiceRole: {
@@ -358,6 +391,10 @@ export const ProviderStatus: typeof $Enums.ProviderStatus
 export type UserStatus = $Enums.UserStatus
 
 export const UserStatus: typeof $Enums.UserStatus
+
+export type MemberLevel = $Enums.MemberLevel
+
+export const MemberLevel: typeof $Enums.MemberLevel
 
 export type ServiceRole = $Enums.ServiceRole
 
@@ -929,6 +966,56 @@ export class PrismaClient<
     * ```
     */
   get marketingGroupMember(): Prisma.MarketingGroupMemberDelegate<ExtArgs>;
+
+  /**
+   * `prisma.socialCircle`: Exposes CRUD operations for the **SocialCircle** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SocialCircles
+    * const socialCircles = await prisma.socialCircle.findMany()
+    * ```
+    */
+  get socialCircle(): Prisma.SocialCircleDelegate<ExtArgs>;
+
+  /**
+   * `prisma.circleMember`: Exposes CRUD operations for the **CircleMember** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more CircleMembers
+    * const circleMembers = await prisma.circleMember.findMany()
+    * ```
+    */
+  get circleMember(): Prisma.CircleMemberDelegate<ExtArgs>;
+
+  /**
+   * `prisma.invitationActivity`: Exposes CRUD operations for the **InvitationActivity** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more InvitationActivities
+    * const invitationActivities = await prisma.invitationActivity.findMany()
+    * ```
+    */
+  get invitationActivity(): Prisma.InvitationActivityDelegate<ExtArgs>;
+
+  /**
+   * `prisma.activityGuest`: Exposes CRUD operations for the **ActivityGuest** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ActivityGuests
+    * const activityGuests = await prisma.activityGuest.findMany()
+    * ```
+    */
+  get activityGuest(): Prisma.ActivityGuestDelegate<ExtArgs>;
+
+  /**
+   * `prisma.activityInteraction`: Exposes CRUD operations for the **ActivityInteraction** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ActivityInteractions
+    * const activityInteractions = await prisma.activityInteraction.findMany()
+    * ```
+    */
+  get activityInteraction(): Prisma.ActivityInteractionDelegate<ExtArgs>;
 }
 
 export namespace Prisma {
@@ -1411,7 +1498,12 @@ export namespace Prisma {
     GuestTemplate: 'GuestTemplate',
     PlaceholderRegistry: 'PlaceholderRegistry',
     MarketingGroup: 'MarketingGroup',
-    MarketingGroupMember: 'MarketingGroupMember'
+    MarketingGroupMember: 'MarketingGroupMember',
+    SocialCircle: 'SocialCircle',
+    CircleMember: 'CircleMember',
+    InvitationActivity: 'InvitationActivity',
+    ActivityGuest: 'ActivityGuest',
+    ActivityInteraction: 'ActivityInteraction'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1427,7 +1519,7 @@ export namespace Prisma {
 
   export type TypeMap<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, ClientOptions = {}> = {
     meta: {
-      modelProps: "region" | "user" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "recruitLead" | "walletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember"
+      modelProps: "region" | "user" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "recruitLead" | "walletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4371,6 +4463,356 @@ export namespace Prisma {
           }
         }
       }
+      SocialCircle: {
+        payload: Prisma.$SocialCirclePayload<ExtArgs>
+        fields: Prisma.SocialCircleFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SocialCircleFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SocialCircleFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>
+          }
+          findFirst: {
+            args: Prisma.SocialCircleFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SocialCircleFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>
+          }
+          findMany: {
+            args: Prisma.SocialCircleFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>[]
+          }
+          create: {
+            args: Prisma.SocialCircleCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>
+          }
+          createMany: {
+            args: Prisma.SocialCircleCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SocialCircleCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>[]
+          }
+          delete: {
+            args: Prisma.SocialCircleDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>
+          }
+          update: {
+            args: Prisma.SocialCircleUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>
+          }
+          deleteMany: {
+            args: Prisma.SocialCircleDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SocialCircleUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.SocialCircleUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SocialCirclePayload>
+          }
+          aggregate: {
+            args: Prisma.SocialCircleAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSocialCircle>
+          }
+          groupBy: {
+            args: Prisma.SocialCircleGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SocialCircleGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SocialCircleCountArgs<ExtArgs>
+            result: $Utils.Optional<SocialCircleCountAggregateOutputType> | number
+          }
+        }
+      }
+      CircleMember: {
+        payload: Prisma.$CircleMemberPayload<ExtArgs>
+        fields: Prisma.CircleMemberFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.CircleMemberFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.CircleMemberFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>
+          }
+          findFirst: {
+            args: Prisma.CircleMemberFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.CircleMemberFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>
+          }
+          findMany: {
+            args: Prisma.CircleMemberFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>[]
+          }
+          create: {
+            args: Prisma.CircleMemberCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>
+          }
+          createMany: {
+            args: Prisma.CircleMemberCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.CircleMemberCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>[]
+          }
+          delete: {
+            args: Prisma.CircleMemberDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>
+          }
+          update: {
+            args: Prisma.CircleMemberUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>
+          }
+          deleteMany: {
+            args: Prisma.CircleMemberDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.CircleMemberUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.CircleMemberUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CircleMemberPayload>
+          }
+          aggregate: {
+            args: Prisma.CircleMemberAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateCircleMember>
+          }
+          groupBy: {
+            args: Prisma.CircleMemberGroupByArgs<ExtArgs>
+            result: $Utils.Optional<CircleMemberGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.CircleMemberCountArgs<ExtArgs>
+            result: $Utils.Optional<CircleMemberCountAggregateOutputType> | number
+          }
+        }
+      }
+      InvitationActivity: {
+        payload: Prisma.$InvitationActivityPayload<ExtArgs>
+        fields: Prisma.InvitationActivityFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.InvitationActivityFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.InvitationActivityFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>
+          }
+          findFirst: {
+            args: Prisma.InvitationActivityFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.InvitationActivityFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>
+          }
+          findMany: {
+            args: Prisma.InvitationActivityFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>[]
+          }
+          create: {
+            args: Prisma.InvitationActivityCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>
+          }
+          createMany: {
+            args: Prisma.InvitationActivityCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.InvitationActivityCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>[]
+          }
+          delete: {
+            args: Prisma.InvitationActivityDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>
+          }
+          update: {
+            args: Prisma.InvitationActivityUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>
+          }
+          deleteMany: {
+            args: Prisma.InvitationActivityDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.InvitationActivityUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.InvitationActivityUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$InvitationActivityPayload>
+          }
+          aggregate: {
+            args: Prisma.InvitationActivityAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateInvitationActivity>
+          }
+          groupBy: {
+            args: Prisma.InvitationActivityGroupByArgs<ExtArgs>
+            result: $Utils.Optional<InvitationActivityGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.InvitationActivityCountArgs<ExtArgs>
+            result: $Utils.Optional<InvitationActivityCountAggregateOutputType> | number
+          }
+        }
+      }
+      ActivityGuest: {
+        payload: Prisma.$ActivityGuestPayload<ExtArgs>
+        fields: Prisma.ActivityGuestFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ActivityGuestFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ActivityGuestFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>
+          }
+          findFirst: {
+            args: Prisma.ActivityGuestFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ActivityGuestFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>
+          }
+          findMany: {
+            args: Prisma.ActivityGuestFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>[]
+          }
+          create: {
+            args: Prisma.ActivityGuestCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>
+          }
+          createMany: {
+            args: Prisma.ActivityGuestCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ActivityGuestCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>[]
+          }
+          delete: {
+            args: Prisma.ActivityGuestDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>
+          }
+          update: {
+            args: Prisma.ActivityGuestUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>
+          }
+          deleteMany: {
+            args: Prisma.ActivityGuestDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ActivityGuestUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.ActivityGuestUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityGuestPayload>
+          }
+          aggregate: {
+            args: Prisma.ActivityGuestAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateActivityGuest>
+          }
+          groupBy: {
+            args: Prisma.ActivityGuestGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ActivityGuestGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ActivityGuestCountArgs<ExtArgs>
+            result: $Utils.Optional<ActivityGuestCountAggregateOutputType> | number
+          }
+        }
+      }
+      ActivityInteraction: {
+        payload: Prisma.$ActivityInteractionPayload<ExtArgs>
+        fields: Prisma.ActivityInteractionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ActivityInteractionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ActivityInteractionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>
+          }
+          findFirst: {
+            args: Prisma.ActivityInteractionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ActivityInteractionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>
+          }
+          findMany: {
+            args: Prisma.ActivityInteractionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>[]
+          }
+          create: {
+            args: Prisma.ActivityInteractionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>
+          }
+          createMany: {
+            args: Prisma.ActivityInteractionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ActivityInteractionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>[]
+          }
+          delete: {
+            args: Prisma.ActivityInteractionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>
+          }
+          update: {
+            args: Prisma.ActivityInteractionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>
+          }
+          deleteMany: {
+            args: Prisma.ActivityInteractionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ActivityInteractionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.ActivityInteractionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ActivityInteractionPayload>
+          }
+          aggregate: {
+            args: Prisma.ActivityInteractionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateActivityInteraction>
+          }
+          groupBy: {
+            args: Prisma.ActivityInteractionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ActivityInteractionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ActivityInteractionCountArgs<ExtArgs>
+            result: $Utils.Optional<ActivityInteractionCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -5032,6 +5474,86 @@ export namespace Prisma {
    */
   export type MarketingGroupCountOutputTypeCountMembersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: MarketingGroupMemberWhereInput
+  }
+
+
+  /**
+   * Count Type SocialCircleCountOutputType
+   */
+
+  export type SocialCircleCountOutputType = {
+    members: number
+    activities: number
+  }
+
+  export type SocialCircleCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    members?: boolean | SocialCircleCountOutputTypeCountMembersArgs
+    activities?: boolean | SocialCircleCountOutputTypeCountActivitiesArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * SocialCircleCountOutputType without action
+   */
+  export type SocialCircleCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircleCountOutputType
+     */
+    select?: SocialCircleCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * SocialCircleCountOutputType without action
+   */
+  export type SocialCircleCountOutputTypeCountMembersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: CircleMemberWhereInput
+  }
+
+  /**
+   * SocialCircleCountOutputType without action
+   */
+  export type SocialCircleCountOutputTypeCountActivitiesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: InvitationActivityWhereInput
+  }
+
+
+  /**
+   * Count Type InvitationActivityCountOutputType
+   */
+
+  export type InvitationActivityCountOutputType = {
+    guests: number
+    interactions: number
+  }
+
+  export type InvitationActivityCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    guests?: boolean | InvitationActivityCountOutputTypeCountGuestsArgs
+    interactions?: boolean | InvitationActivityCountOutputTypeCountInteractionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * InvitationActivityCountOutputType without action
+   */
+  export type InvitationActivityCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivityCountOutputType
+     */
+    select?: InvitationActivityCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * InvitationActivityCountOutputType without action
+   */
+  export type InvitationActivityCountOutputTypeCountGuestsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ActivityGuestWhereInput
+  }
+
+  /**
+   * InvitationActivityCountOutputType without action
+   */
+  export type InvitationActivityCountOutputTypeCountInteractionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ActivityInteractionWhereInput
   }
 
 
@@ -6157,6 +6679,12 @@ export namespace Prisma {
     providerTier: number | null
     tierScore: number | null
     tierUpdatedAt: Date | null
+    unionid: string | null
+    memberLevel: $Enums.MemberLevel | null
+    gender: string | null
+    contactAddress: string | null
+    birthday: Date | null
+    formalizedAt: Date | null
   }
 
   export type UserMaxAggregateOutputType = {
@@ -6199,6 +6727,12 @@ export namespace Prisma {
     providerTier: number | null
     tierScore: number | null
     tierUpdatedAt: Date | null
+    unionid: string | null
+    memberLevel: $Enums.MemberLevel | null
+    gender: string | null
+    contactAddress: string | null
+    birthday: Date | null
+    formalizedAt: Date | null
   }
 
   export type UserCountAggregateOutputType = {
@@ -6243,6 +6777,12 @@ export namespace Prisma {
     providerTier: number
     tierScore: number
     tierUpdatedAt: number
+    unionid: number
+    memberLevel: number
+    gender: number
+    contactAddress: number
+    birthday: number
+    formalizedAt: number
     _all: number
   }
 
@@ -6309,6 +6849,12 @@ export namespace Prisma {
     providerTier?: true
     tierScore?: true
     tierUpdatedAt?: true
+    unionid?: true
+    memberLevel?: true
+    gender?: true
+    contactAddress?: true
+    birthday?: true
+    formalizedAt?: true
   }
 
   export type UserMaxAggregateInputType = {
@@ -6351,6 +6897,12 @@ export namespace Prisma {
     providerTier?: true
     tierScore?: true
     tierUpdatedAt?: true
+    unionid?: true
+    memberLevel?: true
+    gender?: true
+    contactAddress?: true
+    birthday?: true
+    formalizedAt?: true
   }
 
   export type UserCountAggregateInputType = {
@@ -6395,6 +6947,12 @@ export namespace Prisma {
     providerTier?: true
     tierScore?: true
     tierUpdatedAt?: true
+    unionid?: true
+    memberLevel?: true
+    gender?: true
+    contactAddress?: true
+    birthday?: true
+    formalizedAt?: true
     _all?: true
   }
 
@@ -6526,6 +7084,12 @@ export namespace Prisma {
     providerTier: number
     tierScore: number
     tierUpdatedAt: Date | null
+    unionid: string | null
+    memberLevel: $Enums.MemberLevel
+    gender: string | null
+    contactAddress: string | null
+    birthday: Date | null
+    formalizedAt: Date | null
     _count: UserCountAggregateOutputType | null
     _avg: UserAvgAggregateOutputType | null
     _sum: UserSumAggregateOutputType | null
@@ -6589,6 +7153,12 @@ export namespace Prisma {
     providerTier?: boolean
     tierScore?: boolean
     tierUpdatedAt?: boolean
+    unionid?: boolean
+    memberLevel?: boolean
+    gender?: boolean
+    contactAddress?: boolean
+    birthday?: boolean
+    formalizedAt?: boolean
     projects?: boolean | User$projectsArgs<ExtArgs>
     assets?: boolean | User$assetsArgs<ExtArgs>
     templates?: boolean | User$templatesArgs<ExtArgs>
@@ -6657,6 +7227,12 @@ export namespace Prisma {
     providerTier?: boolean
     tierScore?: boolean
     tierUpdatedAt?: boolean
+    unionid?: boolean
+    memberLevel?: boolean
+    gender?: boolean
+    contactAddress?: boolean
+    birthday?: boolean
+    formalizedAt?: boolean
     region?: boolean | User$regionArgs<ExtArgs>
     agent?: boolean | User$agentArgs<ExtArgs>
   }, ExtArgs["result"]["user"]>
@@ -6703,6 +7279,12 @@ export namespace Prisma {
     providerTier?: boolean
     tierScore?: boolean
     tierUpdatedAt?: boolean
+    unionid?: boolean
+    memberLevel?: boolean
+    gender?: boolean
+    contactAddress?: boolean
+    birthday?: boolean
+    formalizedAt?: boolean
   }
 
   export type UserInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -6805,6 +7387,12 @@ export namespace Prisma {
       providerTier: number
       tierScore: number
       tierUpdatedAt: Date | null
+      unionid: string | null
+      memberLevel: $Enums.MemberLevel
+      gender: string | null
+      contactAddress: string | null
+      birthday: Date | null
+      formalizedAt: Date | null
     }, ExtArgs["result"]["user"]>
     composites: {}
   }
@@ -7262,6 +7850,12 @@ export namespace Prisma {
     readonly providerTier: FieldRef<"User", 'Int'>
     readonly tierScore: FieldRef<"User", 'Int'>
     readonly tierUpdatedAt: FieldRef<"User", 'DateTime'>
+    readonly unionid: FieldRef<"User", 'String'>
+    readonly memberLevel: FieldRef<"User", 'MemberLevel'>
+    readonly gender: FieldRef<"User", 'String'>
+    readonly contactAddress: FieldRef<"User", 'String'>
+    readonly birthday: FieldRef<"User", 'DateTime'>
+    readonly formalizedAt: FieldRef<"User", 'DateTime'>
   }
     
 
@@ -45589,18 +46183,30 @@ export namespace Prisma {
 
   export type AggregatePlaceholderRegistry = {
     _count: PlaceholderRegistryCountAggregateOutputType | null
+    _avg: PlaceholderRegistryAvgAggregateOutputType | null
+    _sum: PlaceholderRegistrySumAggregateOutputType | null
     _min: PlaceholderRegistryMinAggregateOutputType | null
     _max: PlaceholderRegistryMaxAggregateOutputType | null
+  }
+
+  export type PlaceholderRegistryAvgAggregateOutputType = {
+    sortOrder: number | null
+  }
+
+  export type PlaceholderRegistrySumAggregateOutputType = {
+    sortOrder: number | null
   }
 
   export type PlaceholderRegistryMinAggregateOutputType = {
     id: string | null
     key: string | null
     type: string | null
+    sortOrder: number | null
     label: string | null
     hint: string | null
     defaultValue: string | null
     scope: string | null
+    source: string | null
     requiredDef: boolean | null
     status: string | null
     legacy: boolean | null
@@ -45612,10 +46218,12 @@ export namespace Prisma {
     id: string | null
     key: string | null
     type: string | null
+    sortOrder: number | null
     label: string | null
     hint: string | null
     defaultValue: string | null
     scope: string | null
+    source: string | null
     requiredDef: boolean | null
     status: string | null
     legacy: boolean | null
@@ -45627,10 +46235,12 @@ export namespace Prisma {
     id: number
     key: number
     type: number
+    sortOrder: number
     label: number
     hint: number
     defaultValue: number
     scope: number
+    source: number
     requiredDef: number
     status: number
     legacy: number
@@ -45640,14 +46250,24 @@ export namespace Prisma {
   }
 
 
+  export type PlaceholderRegistryAvgAggregateInputType = {
+    sortOrder?: true
+  }
+
+  export type PlaceholderRegistrySumAggregateInputType = {
+    sortOrder?: true
+  }
+
   export type PlaceholderRegistryMinAggregateInputType = {
     id?: true
     key?: true
     type?: true
+    sortOrder?: true
     label?: true
     hint?: true
     defaultValue?: true
     scope?: true
+    source?: true
     requiredDef?: true
     status?: true
     legacy?: true
@@ -45659,10 +46279,12 @@ export namespace Prisma {
     id?: true
     key?: true
     type?: true
+    sortOrder?: true
     label?: true
     hint?: true
     defaultValue?: true
     scope?: true
+    source?: true
     requiredDef?: true
     status?: true
     legacy?: true
@@ -45674,10 +46296,12 @@ export namespace Prisma {
     id?: true
     key?: true
     type?: true
+    sortOrder?: true
     label?: true
     hint?: true
     defaultValue?: true
     scope?: true
+    source?: true
     requiredDef?: true
     status?: true
     legacy?: true
@@ -45724,6 +46348,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: PlaceholderRegistryAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PlaceholderRegistrySumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: PlaceholderRegistryMinAggregateInputType
@@ -45754,6 +46390,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: PlaceholderRegistryCountAggregateInputType | true
+    _avg?: PlaceholderRegistryAvgAggregateInputType
+    _sum?: PlaceholderRegistrySumAggregateInputType
     _min?: PlaceholderRegistryMinAggregateInputType
     _max?: PlaceholderRegistryMaxAggregateInputType
   }
@@ -45762,16 +46400,20 @@ export namespace Prisma {
     id: string
     key: string
     type: string
+    sortOrder: number
     label: string
     hint: string
     defaultValue: string
     scope: string
+    source: string
     requiredDef: boolean
     status: string
     legacy: boolean
     createdAt: Date
     updatedAt: Date
     _count: PlaceholderRegistryCountAggregateOutputType | null
+    _avg: PlaceholderRegistryAvgAggregateOutputType | null
+    _sum: PlaceholderRegistrySumAggregateOutputType | null
     _min: PlaceholderRegistryMinAggregateOutputType | null
     _max: PlaceholderRegistryMaxAggregateOutputType | null
   }
@@ -45794,10 +46436,12 @@ export namespace Prisma {
     id?: boolean
     key?: boolean
     type?: boolean
+    sortOrder?: boolean
     label?: boolean
     hint?: boolean
     defaultValue?: boolean
     scope?: boolean
+    source?: boolean
     requiredDef?: boolean
     status?: boolean
     legacy?: boolean
@@ -45809,10 +46453,12 @@ export namespace Prisma {
     id?: boolean
     key?: boolean
     type?: boolean
+    sortOrder?: boolean
     label?: boolean
     hint?: boolean
     defaultValue?: boolean
     scope?: boolean
+    source?: boolean
     requiredDef?: boolean
     status?: boolean
     legacy?: boolean
@@ -45824,10 +46470,12 @@ export namespace Prisma {
     id?: boolean
     key?: boolean
     type?: boolean
+    sortOrder?: boolean
     label?: boolean
     hint?: boolean
     defaultValue?: boolean
     scope?: boolean
+    source?: boolean
     requiredDef?: boolean
     status?: boolean
     legacy?: boolean
@@ -45843,10 +46491,12 @@ export namespace Prisma {
       id: string
       key: string
       type: string
+      sortOrder: number
       label: string
       hint: string
       defaultValue: string
       scope: string
+      source: string
       requiredDef: boolean
       status: string
       legacy: boolean
@@ -46248,10 +46898,12 @@ export namespace Prisma {
     readonly id: FieldRef<"PlaceholderRegistry", 'String'>
     readonly key: FieldRef<"PlaceholderRegistry", 'String'>
     readonly type: FieldRef<"PlaceholderRegistry", 'String'>
+    readonly sortOrder: FieldRef<"PlaceholderRegistry", 'Int'>
     readonly label: FieldRef<"PlaceholderRegistry", 'String'>
     readonly hint: FieldRef<"PlaceholderRegistry", 'String'>
     readonly defaultValue: FieldRef<"PlaceholderRegistry", 'String'>
     readonly scope: FieldRef<"PlaceholderRegistry", 'String'>
+    readonly source: FieldRef<"PlaceholderRegistry", 'String'>
     readonly requiredDef: FieldRef<"PlaceholderRegistry", 'Boolean'>
     readonly status: FieldRef<"PlaceholderRegistry", 'String'>
     readonly legacy: FieldRef<"PlaceholderRegistry", 'Boolean'>
@@ -48567,6 +49219,5699 @@ export namespace Prisma {
 
 
   /**
+   * Model SocialCircle
+   */
+
+  export type AggregateSocialCircle = {
+    _count: SocialCircleCountAggregateOutputType | null
+    _min: SocialCircleMinAggregateOutputType | null
+    _max: SocialCircleMaxAggregateOutputType | null
+  }
+
+  export type SocialCircleMinAggregateOutputType = {
+    id: string | null
+    ownerId: string | null
+    ownerType: string | null
+    orgId: string | null
+    clientId: string | null
+    name: string | null
+    type: string | null
+    description: string | null
+    visibility: string | null
+    archivedAt: Date | null
+    deletedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type SocialCircleMaxAggregateOutputType = {
+    id: string | null
+    ownerId: string | null
+    ownerType: string | null
+    orgId: string | null
+    clientId: string | null
+    name: string | null
+    type: string | null
+    description: string | null
+    visibility: string | null
+    archivedAt: Date | null
+    deletedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type SocialCircleCountAggregateOutputType = {
+    id: number
+    ownerId: number
+    ownerType: number
+    orgId: number
+    clientId: number
+    name: number
+    type: number
+    description: number
+    tags: number
+    visibility: number
+    collectFieldDefs: number
+    archivedAt: number
+    deletedAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type SocialCircleMinAggregateInputType = {
+    id?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    name?: true
+    type?: true
+    description?: true
+    visibility?: true
+    archivedAt?: true
+    deletedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type SocialCircleMaxAggregateInputType = {
+    id?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    name?: true
+    type?: true
+    description?: true
+    visibility?: true
+    archivedAt?: true
+    deletedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type SocialCircleCountAggregateInputType = {
+    id?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    name?: true
+    type?: true
+    description?: true
+    tags?: true
+    visibility?: true
+    collectFieldDefs?: true
+    archivedAt?: true
+    deletedAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type SocialCircleAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SocialCircle to aggregate.
+     */
+    where?: SocialCircleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialCircles to fetch.
+     */
+    orderBy?: SocialCircleOrderByWithRelationInput | SocialCircleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SocialCircleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialCircles from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialCircles.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SocialCircles
+    **/
+    _count?: true | SocialCircleCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SocialCircleMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SocialCircleMaxAggregateInputType
+  }
+
+  export type GetSocialCircleAggregateType<T extends SocialCircleAggregateArgs> = {
+        [P in keyof T & keyof AggregateSocialCircle]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSocialCircle[P]>
+      : GetScalarType<T[P], AggregateSocialCircle[P]>
+  }
+
+
+
+
+  export type SocialCircleGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SocialCircleWhereInput
+    orderBy?: SocialCircleOrderByWithAggregationInput | SocialCircleOrderByWithAggregationInput[]
+    by: SocialCircleScalarFieldEnum[] | SocialCircleScalarFieldEnum
+    having?: SocialCircleScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SocialCircleCountAggregateInputType | true
+    _min?: SocialCircleMinAggregateInputType
+    _max?: SocialCircleMaxAggregateInputType
+  }
+
+  export type SocialCircleGroupByOutputType = {
+    id: string
+    ownerId: string
+    ownerType: string
+    orgId: string | null
+    clientId: string | null
+    name: string
+    type: string
+    description: string | null
+    tags: string[]
+    visibility: string
+    collectFieldDefs: JsonValue
+    archivedAt: Date | null
+    deletedAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: SocialCircleCountAggregateOutputType | null
+    _min: SocialCircleMinAggregateOutputType | null
+    _max: SocialCircleMaxAggregateOutputType | null
+  }
+
+  type GetSocialCircleGroupByPayload<T extends SocialCircleGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SocialCircleGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SocialCircleGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SocialCircleGroupByOutputType[P]>
+            : GetScalarType<T[P], SocialCircleGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SocialCircleSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    name?: boolean
+    type?: boolean
+    description?: boolean
+    tags?: boolean
+    visibility?: boolean
+    collectFieldDefs?: boolean
+    archivedAt?: boolean
+    deletedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    members?: boolean | SocialCircle$membersArgs<ExtArgs>
+    activities?: boolean | SocialCircle$activitiesArgs<ExtArgs>
+    _count?: boolean | SocialCircleCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["socialCircle"]>
+
+  export type SocialCircleSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    name?: boolean
+    type?: boolean
+    description?: boolean
+    tags?: boolean
+    visibility?: boolean
+    collectFieldDefs?: boolean
+    archivedAt?: boolean
+    deletedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["socialCircle"]>
+
+  export type SocialCircleSelectScalar = {
+    id?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    name?: boolean
+    type?: boolean
+    description?: boolean
+    tags?: boolean
+    visibility?: boolean
+    collectFieldDefs?: boolean
+    archivedAt?: boolean
+    deletedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type SocialCircleInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    members?: boolean | SocialCircle$membersArgs<ExtArgs>
+    activities?: boolean | SocialCircle$activitiesArgs<ExtArgs>
+    _count?: boolean | SocialCircleCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type SocialCircleIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $SocialCirclePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SocialCircle"
+    objects: {
+      members: Prisma.$CircleMemberPayload<ExtArgs>[]
+      activities: Prisma.$InvitationActivityPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      ownerId: string
+      ownerType: string
+      orgId: string | null
+      clientId: string | null
+      name: string
+      type: string
+      description: string | null
+      tags: string[]
+      visibility: string
+      collectFieldDefs: Prisma.JsonValue
+      archivedAt: Date | null
+      deletedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["socialCircle"]>
+    composites: {}
+  }
+
+  type SocialCircleGetPayload<S extends boolean | null | undefined | SocialCircleDefaultArgs> = $Result.GetResult<Prisma.$SocialCirclePayload, S>
+
+  type SocialCircleCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<SocialCircleFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: SocialCircleCountAggregateInputType | true
+    }
+
+  export interface SocialCircleDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SocialCircle'], meta: { name: 'SocialCircle' } }
+    /**
+     * Find zero or one SocialCircle that matches the filter.
+     * @param {SocialCircleFindUniqueArgs} args - Arguments to find a SocialCircle
+     * @example
+     * // Get one SocialCircle
+     * const socialCircle = await prisma.socialCircle.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SocialCircleFindUniqueArgs>(args: SelectSubset<T, SocialCircleFindUniqueArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one SocialCircle that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {SocialCircleFindUniqueOrThrowArgs} args - Arguments to find a SocialCircle
+     * @example
+     * // Get one SocialCircle
+     * const socialCircle = await prisma.socialCircle.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SocialCircleFindUniqueOrThrowArgs>(args: SelectSubset<T, SocialCircleFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first SocialCircle that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleFindFirstArgs} args - Arguments to find a SocialCircle
+     * @example
+     * // Get one SocialCircle
+     * const socialCircle = await prisma.socialCircle.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SocialCircleFindFirstArgs>(args?: SelectSubset<T, SocialCircleFindFirstArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first SocialCircle that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleFindFirstOrThrowArgs} args - Arguments to find a SocialCircle
+     * @example
+     * // Get one SocialCircle
+     * const socialCircle = await prisma.socialCircle.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SocialCircleFindFirstOrThrowArgs>(args?: SelectSubset<T, SocialCircleFindFirstOrThrowArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more SocialCircles that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SocialCircles
+     * const socialCircles = await prisma.socialCircle.findMany()
+     * 
+     * // Get first 10 SocialCircles
+     * const socialCircles = await prisma.socialCircle.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const socialCircleWithIdOnly = await prisma.socialCircle.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SocialCircleFindManyArgs>(args?: SelectSubset<T, SocialCircleFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a SocialCircle.
+     * @param {SocialCircleCreateArgs} args - Arguments to create a SocialCircle.
+     * @example
+     * // Create one SocialCircle
+     * const SocialCircle = await prisma.socialCircle.create({
+     *   data: {
+     *     // ... data to create a SocialCircle
+     *   }
+     * })
+     * 
+     */
+    create<T extends SocialCircleCreateArgs>(args: SelectSubset<T, SocialCircleCreateArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many SocialCircles.
+     * @param {SocialCircleCreateManyArgs} args - Arguments to create many SocialCircles.
+     * @example
+     * // Create many SocialCircles
+     * const socialCircle = await prisma.socialCircle.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SocialCircleCreateManyArgs>(args?: SelectSubset<T, SocialCircleCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SocialCircles and returns the data saved in the database.
+     * @param {SocialCircleCreateManyAndReturnArgs} args - Arguments to create many SocialCircles.
+     * @example
+     * // Create many SocialCircles
+     * const socialCircle = await prisma.socialCircle.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SocialCircles and only return the `id`
+     * const socialCircleWithIdOnly = await prisma.socialCircle.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SocialCircleCreateManyAndReturnArgs>(args?: SelectSubset<T, SocialCircleCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a SocialCircle.
+     * @param {SocialCircleDeleteArgs} args - Arguments to delete one SocialCircle.
+     * @example
+     * // Delete one SocialCircle
+     * const SocialCircle = await prisma.socialCircle.delete({
+     *   where: {
+     *     // ... filter to delete one SocialCircle
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SocialCircleDeleteArgs>(args: SelectSubset<T, SocialCircleDeleteArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one SocialCircle.
+     * @param {SocialCircleUpdateArgs} args - Arguments to update one SocialCircle.
+     * @example
+     * // Update one SocialCircle
+     * const socialCircle = await prisma.socialCircle.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SocialCircleUpdateArgs>(args: SelectSubset<T, SocialCircleUpdateArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more SocialCircles.
+     * @param {SocialCircleDeleteManyArgs} args - Arguments to filter SocialCircles to delete.
+     * @example
+     * // Delete a few SocialCircles
+     * const { count } = await prisma.socialCircle.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SocialCircleDeleteManyArgs>(args?: SelectSubset<T, SocialCircleDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SocialCircles.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SocialCircles
+     * const socialCircle = await prisma.socialCircle.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SocialCircleUpdateManyArgs>(args: SelectSubset<T, SocialCircleUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one SocialCircle.
+     * @param {SocialCircleUpsertArgs} args - Arguments to update or create a SocialCircle.
+     * @example
+     * // Update or create a SocialCircle
+     * const socialCircle = await prisma.socialCircle.upsert({
+     *   create: {
+     *     // ... data to create a SocialCircle
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SocialCircle we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SocialCircleUpsertArgs>(args: SelectSubset<T, SocialCircleUpsertArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of SocialCircles.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleCountArgs} args - Arguments to filter SocialCircles to count.
+     * @example
+     * // Count the number of SocialCircles
+     * const count = await prisma.socialCircle.count({
+     *   where: {
+     *     // ... the filter for the SocialCircles we want to count
+     *   }
+     * })
+    **/
+    count<T extends SocialCircleCountArgs>(
+      args?: Subset<T, SocialCircleCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SocialCircleCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SocialCircle.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SocialCircleAggregateArgs>(args: Subset<T, SocialCircleAggregateArgs>): Prisma.PrismaPromise<GetSocialCircleAggregateType<T>>
+
+    /**
+     * Group by SocialCircle.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SocialCircleGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SocialCircleGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SocialCircleGroupByArgs['orderBy'] }
+        : { orderBy?: SocialCircleGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SocialCircleGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSocialCircleGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SocialCircle model
+   */
+  readonly fields: SocialCircleFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SocialCircle.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SocialCircleClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    members<T extends SocialCircle$membersArgs<ExtArgs> = {}>(args?: Subset<T, SocialCircle$membersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "findMany"> | Null>
+    activities<T extends SocialCircle$activitiesArgs<ExtArgs> = {}>(args?: Subset<T, SocialCircle$activitiesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findMany"> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SocialCircle model
+   */ 
+  interface SocialCircleFieldRefs {
+    readonly id: FieldRef<"SocialCircle", 'String'>
+    readonly ownerId: FieldRef<"SocialCircle", 'String'>
+    readonly ownerType: FieldRef<"SocialCircle", 'String'>
+    readonly orgId: FieldRef<"SocialCircle", 'String'>
+    readonly clientId: FieldRef<"SocialCircle", 'String'>
+    readonly name: FieldRef<"SocialCircle", 'String'>
+    readonly type: FieldRef<"SocialCircle", 'String'>
+    readonly description: FieldRef<"SocialCircle", 'String'>
+    readonly tags: FieldRef<"SocialCircle", 'String[]'>
+    readonly visibility: FieldRef<"SocialCircle", 'String'>
+    readonly collectFieldDefs: FieldRef<"SocialCircle", 'Json'>
+    readonly archivedAt: FieldRef<"SocialCircle", 'DateTime'>
+    readonly deletedAt: FieldRef<"SocialCircle", 'DateTime'>
+    readonly createdAt: FieldRef<"SocialCircle", 'DateTime'>
+    readonly updatedAt: FieldRef<"SocialCircle", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SocialCircle findUnique
+   */
+  export type SocialCircleFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * Filter, which SocialCircle to fetch.
+     */
+    where: SocialCircleWhereUniqueInput
+  }
+
+  /**
+   * SocialCircle findUniqueOrThrow
+   */
+  export type SocialCircleFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * Filter, which SocialCircle to fetch.
+     */
+    where: SocialCircleWhereUniqueInput
+  }
+
+  /**
+   * SocialCircle findFirst
+   */
+  export type SocialCircleFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * Filter, which SocialCircle to fetch.
+     */
+    where?: SocialCircleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialCircles to fetch.
+     */
+    orderBy?: SocialCircleOrderByWithRelationInput | SocialCircleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SocialCircles.
+     */
+    cursor?: SocialCircleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialCircles from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialCircles.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SocialCircles.
+     */
+    distinct?: SocialCircleScalarFieldEnum | SocialCircleScalarFieldEnum[]
+  }
+
+  /**
+   * SocialCircle findFirstOrThrow
+   */
+  export type SocialCircleFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * Filter, which SocialCircle to fetch.
+     */
+    where?: SocialCircleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialCircles to fetch.
+     */
+    orderBy?: SocialCircleOrderByWithRelationInput | SocialCircleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SocialCircles.
+     */
+    cursor?: SocialCircleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialCircles from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialCircles.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SocialCircles.
+     */
+    distinct?: SocialCircleScalarFieldEnum | SocialCircleScalarFieldEnum[]
+  }
+
+  /**
+   * SocialCircle findMany
+   */
+  export type SocialCircleFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * Filter, which SocialCircles to fetch.
+     */
+    where?: SocialCircleWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SocialCircles to fetch.
+     */
+    orderBy?: SocialCircleOrderByWithRelationInput | SocialCircleOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SocialCircles.
+     */
+    cursor?: SocialCircleWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SocialCircles from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SocialCircles.
+     */
+    skip?: number
+    distinct?: SocialCircleScalarFieldEnum | SocialCircleScalarFieldEnum[]
+  }
+
+  /**
+   * SocialCircle create
+   */
+  export type SocialCircleCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * The data needed to create a SocialCircle.
+     */
+    data: XOR<SocialCircleCreateInput, SocialCircleUncheckedCreateInput>
+  }
+
+  /**
+   * SocialCircle createMany
+   */
+  export type SocialCircleCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SocialCircles.
+     */
+    data: SocialCircleCreateManyInput | SocialCircleCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SocialCircle createManyAndReturn
+   */
+  export type SocialCircleCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many SocialCircles.
+     */
+    data: SocialCircleCreateManyInput | SocialCircleCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SocialCircle update
+   */
+  export type SocialCircleUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * The data needed to update a SocialCircle.
+     */
+    data: XOR<SocialCircleUpdateInput, SocialCircleUncheckedUpdateInput>
+    /**
+     * Choose, which SocialCircle to update.
+     */
+    where: SocialCircleWhereUniqueInput
+  }
+
+  /**
+   * SocialCircle updateMany
+   */
+  export type SocialCircleUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SocialCircles.
+     */
+    data: XOR<SocialCircleUpdateManyMutationInput, SocialCircleUncheckedUpdateManyInput>
+    /**
+     * Filter which SocialCircles to update
+     */
+    where?: SocialCircleWhereInput
+  }
+
+  /**
+   * SocialCircle upsert
+   */
+  export type SocialCircleUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * The filter to search for the SocialCircle to update in case it exists.
+     */
+    where: SocialCircleWhereUniqueInput
+    /**
+     * In case the SocialCircle found by the `where` argument doesn't exist, create a new SocialCircle with this data.
+     */
+    create: XOR<SocialCircleCreateInput, SocialCircleUncheckedCreateInput>
+    /**
+     * In case the SocialCircle was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SocialCircleUpdateInput, SocialCircleUncheckedUpdateInput>
+  }
+
+  /**
+   * SocialCircle delete
+   */
+  export type SocialCircleDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    /**
+     * Filter which SocialCircle to delete.
+     */
+    where: SocialCircleWhereUniqueInput
+  }
+
+  /**
+   * SocialCircle deleteMany
+   */
+  export type SocialCircleDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SocialCircles to delete
+     */
+    where?: SocialCircleWhereInput
+  }
+
+  /**
+   * SocialCircle.members
+   */
+  export type SocialCircle$membersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    where?: CircleMemberWhereInput
+    orderBy?: CircleMemberOrderByWithRelationInput | CircleMemberOrderByWithRelationInput[]
+    cursor?: CircleMemberWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: CircleMemberScalarFieldEnum | CircleMemberScalarFieldEnum[]
+  }
+
+  /**
+   * SocialCircle.activities
+   */
+  export type SocialCircle$activitiesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    where?: InvitationActivityWhereInput
+    orderBy?: InvitationActivityOrderByWithRelationInput | InvitationActivityOrderByWithRelationInput[]
+    cursor?: InvitationActivityWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: InvitationActivityScalarFieldEnum | InvitationActivityScalarFieldEnum[]
+  }
+
+  /**
+   * SocialCircle without action
+   */
+  export type SocialCircleDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model CircleMember
+   */
+
+  export type AggregateCircleMember = {
+    _count: CircleMemberCountAggregateOutputType | null
+    _min: CircleMemberMinAggregateOutputType | null
+    _max: CircleMemberMaxAggregateOutputType | null
+  }
+
+  export type CircleMemberMinAggregateOutputType = {
+    id: string | null
+    circleId: string | null
+    userId: string | null
+    identity: string | null
+    memberName: string | null
+    memberTitle: string | null
+    relation: string | null
+    gender: string | null
+    phoneEnc: string | null
+    unit: string | null
+    wechat: string | null
+    qq: string | null
+    address: string | null
+    isCreator: boolean | null
+    joinSource: string | null
+    remark: string | null
+    status: string | null
+    joinedAt: Date | null
+    leftAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type CircleMemberMaxAggregateOutputType = {
+    id: string | null
+    circleId: string | null
+    userId: string | null
+    identity: string | null
+    memberName: string | null
+    memberTitle: string | null
+    relation: string | null
+    gender: string | null
+    phoneEnc: string | null
+    unit: string | null
+    wechat: string | null
+    qq: string | null
+    address: string | null
+    isCreator: boolean | null
+    joinSource: string | null
+    remark: string | null
+    status: string | null
+    joinedAt: Date | null
+    leftAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type CircleMemberCountAggregateOutputType = {
+    id: number
+    circleId: number
+    userId: number
+    identity: number
+    memberName: number
+    memberTitle: number
+    relation: number
+    gender: number
+    phoneEnc: number
+    unit: number
+    wechat: number
+    qq: number
+    address: number
+    extra: number
+    isCreator: number
+    joinSource: number
+    remark: number
+    status: number
+    joinedAt: number
+    leftAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type CircleMemberMinAggregateInputType = {
+    id?: true
+    circleId?: true
+    userId?: true
+    identity?: true
+    memberName?: true
+    memberTitle?: true
+    relation?: true
+    gender?: true
+    phoneEnc?: true
+    unit?: true
+    wechat?: true
+    qq?: true
+    address?: true
+    isCreator?: true
+    joinSource?: true
+    remark?: true
+    status?: true
+    joinedAt?: true
+    leftAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type CircleMemberMaxAggregateInputType = {
+    id?: true
+    circleId?: true
+    userId?: true
+    identity?: true
+    memberName?: true
+    memberTitle?: true
+    relation?: true
+    gender?: true
+    phoneEnc?: true
+    unit?: true
+    wechat?: true
+    qq?: true
+    address?: true
+    isCreator?: true
+    joinSource?: true
+    remark?: true
+    status?: true
+    joinedAt?: true
+    leftAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type CircleMemberCountAggregateInputType = {
+    id?: true
+    circleId?: true
+    userId?: true
+    identity?: true
+    memberName?: true
+    memberTitle?: true
+    relation?: true
+    gender?: true
+    phoneEnc?: true
+    unit?: true
+    wechat?: true
+    qq?: true
+    address?: true
+    extra?: true
+    isCreator?: true
+    joinSource?: true
+    remark?: true
+    status?: true
+    joinedAt?: true
+    leftAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type CircleMemberAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which CircleMember to aggregate.
+     */
+    where?: CircleMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CircleMembers to fetch.
+     */
+    orderBy?: CircleMemberOrderByWithRelationInput | CircleMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: CircleMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CircleMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CircleMembers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned CircleMembers
+    **/
+    _count?: true | CircleMemberCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: CircleMemberMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: CircleMemberMaxAggregateInputType
+  }
+
+  export type GetCircleMemberAggregateType<T extends CircleMemberAggregateArgs> = {
+        [P in keyof T & keyof AggregateCircleMember]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateCircleMember[P]>
+      : GetScalarType<T[P], AggregateCircleMember[P]>
+  }
+
+
+
+
+  export type CircleMemberGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: CircleMemberWhereInput
+    orderBy?: CircleMemberOrderByWithAggregationInput | CircleMemberOrderByWithAggregationInput[]
+    by: CircleMemberScalarFieldEnum[] | CircleMemberScalarFieldEnum
+    having?: CircleMemberScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: CircleMemberCountAggregateInputType | true
+    _min?: CircleMemberMinAggregateInputType
+    _max?: CircleMemberMaxAggregateInputType
+  }
+
+  export type CircleMemberGroupByOutputType = {
+    id: string
+    circleId: string
+    userId: string | null
+    identity: string | null
+    memberName: string
+    memberTitle: string | null
+    relation: string | null
+    gender: string | null
+    phoneEnc: string | null
+    unit: string | null
+    wechat: string | null
+    qq: string | null
+    address: string | null
+    extra: JsonValue
+    isCreator: boolean
+    joinSource: string
+    remark: string | null
+    status: string
+    joinedAt: Date | null
+    leftAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: CircleMemberCountAggregateOutputType | null
+    _min: CircleMemberMinAggregateOutputType | null
+    _max: CircleMemberMaxAggregateOutputType | null
+  }
+
+  type GetCircleMemberGroupByPayload<T extends CircleMemberGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<CircleMemberGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof CircleMemberGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], CircleMemberGroupByOutputType[P]>
+            : GetScalarType<T[P], CircleMemberGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type CircleMemberSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    circleId?: boolean
+    userId?: boolean
+    identity?: boolean
+    memberName?: boolean
+    memberTitle?: boolean
+    relation?: boolean
+    gender?: boolean
+    phoneEnc?: boolean
+    unit?: boolean
+    wechat?: boolean
+    qq?: boolean
+    address?: boolean
+    extra?: boolean
+    isCreator?: boolean
+    joinSource?: boolean
+    remark?: boolean
+    status?: boolean
+    joinedAt?: boolean
+    leftAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    circle?: boolean | SocialCircleDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["circleMember"]>
+
+  export type CircleMemberSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    circleId?: boolean
+    userId?: boolean
+    identity?: boolean
+    memberName?: boolean
+    memberTitle?: boolean
+    relation?: boolean
+    gender?: boolean
+    phoneEnc?: boolean
+    unit?: boolean
+    wechat?: boolean
+    qq?: boolean
+    address?: boolean
+    extra?: boolean
+    isCreator?: boolean
+    joinSource?: boolean
+    remark?: boolean
+    status?: boolean
+    joinedAt?: boolean
+    leftAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    circle?: boolean | SocialCircleDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["circleMember"]>
+
+  export type CircleMemberSelectScalar = {
+    id?: boolean
+    circleId?: boolean
+    userId?: boolean
+    identity?: boolean
+    memberName?: boolean
+    memberTitle?: boolean
+    relation?: boolean
+    gender?: boolean
+    phoneEnc?: boolean
+    unit?: boolean
+    wechat?: boolean
+    qq?: boolean
+    address?: boolean
+    extra?: boolean
+    isCreator?: boolean
+    joinSource?: boolean
+    remark?: boolean
+    status?: boolean
+    joinedAt?: boolean
+    leftAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type CircleMemberInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    circle?: boolean | SocialCircleDefaultArgs<ExtArgs>
+  }
+  export type CircleMemberIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    circle?: boolean | SocialCircleDefaultArgs<ExtArgs>
+  }
+
+  export type $CircleMemberPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "CircleMember"
+    objects: {
+      circle: Prisma.$SocialCirclePayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      circleId: string
+      userId: string | null
+      identity: string | null
+      memberName: string
+      memberTitle: string | null
+      relation: string | null
+      gender: string | null
+      phoneEnc: string | null
+      unit: string | null
+      wechat: string | null
+      qq: string | null
+      address: string | null
+      extra: Prisma.JsonValue
+      isCreator: boolean
+      joinSource: string
+      remark: string | null
+      status: string
+      joinedAt: Date | null
+      leftAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["circleMember"]>
+    composites: {}
+  }
+
+  type CircleMemberGetPayload<S extends boolean | null | undefined | CircleMemberDefaultArgs> = $Result.GetResult<Prisma.$CircleMemberPayload, S>
+
+  type CircleMemberCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<CircleMemberFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: CircleMemberCountAggregateInputType | true
+    }
+
+  export interface CircleMemberDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['CircleMember'], meta: { name: 'CircleMember' } }
+    /**
+     * Find zero or one CircleMember that matches the filter.
+     * @param {CircleMemberFindUniqueArgs} args - Arguments to find a CircleMember
+     * @example
+     * // Get one CircleMember
+     * const circleMember = await prisma.circleMember.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends CircleMemberFindUniqueArgs>(args: SelectSubset<T, CircleMemberFindUniqueArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one CircleMember that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {CircleMemberFindUniqueOrThrowArgs} args - Arguments to find a CircleMember
+     * @example
+     * // Get one CircleMember
+     * const circleMember = await prisma.circleMember.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends CircleMemberFindUniqueOrThrowArgs>(args: SelectSubset<T, CircleMemberFindUniqueOrThrowArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first CircleMember that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberFindFirstArgs} args - Arguments to find a CircleMember
+     * @example
+     * // Get one CircleMember
+     * const circleMember = await prisma.circleMember.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends CircleMemberFindFirstArgs>(args?: SelectSubset<T, CircleMemberFindFirstArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first CircleMember that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberFindFirstOrThrowArgs} args - Arguments to find a CircleMember
+     * @example
+     * // Get one CircleMember
+     * const circleMember = await prisma.circleMember.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends CircleMemberFindFirstOrThrowArgs>(args?: SelectSubset<T, CircleMemberFindFirstOrThrowArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more CircleMembers that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all CircleMembers
+     * const circleMembers = await prisma.circleMember.findMany()
+     * 
+     * // Get first 10 CircleMembers
+     * const circleMembers = await prisma.circleMember.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const circleMemberWithIdOnly = await prisma.circleMember.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends CircleMemberFindManyArgs>(args?: SelectSubset<T, CircleMemberFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a CircleMember.
+     * @param {CircleMemberCreateArgs} args - Arguments to create a CircleMember.
+     * @example
+     * // Create one CircleMember
+     * const CircleMember = await prisma.circleMember.create({
+     *   data: {
+     *     // ... data to create a CircleMember
+     *   }
+     * })
+     * 
+     */
+    create<T extends CircleMemberCreateArgs>(args: SelectSubset<T, CircleMemberCreateArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many CircleMembers.
+     * @param {CircleMemberCreateManyArgs} args - Arguments to create many CircleMembers.
+     * @example
+     * // Create many CircleMembers
+     * const circleMember = await prisma.circleMember.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends CircleMemberCreateManyArgs>(args?: SelectSubset<T, CircleMemberCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many CircleMembers and returns the data saved in the database.
+     * @param {CircleMemberCreateManyAndReturnArgs} args - Arguments to create many CircleMembers.
+     * @example
+     * // Create many CircleMembers
+     * const circleMember = await prisma.circleMember.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many CircleMembers and only return the `id`
+     * const circleMemberWithIdOnly = await prisma.circleMember.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends CircleMemberCreateManyAndReturnArgs>(args?: SelectSubset<T, CircleMemberCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a CircleMember.
+     * @param {CircleMemberDeleteArgs} args - Arguments to delete one CircleMember.
+     * @example
+     * // Delete one CircleMember
+     * const CircleMember = await prisma.circleMember.delete({
+     *   where: {
+     *     // ... filter to delete one CircleMember
+     *   }
+     * })
+     * 
+     */
+    delete<T extends CircleMemberDeleteArgs>(args: SelectSubset<T, CircleMemberDeleteArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one CircleMember.
+     * @param {CircleMemberUpdateArgs} args - Arguments to update one CircleMember.
+     * @example
+     * // Update one CircleMember
+     * const circleMember = await prisma.circleMember.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends CircleMemberUpdateArgs>(args: SelectSubset<T, CircleMemberUpdateArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more CircleMembers.
+     * @param {CircleMemberDeleteManyArgs} args - Arguments to filter CircleMembers to delete.
+     * @example
+     * // Delete a few CircleMembers
+     * const { count } = await prisma.circleMember.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends CircleMemberDeleteManyArgs>(args?: SelectSubset<T, CircleMemberDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more CircleMembers.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many CircleMembers
+     * const circleMember = await prisma.circleMember.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends CircleMemberUpdateManyArgs>(args: SelectSubset<T, CircleMemberUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one CircleMember.
+     * @param {CircleMemberUpsertArgs} args - Arguments to update or create a CircleMember.
+     * @example
+     * // Update or create a CircleMember
+     * const circleMember = await prisma.circleMember.upsert({
+     *   create: {
+     *     // ... data to create a CircleMember
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the CircleMember we want to update
+     *   }
+     * })
+     */
+    upsert<T extends CircleMemberUpsertArgs>(args: SelectSubset<T, CircleMemberUpsertArgs<ExtArgs>>): Prisma__CircleMemberClient<$Result.GetResult<Prisma.$CircleMemberPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of CircleMembers.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberCountArgs} args - Arguments to filter CircleMembers to count.
+     * @example
+     * // Count the number of CircleMembers
+     * const count = await prisma.circleMember.count({
+     *   where: {
+     *     // ... the filter for the CircleMembers we want to count
+     *   }
+     * })
+    **/
+    count<T extends CircleMemberCountArgs>(
+      args?: Subset<T, CircleMemberCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], CircleMemberCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a CircleMember.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends CircleMemberAggregateArgs>(args: Subset<T, CircleMemberAggregateArgs>): Prisma.PrismaPromise<GetCircleMemberAggregateType<T>>
+
+    /**
+     * Group by CircleMember.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CircleMemberGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends CircleMemberGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: CircleMemberGroupByArgs['orderBy'] }
+        : { orderBy?: CircleMemberGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, CircleMemberGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetCircleMemberGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the CircleMember model
+   */
+  readonly fields: CircleMemberFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for CircleMember.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__CircleMemberClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    circle<T extends SocialCircleDefaultArgs<ExtArgs> = {}>(args?: Subset<T, SocialCircleDefaultArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the CircleMember model
+   */ 
+  interface CircleMemberFieldRefs {
+    readonly id: FieldRef<"CircleMember", 'String'>
+    readonly circleId: FieldRef<"CircleMember", 'String'>
+    readonly userId: FieldRef<"CircleMember", 'String'>
+    readonly identity: FieldRef<"CircleMember", 'String'>
+    readonly memberName: FieldRef<"CircleMember", 'String'>
+    readonly memberTitle: FieldRef<"CircleMember", 'String'>
+    readonly relation: FieldRef<"CircleMember", 'String'>
+    readonly gender: FieldRef<"CircleMember", 'String'>
+    readonly phoneEnc: FieldRef<"CircleMember", 'String'>
+    readonly unit: FieldRef<"CircleMember", 'String'>
+    readonly wechat: FieldRef<"CircleMember", 'String'>
+    readonly qq: FieldRef<"CircleMember", 'String'>
+    readonly address: FieldRef<"CircleMember", 'String'>
+    readonly extra: FieldRef<"CircleMember", 'Json'>
+    readonly isCreator: FieldRef<"CircleMember", 'Boolean'>
+    readonly joinSource: FieldRef<"CircleMember", 'String'>
+    readonly remark: FieldRef<"CircleMember", 'String'>
+    readonly status: FieldRef<"CircleMember", 'String'>
+    readonly joinedAt: FieldRef<"CircleMember", 'DateTime'>
+    readonly leftAt: FieldRef<"CircleMember", 'DateTime'>
+    readonly createdAt: FieldRef<"CircleMember", 'DateTime'>
+    readonly updatedAt: FieldRef<"CircleMember", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * CircleMember findUnique
+   */
+  export type CircleMemberFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which CircleMember to fetch.
+     */
+    where: CircleMemberWhereUniqueInput
+  }
+
+  /**
+   * CircleMember findUniqueOrThrow
+   */
+  export type CircleMemberFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which CircleMember to fetch.
+     */
+    where: CircleMemberWhereUniqueInput
+  }
+
+  /**
+   * CircleMember findFirst
+   */
+  export type CircleMemberFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which CircleMember to fetch.
+     */
+    where?: CircleMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CircleMembers to fetch.
+     */
+    orderBy?: CircleMemberOrderByWithRelationInput | CircleMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for CircleMembers.
+     */
+    cursor?: CircleMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CircleMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CircleMembers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of CircleMembers.
+     */
+    distinct?: CircleMemberScalarFieldEnum | CircleMemberScalarFieldEnum[]
+  }
+
+  /**
+   * CircleMember findFirstOrThrow
+   */
+  export type CircleMemberFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which CircleMember to fetch.
+     */
+    where?: CircleMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CircleMembers to fetch.
+     */
+    orderBy?: CircleMemberOrderByWithRelationInput | CircleMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for CircleMembers.
+     */
+    cursor?: CircleMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CircleMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CircleMembers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of CircleMembers.
+     */
+    distinct?: CircleMemberScalarFieldEnum | CircleMemberScalarFieldEnum[]
+  }
+
+  /**
+   * CircleMember findMany
+   */
+  export type CircleMemberFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * Filter, which CircleMembers to fetch.
+     */
+    where?: CircleMemberWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CircleMembers to fetch.
+     */
+    orderBy?: CircleMemberOrderByWithRelationInput | CircleMemberOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing CircleMembers.
+     */
+    cursor?: CircleMemberWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CircleMembers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CircleMembers.
+     */
+    skip?: number
+    distinct?: CircleMemberScalarFieldEnum | CircleMemberScalarFieldEnum[]
+  }
+
+  /**
+   * CircleMember create
+   */
+  export type CircleMemberCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * The data needed to create a CircleMember.
+     */
+    data: XOR<CircleMemberCreateInput, CircleMemberUncheckedCreateInput>
+  }
+
+  /**
+   * CircleMember createMany
+   */
+  export type CircleMemberCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many CircleMembers.
+     */
+    data: CircleMemberCreateManyInput | CircleMemberCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * CircleMember createManyAndReturn
+   */
+  export type CircleMemberCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many CircleMembers.
+     */
+    data: CircleMemberCreateManyInput | CircleMemberCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * CircleMember update
+   */
+  export type CircleMemberUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * The data needed to update a CircleMember.
+     */
+    data: XOR<CircleMemberUpdateInput, CircleMemberUncheckedUpdateInput>
+    /**
+     * Choose, which CircleMember to update.
+     */
+    where: CircleMemberWhereUniqueInput
+  }
+
+  /**
+   * CircleMember updateMany
+   */
+  export type CircleMemberUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update CircleMembers.
+     */
+    data: XOR<CircleMemberUpdateManyMutationInput, CircleMemberUncheckedUpdateManyInput>
+    /**
+     * Filter which CircleMembers to update
+     */
+    where?: CircleMemberWhereInput
+  }
+
+  /**
+   * CircleMember upsert
+   */
+  export type CircleMemberUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * The filter to search for the CircleMember to update in case it exists.
+     */
+    where: CircleMemberWhereUniqueInput
+    /**
+     * In case the CircleMember found by the `where` argument doesn't exist, create a new CircleMember with this data.
+     */
+    create: XOR<CircleMemberCreateInput, CircleMemberUncheckedCreateInput>
+    /**
+     * In case the CircleMember was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<CircleMemberUpdateInput, CircleMemberUncheckedUpdateInput>
+  }
+
+  /**
+   * CircleMember delete
+   */
+  export type CircleMemberDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+    /**
+     * Filter which CircleMember to delete.
+     */
+    where: CircleMemberWhereUniqueInput
+  }
+
+  /**
+   * CircleMember deleteMany
+   */
+  export type CircleMemberDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which CircleMembers to delete
+     */
+    where?: CircleMemberWhereInput
+  }
+
+  /**
+   * CircleMember without action
+   */
+  export type CircleMemberDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CircleMember
+     */
+    select?: CircleMemberSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: CircleMemberInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model InvitationActivity
+   */
+
+  export type AggregateInvitationActivity = {
+    _count: InvitationActivityCountAggregateOutputType | null
+    _avg: InvitationActivityAvgAggregateOutputType | null
+    _sum: InvitationActivitySumAggregateOutputType | null
+    _min: InvitationActivityMinAggregateOutputType | null
+    _max: InvitationActivityMaxAggregateOutputType | null
+  }
+
+  export type InvitationActivityAvgAggregateOutputType = {
+    venueLat: number | null
+    venueLng: number | null
+  }
+
+  export type InvitationActivitySumAggregateOutputType = {
+    venueLat: number | null
+    venueLng: number | null
+  }
+
+  export type InvitationActivityMinAggregateOutputType = {
+    id: string | null
+    ownerId: string | null
+    ownerType: string | null
+    orgId: string | null
+    clientId: string | null
+    circleId: string | null
+    listId: string | null
+    templateId: string | null
+    renderProjectId: string | null
+    title: string | null
+    type: string | null
+    groomName: string | null
+    brideName: string | null
+    activityDate: Date | null
+    ceremonyAt: Date | null
+    banquetAt: Date | null
+    venueName: string | null
+    venueAddress: string | null
+    venueLat: number | null
+    venueLng: number | null
+    hostName: string | null
+    status: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type InvitationActivityMaxAggregateOutputType = {
+    id: string | null
+    ownerId: string | null
+    ownerType: string | null
+    orgId: string | null
+    clientId: string | null
+    circleId: string | null
+    listId: string | null
+    templateId: string | null
+    renderProjectId: string | null
+    title: string | null
+    type: string | null
+    groomName: string | null
+    brideName: string | null
+    activityDate: Date | null
+    ceremonyAt: Date | null
+    banquetAt: Date | null
+    venueName: string | null
+    venueAddress: string | null
+    venueLat: number | null
+    venueLng: number | null
+    hostName: string | null
+    status: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type InvitationActivityCountAggregateOutputType = {
+    id: number
+    ownerId: number
+    ownerType: number
+    orgId: number
+    clientId: number
+    circleId: number
+    listId: number
+    templateId: number
+    renderProjectId: number
+    title: number
+    type: number
+    groomName: number
+    brideName: number
+    activityDate: number
+    ceremonyAt: number
+    banquetAt: number
+    venueName: number
+    venueAddress: number
+    venueLat: number
+    venueLng: number
+    hostName: number
+    collectFieldDefs: number
+    status: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type InvitationActivityAvgAggregateInputType = {
+    venueLat?: true
+    venueLng?: true
+  }
+
+  export type InvitationActivitySumAggregateInputType = {
+    venueLat?: true
+    venueLng?: true
+  }
+
+  export type InvitationActivityMinAggregateInputType = {
+    id?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    circleId?: true
+    listId?: true
+    templateId?: true
+    renderProjectId?: true
+    title?: true
+    type?: true
+    groomName?: true
+    brideName?: true
+    activityDate?: true
+    ceremonyAt?: true
+    banquetAt?: true
+    venueName?: true
+    venueAddress?: true
+    venueLat?: true
+    venueLng?: true
+    hostName?: true
+    status?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type InvitationActivityMaxAggregateInputType = {
+    id?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    circleId?: true
+    listId?: true
+    templateId?: true
+    renderProjectId?: true
+    title?: true
+    type?: true
+    groomName?: true
+    brideName?: true
+    activityDate?: true
+    ceremonyAt?: true
+    banquetAt?: true
+    venueName?: true
+    venueAddress?: true
+    venueLat?: true
+    venueLng?: true
+    hostName?: true
+    status?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type InvitationActivityCountAggregateInputType = {
+    id?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    circleId?: true
+    listId?: true
+    templateId?: true
+    renderProjectId?: true
+    title?: true
+    type?: true
+    groomName?: true
+    brideName?: true
+    activityDate?: true
+    ceremonyAt?: true
+    banquetAt?: true
+    venueName?: true
+    venueAddress?: true
+    venueLat?: true
+    venueLng?: true
+    hostName?: true
+    collectFieldDefs?: true
+    status?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type InvitationActivityAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which InvitationActivity to aggregate.
+     */
+    where?: InvitationActivityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of InvitationActivities to fetch.
+     */
+    orderBy?: InvitationActivityOrderByWithRelationInput | InvitationActivityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: InvitationActivityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` InvitationActivities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` InvitationActivities.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned InvitationActivities
+    **/
+    _count?: true | InvitationActivityCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: InvitationActivityAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: InvitationActivitySumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: InvitationActivityMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: InvitationActivityMaxAggregateInputType
+  }
+
+  export type GetInvitationActivityAggregateType<T extends InvitationActivityAggregateArgs> = {
+        [P in keyof T & keyof AggregateInvitationActivity]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateInvitationActivity[P]>
+      : GetScalarType<T[P], AggregateInvitationActivity[P]>
+  }
+
+
+
+
+  export type InvitationActivityGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: InvitationActivityWhereInput
+    orderBy?: InvitationActivityOrderByWithAggregationInput | InvitationActivityOrderByWithAggregationInput[]
+    by: InvitationActivityScalarFieldEnum[] | InvitationActivityScalarFieldEnum
+    having?: InvitationActivityScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: InvitationActivityCountAggregateInputType | true
+    _avg?: InvitationActivityAvgAggregateInputType
+    _sum?: InvitationActivitySumAggregateInputType
+    _min?: InvitationActivityMinAggregateInputType
+    _max?: InvitationActivityMaxAggregateInputType
+  }
+
+  export type InvitationActivityGroupByOutputType = {
+    id: string
+    ownerId: string
+    ownerType: string
+    orgId: string | null
+    clientId: string | null
+    circleId: string | null
+    listId: string | null
+    templateId: string | null
+    renderProjectId: string | null
+    title: string
+    type: string
+    groomName: string | null
+    brideName: string | null
+    activityDate: Date
+    ceremonyAt: Date | null
+    banquetAt: Date | null
+    venueName: string | null
+    venueAddress: string | null
+    venueLat: number | null
+    venueLng: number | null
+    hostName: string | null
+    collectFieldDefs: JsonValue
+    status: string
+    createdAt: Date
+    updatedAt: Date
+    _count: InvitationActivityCountAggregateOutputType | null
+    _avg: InvitationActivityAvgAggregateOutputType | null
+    _sum: InvitationActivitySumAggregateOutputType | null
+    _min: InvitationActivityMinAggregateOutputType | null
+    _max: InvitationActivityMaxAggregateOutputType | null
+  }
+
+  type GetInvitationActivityGroupByPayload<T extends InvitationActivityGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<InvitationActivityGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof InvitationActivityGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], InvitationActivityGroupByOutputType[P]>
+            : GetScalarType<T[P], InvitationActivityGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type InvitationActivitySelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    circleId?: boolean
+    listId?: boolean
+    templateId?: boolean
+    renderProjectId?: boolean
+    title?: boolean
+    type?: boolean
+    groomName?: boolean
+    brideName?: boolean
+    activityDate?: boolean
+    ceremonyAt?: boolean
+    banquetAt?: boolean
+    venueName?: boolean
+    venueAddress?: boolean
+    venueLat?: boolean
+    venueLng?: boolean
+    hostName?: boolean
+    collectFieldDefs?: boolean
+    status?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    circle?: boolean | InvitationActivity$circleArgs<ExtArgs>
+    guests?: boolean | InvitationActivity$guestsArgs<ExtArgs>
+    interactions?: boolean | InvitationActivity$interactionsArgs<ExtArgs>
+    _count?: boolean | InvitationActivityCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["invitationActivity"]>
+
+  export type InvitationActivitySelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    circleId?: boolean
+    listId?: boolean
+    templateId?: boolean
+    renderProjectId?: boolean
+    title?: boolean
+    type?: boolean
+    groomName?: boolean
+    brideName?: boolean
+    activityDate?: boolean
+    ceremonyAt?: boolean
+    banquetAt?: boolean
+    venueName?: boolean
+    venueAddress?: boolean
+    venueLat?: boolean
+    venueLng?: boolean
+    hostName?: boolean
+    collectFieldDefs?: boolean
+    status?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    circle?: boolean | InvitationActivity$circleArgs<ExtArgs>
+  }, ExtArgs["result"]["invitationActivity"]>
+
+  export type InvitationActivitySelectScalar = {
+    id?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    circleId?: boolean
+    listId?: boolean
+    templateId?: boolean
+    renderProjectId?: boolean
+    title?: boolean
+    type?: boolean
+    groomName?: boolean
+    brideName?: boolean
+    activityDate?: boolean
+    ceremonyAt?: boolean
+    banquetAt?: boolean
+    venueName?: boolean
+    venueAddress?: boolean
+    venueLat?: boolean
+    venueLng?: boolean
+    hostName?: boolean
+    collectFieldDefs?: boolean
+    status?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type InvitationActivityInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    circle?: boolean | InvitationActivity$circleArgs<ExtArgs>
+    guests?: boolean | InvitationActivity$guestsArgs<ExtArgs>
+    interactions?: boolean | InvitationActivity$interactionsArgs<ExtArgs>
+    _count?: boolean | InvitationActivityCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type InvitationActivityIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    circle?: boolean | InvitationActivity$circleArgs<ExtArgs>
+  }
+
+  export type $InvitationActivityPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "InvitationActivity"
+    objects: {
+      circle: Prisma.$SocialCirclePayload<ExtArgs> | null
+      guests: Prisma.$ActivityGuestPayload<ExtArgs>[]
+      interactions: Prisma.$ActivityInteractionPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      ownerId: string
+      ownerType: string
+      orgId: string | null
+      clientId: string | null
+      circleId: string | null
+      listId: string | null
+      templateId: string | null
+      renderProjectId: string | null
+      title: string
+      type: string
+      groomName: string | null
+      brideName: string | null
+      activityDate: Date
+      ceremonyAt: Date | null
+      banquetAt: Date | null
+      venueName: string | null
+      venueAddress: string | null
+      venueLat: number | null
+      venueLng: number | null
+      hostName: string | null
+      collectFieldDefs: Prisma.JsonValue
+      status: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["invitationActivity"]>
+    composites: {}
+  }
+
+  type InvitationActivityGetPayload<S extends boolean | null | undefined | InvitationActivityDefaultArgs> = $Result.GetResult<Prisma.$InvitationActivityPayload, S>
+
+  type InvitationActivityCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<InvitationActivityFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: InvitationActivityCountAggregateInputType | true
+    }
+
+  export interface InvitationActivityDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['InvitationActivity'], meta: { name: 'InvitationActivity' } }
+    /**
+     * Find zero or one InvitationActivity that matches the filter.
+     * @param {InvitationActivityFindUniqueArgs} args - Arguments to find a InvitationActivity
+     * @example
+     * // Get one InvitationActivity
+     * const invitationActivity = await prisma.invitationActivity.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends InvitationActivityFindUniqueArgs>(args: SelectSubset<T, InvitationActivityFindUniqueArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one InvitationActivity that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {InvitationActivityFindUniqueOrThrowArgs} args - Arguments to find a InvitationActivity
+     * @example
+     * // Get one InvitationActivity
+     * const invitationActivity = await prisma.invitationActivity.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends InvitationActivityFindUniqueOrThrowArgs>(args: SelectSubset<T, InvitationActivityFindUniqueOrThrowArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first InvitationActivity that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityFindFirstArgs} args - Arguments to find a InvitationActivity
+     * @example
+     * // Get one InvitationActivity
+     * const invitationActivity = await prisma.invitationActivity.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends InvitationActivityFindFirstArgs>(args?: SelectSubset<T, InvitationActivityFindFirstArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first InvitationActivity that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityFindFirstOrThrowArgs} args - Arguments to find a InvitationActivity
+     * @example
+     * // Get one InvitationActivity
+     * const invitationActivity = await prisma.invitationActivity.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends InvitationActivityFindFirstOrThrowArgs>(args?: SelectSubset<T, InvitationActivityFindFirstOrThrowArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more InvitationActivities that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all InvitationActivities
+     * const invitationActivities = await prisma.invitationActivity.findMany()
+     * 
+     * // Get first 10 InvitationActivities
+     * const invitationActivities = await prisma.invitationActivity.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const invitationActivityWithIdOnly = await prisma.invitationActivity.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends InvitationActivityFindManyArgs>(args?: SelectSubset<T, InvitationActivityFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a InvitationActivity.
+     * @param {InvitationActivityCreateArgs} args - Arguments to create a InvitationActivity.
+     * @example
+     * // Create one InvitationActivity
+     * const InvitationActivity = await prisma.invitationActivity.create({
+     *   data: {
+     *     // ... data to create a InvitationActivity
+     *   }
+     * })
+     * 
+     */
+    create<T extends InvitationActivityCreateArgs>(args: SelectSubset<T, InvitationActivityCreateArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many InvitationActivities.
+     * @param {InvitationActivityCreateManyArgs} args - Arguments to create many InvitationActivities.
+     * @example
+     * // Create many InvitationActivities
+     * const invitationActivity = await prisma.invitationActivity.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends InvitationActivityCreateManyArgs>(args?: SelectSubset<T, InvitationActivityCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many InvitationActivities and returns the data saved in the database.
+     * @param {InvitationActivityCreateManyAndReturnArgs} args - Arguments to create many InvitationActivities.
+     * @example
+     * // Create many InvitationActivities
+     * const invitationActivity = await prisma.invitationActivity.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many InvitationActivities and only return the `id`
+     * const invitationActivityWithIdOnly = await prisma.invitationActivity.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends InvitationActivityCreateManyAndReturnArgs>(args?: SelectSubset<T, InvitationActivityCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a InvitationActivity.
+     * @param {InvitationActivityDeleteArgs} args - Arguments to delete one InvitationActivity.
+     * @example
+     * // Delete one InvitationActivity
+     * const InvitationActivity = await prisma.invitationActivity.delete({
+     *   where: {
+     *     // ... filter to delete one InvitationActivity
+     *   }
+     * })
+     * 
+     */
+    delete<T extends InvitationActivityDeleteArgs>(args: SelectSubset<T, InvitationActivityDeleteArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one InvitationActivity.
+     * @param {InvitationActivityUpdateArgs} args - Arguments to update one InvitationActivity.
+     * @example
+     * // Update one InvitationActivity
+     * const invitationActivity = await prisma.invitationActivity.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends InvitationActivityUpdateArgs>(args: SelectSubset<T, InvitationActivityUpdateArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more InvitationActivities.
+     * @param {InvitationActivityDeleteManyArgs} args - Arguments to filter InvitationActivities to delete.
+     * @example
+     * // Delete a few InvitationActivities
+     * const { count } = await prisma.invitationActivity.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends InvitationActivityDeleteManyArgs>(args?: SelectSubset<T, InvitationActivityDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more InvitationActivities.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many InvitationActivities
+     * const invitationActivity = await prisma.invitationActivity.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends InvitationActivityUpdateManyArgs>(args: SelectSubset<T, InvitationActivityUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one InvitationActivity.
+     * @param {InvitationActivityUpsertArgs} args - Arguments to update or create a InvitationActivity.
+     * @example
+     * // Update or create a InvitationActivity
+     * const invitationActivity = await prisma.invitationActivity.upsert({
+     *   create: {
+     *     // ... data to create a InvitationActivity
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the InvitationActivity we want to update
+     *   }
+     * })
+     */
+    upsert<T extends InvitationActivityUpsertArgs>(args: SelectSubset<T, InvitationActivityUpsertArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of InvitationActivities.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityCountArgs} args - Arguments to filter InvitationActivities to count.
+     * @example
+     * // Count the number of InvitationActivities
+     * const count = await prisma.invitationActivity.count({
+     *   where: {
+     *     // ... the filter for the InvitationActivities we want to count
+     *   }
+     * })
+    **/
+    count<T extends InvitationActivityCountArgs>(
+      args?: Subset<T, InvitationActivityCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], InvitationActivityCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a InvitationActivity.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends InvitationActivityAggregateArgs>(args: Subset<T, InvitationActivityAggregateArgs>): Prisma.PrismaPromise<GetInvitationActivityAggregateType<T>>
+
+    /**
+     * Group by InvitationActivity.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {InvitationActivityGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends InvitationActivityGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: InvitationActivityGroupByArgs['orderBy'] }
+        : { orderBy?: InvitationActivityGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, InvitationActivityGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetInvitationActivityGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the InvitationActivity model
+   */
+  readonly fields: InvitationActivityFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for InvitationActivity.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__InvitationActivityClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    circle<T extends InvitationActivity$circleArgs<ExtArgs> = {}>(args?: Subset<T, InvitationActivity$circleArgs<ExtArgs>>): Prisma__SocialCircleClient<$Result.GetResult<Prisma.$SocialCirclePayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
+    guests<T extends InvitationActivity$guestsArgs<ExtArgs> = {}>(args?: Subset<T, InvitationActivity$guestsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "findMany"> | Null>
+    interactions<T extends InvitationActivity$interactionsArgs<ExtArgs> = {}>(args?: Subset<T, InvitationActivity$interactionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "findMany"> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the InvitationActivity model
+   */ 
+  interface InvitationActivityFieldRefs {
+    readonly id: FieldRef<"InvitationActivity", 'String'>
+    readonly ownerId: FieldRef<"InvitationActivity", 'String'>
+    readonly ownerType: FieldRef<"InvitationActivity", 'String'>
+    readonly orgId: FieldRef<"InvitationActivity", 'String'>
+    readonly clientId: FieldRef<"InvitationActivity", 'String'>
+    readonly circleId: FieldRef<"InvitationActivity", 'String'>
+    readonly listId: FieldRef<"InvitationActivity", 'String'>
+    readonly templateId: FieldRef<"InvitationActivity", 'String'>
+    readonly renderProjectId: FieldRef<"InvitationActivity", 'String'>
+    readonly title: FieldRef<"InvitationActivity", 'String'>
+    readonly type: FieldRef<"InvitationActivity", 'String'>
+    readonly groomName: FieldRef<"InvitationActivity", 'String'>
+    readonly brideName: FieldRef<"InvitationActivity", 'String'>
+    readonly activityDate: FieldRef<"InvitationActivity", 'DateTime'>
+    readonly ceremonyAt: FieldRef<"InvitationActivity", 'DateTime'>
+    readonly banquetAt: FieldRef<"InvitationActivity", 'DateTime'>
+    readonly venueName: FieldRef<"InvitationActivity", 'String'>
+    readonly venueAddress: FieldRef<"InvitationActivity", 'String'>
+    readonly venueLat: FieldRef<"InvitationActivity", 'Float'>
+    readonly venueLng: FieldRef<"InvitationActivity", 'Float'>
+    readonly hostName: FieldRef<"InvitationActivity", 'String'>
+    readonly collectFieldDefs: FieldRef<"InvitationActivity", 'Json'>
+    readonly status: FieldRef<"InvitationActivity", 'String'>
+    readonly createdAt: FieldRef<"InvitationActivity", 'DateTime'>
+    readonly updatedAt: FieldRef<"InvitationActivity", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * InvitationActivity findUnique
+   */
+  export type InvitationActivityFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * Filter, which InvitationActivity to fetch.
+     */
+    where: InvitationActivityWhereUniqueInput
+  }
+
+  /**
+   * InvitationActivity findUniqueOrThrow
+   */
+  export type InvitationActivityFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * Filter, which InvitationActivity to fetch.
+     */
+    where: InvitationActivityWhereUniqueInput
+  }
+
+  /**
+   * InvitationActivity findFirst
+   */
+  export type InvitationActivityFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * Filter, which InvitationActivity to fetch.
+     */
+    where?: InvitationActivityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of InvitationActivities to fetch.
+     */
+    orderBy?: InvitationActivityOrderByWithRelationInput | InvitationActivityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for InvitationActivities.
+     */
+    cursor?: InvitationActivityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` InvitationActivities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` InvitationActivities.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of InvitationActivities.
+     */
+    distinct?: InvitationActivityScalarFieldEnum | InvitationActivityScalarFieldEnum[]
+  }
+
+  /**
+   * InvitationActivity findFirstOrThrow
+   */
+  export type InvitationActivityFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * Filter, which InvitationActivity to fetch.
+     */
+    where?: InvitationActivityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of InvitationActivities to fetch.
+     */
+    orderBy?: InvitationActivityOrderByWithRelationInput | InvitationActivityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for InvitationActivities.
+     */
+    cursor?: InvitationActivityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` InvitationActivities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` InvitationActivities.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of InvitationActivities.
+     */
+    distinct?: InvitationActivityScalarFieldEnum | InvitationActivityScalarFieldEnum[]
+  }
+
+  /**
+   * InvitationActivity findMany
+   */
+  export type InvitationActivityFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * Filter, which InvitationActivities to fetch.
+     */
+    where?: InvitationActivityWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of InvitationActivities to fetch.
+     */
+    orderBy?: InvitationActivityOrderByWithRelationInput | InvitationActivityOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing InvitationActivities.
+     */
+    cursor?: InvitationActivityWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` InvitationActivities from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` InvitationActivities.
+     */
+    skip?: number
+    distinct?: InvitationActivityScalarFieldEnum | InvitationActivityScalarFieldEnum[]
+  }
+
+  /**
+   * InvitationActivity create
+   */
+  export type InvitationActivityCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * The data needed to create a InvitationActivity.
+     */
+    data: XOR<InvitationActivityCreateInput, InvitationActivityUncheckedCreateInput>
+  }
+
+  /**
+   * InvitationActivity createMany
+   */
+  export type InvitationActivityCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many InvitationActivities.
+     */
+    data: InvitationActivityCreateManyInput | InvitationActivityCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * InvitationActivity createManyAndReturn
+   */
+  export type InvitationActivityCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many InvitationActivities.
+     */
+    data: InvitationActivityCreateManyInput | InvitationActivityCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * InvitationActivity update
+   */
+  export type InvitationActivityUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * The data needed to update a InvitationActivity.
+     */
+    data: XOR<InvitationActivityUpdateInput, InvitationActivityUncheckedUpdateInput>
+    /**
+     * Choose, which InvitationActivity to update.
+     */
+    where: InvitationActivityWhereUniqueInput
+  }
+
+  /**
+   * InvitationActivity updateMany
+   */
+  export type InvitationActivityUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update InvitationActivities.
+     */
+    data: XOR<InvitationActivityUpdateManyMutationInput, InvitationActivityUncheckedUpdateManyInput>
+    /**
+     * Filter which InvitationActivities to update
+     */
+    where?: InvitationActivityWhereInput
+  }
+
+  /**
+   * InvitationActivity upsert
+   */
+  export type InvitationActivityUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * The filter to search for the InvitationActivity to update in case it exists.
+     */
+    where: InvitationActivityWhereUniqueInput
+    /**
+     * In case the InvitationActivity found by the `where` argument doesn't exist, create a new InvitationActivity with this data.
+     */
+    create: XOR<InvitationActivityCreateInput, InvitationActivityUncheckedCreateInput>
+    /**
+     * In case the InvitationActivity was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<InvitationActivityUpdateInput, InvitationActivityUncheckedUpdateInput>
+  }
+
+  /**
+   * InvitationActivity delete
+   */
+  export type InvitationActivityDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+    /**
+     * Filter which InvitationActivity to delete.
+     */
+    where: InvitationActivityWhereUniqueInput
+  }
+
+  /**
+   * InvitationActivity deleteMany
+   */
+  export type InvitationActivityDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which InvitationActivities to delete
+     */
+    where?: InvitationActivityWhereInput
+  }
+
+  /**
+   * InvitationActivity.circle
+   */
+  export type InvitationActivity$circleArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SocialCircle
+     */
+    select?: SocialCircleSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SocialCircleInclude<ExtArgs> | null
+    where?: SocialCircleWhereInput
+  }
+
+  /**
+   * InvitationActivity.guests
+   */
+  export type InvitationActivity$guestsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    where?: ActivityGuestWhereInput
+    orderBy?: ActivityGuestOrderByWithRelationInput | ActivityGuestOrderByWithRelationInput[]
+    cursor?: ActivityGuestWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ActivityGuestScalarFieldEnum | ActivityGuestScalarFieldEnum[]
+  }
+
+  /**
+   * InvitationActivity.interactions
+   */
+  export type InvitationActivity$interactionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    where?: ActivityInteractionWhereInput
+    orderBy?: ActivityInteractionOrderByWithRelationInput | ActivityInteractionOrderByWithRelationInput[]
+    cursor?: ActivityInteractionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ActivityInteractionScalarFieldEnum | ActivityInteractionScalarFieldEnum[]
+  }
+
+  /**
+   * InvitationActivity without action
+   */
+  export type InvitationActivityDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the InvitationActivity
+     */
+    select?: InvitationActivitySelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: InvitationActivityInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ActivityGuest
+   */
+
+  export type AggregateActivityGuest = {
+    _count: ActivityGuestCountAggregateOutputType | null
+    _min: ActivityGuestMinAggregateOutputType | null
+    _max: ActivityGuestMaxAggregateOutputType | null
+  }
+
+  export type ActivityGuestMinAggregateOutputType = {
+    id: string | null
+    activityId: string | null
+    recordId: string | null
+    circleMemberId: string | null
+    userId: string | null
+    inviteCode: string | null
+    guestName: string | null
+    phoneEnc: string | null
+    wxOpenid: string | null
+    unionid: string | null
+    subscribeAuth: boolean | null
+    subscribeTplId: string | null
+    subscribeGrantedAt: Date | null
+    pushStatus: string | null
+    pushedAt: Date | null
+    firstViewedAt: Date | null
+    rsvpSubmitted: boolean | null
+    rsvpAt: Date | null
+    joinedCircleAt: Date | null
+    tableNo: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ActivityGuestMaxAggregateOutputType = {
+    id: string | null
+    activityId: string | null
+    recordId: string | null
+    circleMemberId: string | null
+    userId: string | null
+    inviteCode: string | null
+    guestName: string | null
+    phoneEnc: string | null
+    wxOpenid: string | null
+    unionid: string | null
+    subscribeAuth: boolean | null
+    subscribeTplId: string | null
+    subscribeGrantedAt: Date | null
+    pushStatus: string | null
+    pushedAt: Date | null
+    firstViewedAt: Date | null
+    rsvpSubmitted: boolean | null
+    rsvpAt: Date | null
+    joinedCircleAt: Date | null
+    tableNo: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ActivityGuestCountAggregateOutputType = {
+    id: number
+    activityId: number
+    recordId: number
+    circleMemberId: number
+    userId: number
+    inviteCode: number
+    guestName: number
+    phoneEnc: number
+    wxOpenid: number
+    unionid: number
+    provisionalProfile: number
+    subscribeAuth: number
+    subscribeTplId: number
+    subscribeGrantedAt: number
+    pushStatus: number
+    pushedAt: number
+    firstViewedAt: number
+    rsvpSubmitted: number
+    rsvpAt: number
+    rsvpData: number
+    joinedCircleAt: number
+    tableNo: number
+    remark: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ActivityGuestMinAggregateInputType = {
+    id?: true
+    activityId?: true
+    recordId?: true
+    circleMemberId?: true
+    userId?: true
+    inviteCode?: true
+    guestName?: true
+    phoneEnc?: true
+    wxOpenid?: true
+    unionid?: true
+    subscribeAuth?: true
+    subscribeTplId?: true
+    subscribeGrantedAt?: true
+    pushStatus?: true
+    pushedAt?: true
+    firstViewedAt?: true
+    rsvpSubmitted?: true
+    rsvpAt?: true
+    joinedCircleAt?: true
+    tableNo?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ActivityGuestMaxAggregateInputType = {
+    id?: true
+    activityId?: true
+    recordId?: true
+    circleMemberId?: true
+    userId?: true
+    inviteCode?: true
+    guestName?: true
+    phoneEnc?: true
+    wxOpenid?: true
+    unionid?: true
+    subscribeAuth?: true
+    subscribeTplId?: true
+    subscribeGrantedAt?: true
+    pushStatus?: true
+    pushedAt?: true
+    firstViewedAt?: true
+    rsvpSubmitted?: true
+    rsvpAt?: true
+    joinedCircleAt?: true
+    tableNo?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ActivityGuestCountAggregateInputType = {
+    id?: true
+    activityId?: true
+    recordId?: true
+    circleMemberId?: true
+    userId?: true
+    inviteCode?: true
+    guestName?: true
+    phoneEnc?: true
+    wxOpenid?: true
+    unionid?: true
+    provisionalProfile?: true
+    subscribeAuth?: true
+    subscribeTplId?: true
+    subscribeGrantedAt?: true
+    pushStatus?: true
+    pushedAt?: true
+    firstViewedAt?: true
+    rsvpSubmitted?: true
+    rsvpAt?: true
+    rsvpData?: true
+    joinedCircleAt?: true
+    tableNo?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ActivityGuestAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ActivityGuest to aggregate.
+     */
+    where?: ActivityGuestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityGuests to fetch.
+     */
+    orderBy?: ActivityGuestOrderByWithRelationInput | ActivityGuestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ActivityGuestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityGuests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityGuests.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ActivityGuests
+    **/
+    _count?: true | ActivityGuestCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ActivityGuestMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ActivityGuestMaxAggregateInputType
+  }
+
+  export type GetActivityGuestAggregateType<T extends ActivityGuestAggregateArgs> = {
+        [P in keyof T & keyof AggregateActivityGuest]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateActivityGuest[P]>
+      : GetScalarType<T[P], AggregateActivityGuest[P]>
+  }
+
+
+
+
+  export type ActivityGuestGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ActivityGuestWhereInput
+    orderBy?: ActivityGuestOrderByWithAggregationInput | ActivityGuestOrderByWithAggregationInput[]
+    by: ActivityGuestScalarFieldEnum[] | ActivityGuestScalarFieldEnum
+    having?: ActivityGuestScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ActivityGuestCountAggregateInputType | true
+    _min?: ActivityGuestMinAggregateInputType
+    _max?: ActivityGuestMaxAggregateInputType
+  }
+
+  export type ActivityGuestGroupByOutputType = {
+    id: string
+    activityId: string
+    recordId: string | null
+    circleMemberId: string | null
+    userId: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc: string | null
+    wxOpenid: string | null
+    unionid: string | null
+    provisionalProfile: JsonValue | null
+    subscribeAuth: boolean
+    subscribeTplId: string | null
+    subscribeGrantedAt: Date | null
+    pushStatus: string
+    pushedAt: Date | null
+    firstViewedAt: Date | null
+    rsvpSubmitted: boolean
+    rsvpAt: Date | null
+    rsvpData: JsonValue | null
+    joinedCircleAt: Date | null
+    tableNo: string | null
+    remark: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: ActivityGuestCountAggregateOutputType | null
+    _min: ActivityGuestMinAggregateOutputType | null
+    _max: ActivityGuestMaxAggregateOutputType | null
+  }
+
+  type GetActivityGuestGroupByPayload<T extends ActivityGuestGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ActivityGuestGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ActivityGuestGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ActivityGuestGroupByOutputType[P]>
+            : GetScalarType<T[P], ActivityGuestGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ActivityGuestSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    activityId?: boolean
+    recordId?: boolean
+    circleMemberId?: boolean
+    userId?: boolean
+    inviteCode?: boolean
+    guestName?: boolean
+    phoneEnc?: boolean
+    wxOpenid?: boolean
+    unionid?: boolean
+    provisionalProfile?: boolean
+    subscribeAuth?: boolean
+    subscribeTplId?: boolean
+    subscribeGrantedAt?: boolean
+    pushStatus?: boolean
+    pushedAt?: boolean
+    firstViewedAt?: boolean
+    rsvpSubmitted?: boolean
+    rsvpAt?: boolean
+    rsvpData?: boolean
+    joinedCircleAt?: boolean
+    tableNo?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["activityGuest"]>
+
+  export type ActivityGuestSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    activityId?: boolean
+    recordId?: boolean
+    circleMemberId?: boolean
+    userId?: boolean
+    inviteCode?: boolean
+    guestName?: boolean
+    phoneEnc?: boolean
+    wxOpenid?: boolean
+    unionid?: boolean
+    provisionalProfile?: boolean
+    subscribeAuth?: boolean
+    subscribeTplId?: boolean
+    subscribeGrantedAt?: boolean
+    pushStatus?: boolean
+    pushedAt?: boolean
+    firstViewedAt?: boolean
+    rsvpSubmitted?: boolean
+    rsvpAt?: boolean
+    rsvpData?: boolean
+    joinedCircleAt?: boolean
+    tableNo?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["activityGuest"]>
+
+  export type ActivityGuestSelectScalar = {
+    id?: boolean
+    activityId?: boolean
+    recordId?: boolean
+    circleMemberId?: boolean
+    userId?: boolean
+    inviteCode?: boolean
+    guestName?: boolean
+    phoneEnc?: boolean
+    wxOpenid?: boolean
+    unionid?: boolean
+    provisionalProfile?: boolean
+    subscribeAuth?: boolean
+    subscribeTplId?: boolean
+    subscribeGrantedAt?: boolean
+    pushStatus?: boolean
+    pushedAt?: boolean
+    firstViewedAt?: boolean
+    rsvpSubmitted?: boolean
+    rsvpAt?: boolean
+    rsvpData?: boolean
+    joinedCircleAt?: boolean
+    tableNo?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ActivityGuestInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }
+  export type ActivityGuestIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }
+
+  export type $ActivityGuestPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ActivityGuest"
+    objects: {
+      activity: Prisma.$InvitationActivityPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      activityId: string
+      recordId: string | null
+      circleMemberId: string | null
+      userId: string | null
+      inviteCode: string
+      guestName: string
+      phoneEnc: string | null
+      wxOpenid: string | null
+      unionid: string | null
+      provisionalProfile: Prisma.JsonValue | null
+      subscribeAuth: boolean
+      subscribeTplId: string | null
+      subscribeGrantedAt: Date | null
+      pushStatus: string
+      pushedAt: Date | null
+      firstViewedAt: Date | null
+      rsvpSubmitted: boolean
+      rsvpAt: Date | null
+      rsvpData: Prisma.JsonValue | null
+      joinedCircleAt: Date | null
+      tableNo: string | null
+      remark: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["activityGuest"]>
+    composites: {}
+  }
+
+  type ActivityGuestGetPayload<S extends boolean | null | undefined | ActivityGuestDefaultArgs> = $Result.GetResult<Prisma.$ActivityGuestPayload, S>
+
+  type ActivityGuestCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<ActivityGuestFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: ActivityGuestCountAggregateInputType | true
+    }
+
+  export interface ActivityGuestDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ActivityGuest'], meta: { name: 'ActivityGuest' } }
+    /**
+     * Find zero or one ActivityGuest that matches the filter.
+     * @param {ActivityGuestFindUniqueArgs} args - Arguments to find a ActivityGuest
+     * @example
+     * // Get one ActivityGuest
+     * const activityGuest = await prisma.activityGuest.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ActivityGuestFindUniqueArgs>(args: SelectSubset<T, ActivityGuestFindUniqueArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one ActivityGuest that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {ActivityGuestFindUniqueOrThrowArgs} args - Arguments to find a ActivityGuest
+     * @example
+     * // Get one ActivityGuest
+     * const activityGuest = await prisma.activityGuest.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ActivityGuestFindUniqueOrThrowArgs>(args: SelectSubset<T, ActivityGuestFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first ActivityGuest that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestFindFirstArgs} args - Arguments to find a ActivityGuest
+     * @example
+     * // Get one ActivityGuest
+     * const activityGuest = await prisma.activityGuest.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ActivityGuestFindFirstArgs>(args?: SelectSubset<T, ActivityGuestFindFirstArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first ActivityGuest that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestFindFirstOrThrowArgs} args - Arguments to find a ActivityGuest
+     * @example
+     * // Get one ActivityGuest
+     * const activityGuest = await prisma.activityGuest.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ActivityGuestFindFirstOrThrowArgs>(args?: SelectSubset<T, ActivityGuestFindFirstOrThrowArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more ActivityGuests that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ActivityGuests
+     * const activityGuests = await prisma.activityGuest.findMany()
+     * 
+     * // Get first 10 ActivityGuests
+     * const activityGuests = await prisma.activityGuest.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const activityGuestWithIdOnly = await prisma.activityGuest.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ActivityGuestFindManyArgs>(args?: SelectSubset<T, ActivityGuestFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a ActivityGuest.
+     * @param {ActivityGuestCreateArgs} args - Arguments to create a ActivityGuest.
+     * @example
+     * // Create one ActivityGuest
+     * const ActivityGuest = await prisma.activityGuest.create({
+     *   data: {
+     *     // ... data to create a ActivityGuest
+     *   }
+     * })
+     * 
+     */
+    create<T extends ActivityGuestCreateArgs>(args: SelectSubset<T, ActivityGuestCreateArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many ActivityGuests.
+     * @param {ActivityGuestCreateManyArgs} args - Arguments to create many ActivityGuests.
+     * @example
+     * // Create many ActivityGuests
+     * const activityGuest = await prisma.activityGuest.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ActivityGuestCreateManyArgs>(args?: SelectSubset<T, ActivityGuestCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ActivityGuests and returns the data saved in the database.
+     * @param {ActivityGuestCreateManyAndReturnArgs} args - Arguments to create many ActivityGuests.
+     * @example
+     * // Create many ActivityGuests
+     * const activityGuest = await prisma.activityGuest.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ActivityGuests and only return the `id`
+     * const activityGuestWithIdOnly = await prisma.activityGuest.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ActivityGuestCreateManyAndReturnArgs>(args?: SelectSubset<T, ActivityGuestCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a ActivityGuest.
+     * @param {ActivityGuestDeleteArgs} args - Arguments to delete one ActivityGuest.
+     * @example
+     * // Delete one ActivityGuest
+     * const ActivityGuest = await prisma.activityGuest.delete({
+     *   where: {
+     *     // ... filter to delete one ActivityGuest
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ActivityGuestDeleteArgs>(args: SelectSubset<T, ActivityGuestDeleteArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one ActivityGuest.
+     * @param {ActivityGuestUpdateArgs} args - Arguments to update one ActivityGuest.
+     * @example
+     * // Update one ActivityGuest
+     * const activityGuest = await prisma.activityGuest.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ActivityGuestUpdateArgs>(args: SelectSubset<T, ActivityGuestUpdateArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more ActivityGuests.
+     * @param {ActivityGuestDeleteManyArgs} args - Arguments to filter ActivityGuests to delete.
+     * @example
+     * // Delete a few ActivityGuests
+     * const { count } = await prisma.activityGuest.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ActivityGuestDeleteManyArgs>(args?: SelectSubset<T, ActivityGuestDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ActivityGuests.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ActivityGuests
+     * const activityGuest = await prisma.activityGuest.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ActivityGuestUpdateManyArgs>(args: SelectSubset<T, ActivityGuestUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one ActivityGuest.
+     * @param {ActivityGuestUpsertArgs} args - Arguments to update or create a ActivityGuest.
+     * @example
+     * // Update or create a ActivityGuest
+     * const activityGuest = await prisma.activityGuest.upsert({
+     *   create: {
+     *     // ... data to create a ActivityGuest
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ActivityGuest we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ActivityGuestUpsertArgs>(args: SelectSubset<T, ActivityGuestUpsertArgs<ExtArgs>>): Prisma__ActivityGuestClient<$Result.GetResult<Prisma.$ActivityGuestPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of ActivityGuests.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestCountArgs} args - Arguments to filter ActivityGuests to count.
+     * @example
+     * // Count the number of ActivityGuests
+     * const count = await prisma.activityGuest.count({
+     *   where: {
+     *     // ... the filter for the ActivityGuests we want to count
+     *   }
+     * })
+    **/
+    count<T extends ActivityGuestCountArgs>(
+      args?: Subset<T, ActivityGuestCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ActivityGuestCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ActivityGuest.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ActivityGuestAggregateArgs>(args: Subset<T, ActivityGuestAggregateArgs>): Prisma.PrismaPromise<GetActivityGuestAggregateType<T>>
+
+    /**
+     * Group by ActivityGuest.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityGuestGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ActivityGuestGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ActivityGuestGroupByArgs['orderBy'] }
+        : { orderBy?: ActivityGuestGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ActivityGuestGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetActivityGuestGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ActivityGuest model
+   */
+  readonly fields: ActivityGuestFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ActivityGuest.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ActivityGuestClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    activity<T extends InvitationActivityDefaultArgs<ExtArgs> = {}>(args?: Subset<T, InvitationActivityDefaultArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ActivityGuest model
+   */ 
+  interface ActivityGuestFieldRefs {
+    readonly id: FieldRef<"ActivityGuest", 'String'>
+    readonly activityId: FieldRef<"ActivityGuest", 'String'>
+    readonly recordId: FieldRef<"ActivityGuest", 'String'>
+    readonly circleMemberId: FieldRef<"ActivityGuest", 'String'>
+    readonly userId: FieldRef<"ActivityGuest", 'String'>
+    readonly inviteCode: FieldRef<"ActivityGuest", 'String'>
+    readonly guestName: FieldRef<"ActivityGuest", 'String'>
+    readonly phoneEnc: FieldRef<"ActivityGuest", 'String'>
+    readonly wxOpenid: FieldRef<"ActivityGuest", 'String'>
+    readonly unionid: FieldRef<"ActivityGuest", 'String'>
+    readonly provisionalProfile: FieldRef<"ActivityGuest", 'Json'>
+    readonly subscribeAuth: FieldRef<"ActivityGuest", 'Boolean'>
+    readonly subscribeTplId: FieldRef<"ActivityGuest", 'String'>
+    readonly subscribeGrantedAt: FieldRef<"ActivityGuest", 'DateTime'>
+    readonly pushStatus: FieldRef<"ActivityGuest", 'String'>
+    readonly pushedAt: FieldRef<"ActivityGuest", 'DateTime'>
+    readonly firstViewedAt: FieldRef<"ActivityGuest", 'DateTime'>
+    readonly rsvpSubmitted: FieldRef<"ActivityGuest", 'Boolean'>
+    readonly rsvpAt: FieldRef<"ActivityGuest", 'DateTime'>
+    readonly rsvpData: FieldRef<"ActivityGuest", 'Json'>
+    readonly joinedCircleAt: FieldRef<"ActivityGuest", 'DateTime'>
+    readonly tableNo: FieldRef<"ActivityGuest", 'String'>
+    readonly remark: FieldRef<"ActivityGuest", 'String'>
+    readonly createdAt: FieldRef<"ActivityGuest", 'DateTime'>
+    readonly updatedAt: FieldRef<"ActivityGuest", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ActivityGuest findUnique
+   */
+  export type ActivityGuestFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityGuest to fetch.
+     */
+    where: ActivityGuestWhereUniqueInput
+  }
+
+  /**
+   * ActivityGuest findUniqueOrThrow
+   */
+  export type ActivityGuestFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityGuest to fetch.
+     */
+    where: ActivityGuestWhereUniqueInput
+  }
+
+  /**
+   * ActivityGuest findFirst
+   */
+  export type ActivityGuestFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityGuest to fetch.
+     */
+    where?: ActivityGuestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityGuests to fetch.
+     */
+    orderBy?: ActivityGuestOrderByWithRelationInput | ActivityGuestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ActivityGuests.
+     */
+    cursor?: ActivityGuestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityGuests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityGuests.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ActivityGuests.
+     */
+    distinct?: ActivityGuestScalarFieldEnum | ActivityGuestScalarFieldEnum[]
+  }
+
+  /**
+   * ActivityGuest findFirstOrThrow
+   */
+  export type ActivityGuestFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityGuest to fetch.
+     */
+    where?: ActivityGuestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityGuests to fetch.
+     */
+    orderBy?: ActivityGuestOrderByWithRelationInput | ActivityGuestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ActivityGuests.
+     */
+    cursor?: ActivityGuestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityGuests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityGuests.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ActivityGuests.
+     */
+    distinct?: ActivityGuestScalarFieldEnum | ActivityGuestScalarFieldEnum[]
+  }
+
+  /**
+   * ActivityGuest findMany
+   */
+  export type ActivityGuestFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityGuests to fetch.
+     */
+    where?: ActivityGuestWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityGuests to fetch.
+     */
+    orderBy?: ActivityGuestOrderByWithRelationInput | ActivityGuestOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ActivityGuests.
+     */
+    cursor?: ActivityGuestWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityGuests from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityGuests.
+     */
+    skip?: number
+    distinct?: ActivityGuestScalarFieldEnum | ActivityGuestScalarFieldEnum[]
+  }
+
+  /**
+   * ActivityGuest create
+   */
+  export type ActivityGuestCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ActivityGuest.
+     */
+    data: XOR<ActivityGuestCreateInput, ActivityGuestUncheckedCreateInput>
+  }
+
+  /**
+   * ActivityGuest createMany
+   */
+  export type ActivityGuestCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ActivityGuests.
+     */
+    data: ActivityGuestCreateManyInput | ActivityGuestCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ActivityGuest createManyAndReturn
+   */
+  export type ActivityGuestCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many ActivityGuests.
+     */
+    data: ActivityGuestCreateManyInput | ActivityGuestCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ActivityGuest update
+   */
+  export type ActivityGuestUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ActivityGuest.
+     */
+    data: XOR<ActivityGuestUpdateInput, ActivityGuestUncheckedUpdateInput>
+    /**
+     * Choose, which ActivityGuest to update.
+     */
+    where: ActivityGuestWhereUniqueInput
+  }
+
+  /**
+   * ActivityGuest updateMany
+   */
+  export type ActivityGuestUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ActivityGuests.
+     */
+    data: XOR<ActivityGuestUpdateManyMutationInput, ActivityGuestUncheckedUpdateManyInput>
+    /**
+     * Filter which ActivityGuests to update
+     */
+    where?: ActivityGuestWhereInput
+  }
+
+  /**
+   * ActivityGuest upsert
+   */
+  export type ActivityGuestUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ActivityGuest to update in case it exists.
+     */
+    where: ActivityGuestWhereUniqueInput
+    /**
+     * In case the ActivityGuest found by the `where` argument doesn't exist, create a new ActivityGuest with this data.
+     */
+    create: XOR<ActivityGuestCreateInput, ActivityGuestUncheckedCreateInput>
+    /**
+     * In case the ActivityGuest was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ActivityGuestUpdateInput, ActivityGuestUncheckedUpdateInput>
+  }
+
+  /**
+   * ActivityGuest delete
+   */
+  export type ActivityGuestDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+    /**
+     * Filter which ActivityGuest to delete.
+     */
+    where: ActivityGuestWhereUniqueInput
+  }
+
+  /**
+   * ActivityGuest deleteMany
+   */
+  export type ActivityGuestDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ActivityGuests to delete
+     */
+    where?: ActivityGuestWhereInput
+  }
+
+  /**
+   * ActivityGuest without action
+   */
+  export type ActivityGuestDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityGuest
+     */
+    select?: ActivityGuestSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityGuestInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ActivityInteraction
+   */
+
+  export type AggregateActivityInteraction = {
+    _count: ActivityInteractionCountAggregateOutputType | null
+    _avg: ActivityInteractionAvgAggregateOutputType | null
+    _sum: ActivityInteractionSumAggregateOutputType | null
+    _min: ActivityInteractionMinAggregateOutputType | null
+    _max: ActivityInteractionMaxAggregateOutputType | null
+  }
+
+  export type ActivityInteractionAvgAggregateOutputType = {
+    amountCents: number | null
+  }
+
+  export type ActivityInteractionSumAggregateOutputType = {
+    amountCents: number | null
+  }
+
+  export type ActivityInteractionMinAggregateOutputType = {
+    id: string | null
+    activityId: string | null
+    guestId: string | null
+    userId: string | null
+    type: string | null
+    content: string | null
+    amountCents: number | null
+    isAnonymous: boolean | null
+    replyRemark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ActivityInteractionMaxAggregateOutputType = {
+    id: string | null
+    activityId: string | null
+    guestId: string | null
+    userId: string | null
+    type: string | null
+    content: string | null
+    amountCents: number | null
+    isAnonymous: boolean | null
+    replyRemark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ActivityInteractionCountAggregateOutputType = {
+    id: number
+    activityId: number
+    guestId: number
+    userId: number
+    type: number
+    content: number
+    amountCents: number
+    isAnonymous: number
+    replyRemark: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ActivityInteractionAvgAggregateInputType = {
+    amountCents?: true
+  }
+
+  export type ActivityInteractionSumAggregateInputType = {
+    amountCents?: true
+  }
+
+  export type ActivityInteractionMinAggregateInputType = {
+    id?: true
+    activityId?: true
+    guestId?: true
+    userId?: true
+    type?: true
+    content?: true
+    amountCents?: true
+    isAnonymous?: true
+    replyRemark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ActivityInteractionMaxAggregateInputType = {
+    id?: true
+    activityId?: true
+    guestId?: true
+    userId?: true
+    type?: true
+    content?: true
+    amountCents?: true
+    isAnonymous?: true
+    replyRemark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ActivityInteractionCountAggregateInputType = {
+    id?: true
+    activityId?: true
+    guestId?: true
+    userId?: true
+    type?: true
+    content?: true
+    amountCents?: true
+    isAnonymous?: true
+    replyRemark?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ActivityInteractionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ActivityInteraction to aggregate.
+     */
+    where?: ActivityInteractionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityInteractions to fetch.
+     */
+    orderBy?: ActivityInteractionOrderByWithRelationInput | ActivityInteractionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ActivityInteractionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityInteractions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityInteractions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ActivityInteractions
+    **/
+    _count?: true | ActivityInteractionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: ActivityInteractionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: ActivityInteractionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ActivityInteractionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ActivityInteractionMaxAggregateInputType
+  }
+
+  export type GetActivityInteractionAggregateType<T extends ActivityInteractionAggregateArgs> = {
+        [P in keyof T & keyof AggregateActivityInteraction]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateActivityInteraction[P]>
+      : GetScalarType<T[P], AggregateActivityInteraction[P]>
+  }
+
+
+
+
+  export type ActivityInteractionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ActivityInteractionWhereInput
+    orderBy?: ActivityInteractionOrderByWithAggregationInput | ActivityInteractionOrderByWithAggregationInput[]
+    by: ActivityInteractionScalarFieldEnum[] | ActivityInteractionScalarFieldEnum
+    having?: ActivityInteractionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ActivityInteractionCountAggregateInputType | true
+    _avg?: ActivityInteractionAvgAggregateInputType
+    _sum?: ActivityInteractionSumAggregateInputType
+    _min?: ActivityInteractionMinAggregateInputType
+    _max?: ActivityInteractionMaxAggregateInputType
+  }
+
+  export type ActivityInteractionGroupByOutputType = {
+    id: string
+    activityId: string
+    guestId: string | null
+    userId: string | null
+    type: string
+    content: string | null
+    amountCents: number | null
+    isAnonymous: boolean
+    replyRemark: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: ActivityInteractionCountAggregateOutputType | null
+    _avg: ActivityInteractionAvgAggregateOutputType | null
+    _sum: ActivityInteractionSumAggregateOutputType | null
+    _min: ActivityInteractionMinAggregateOutputType | null
+    _max: ActivityInteractionMaxAggregateOutputType | null
+  }
+
+  type GetActivityInteractionGroupByPayload<T extends ActivityInteractionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ActivityInteractionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ActivityInteractionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ActivityInteractionGroupByOutputType[P]>
+            : GetScalarType<T[P], ActivityInteractionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ActivityInteractionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    activityId?: boolean
+    guestId?: boolean
+    userId?: boolean
+    type?: boolean
+    content?: boolean
+    amountCents?: boolean
+    isAnonymous?: boolean
+    replyRemark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["activityInteraction"]>
+
+  export type ActivityInteractionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    activityId?: boolean
+    guestId?: boolean
+    userId?: boolean
+    type?: boolean
+    content?: boolean
+    amountCents?: boolean
+    isAnonymous?: boolean
+    replyRemark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["activityInteraction"]>
+
+  export type ActivityInteractionSelectScalar = {
+    id?: boolean
+    activityId?: boolean
+    guestId?: boolean
+    userId?: boolean
+    type?: boolean
+    content?: boolean
+    amountCents?: boolean
+    isAnonymous?: boolean
+    replyRemark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ActivityInteractionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }
+  export type ActivityInteractionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    activity?: boolean | InvitationActivityDefaultArgs<ExtArgs>
+  }
+
+  export type $ActivityInteractionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ActivityInteraction"
+    objects: {
+      activity: Prisma.$InvitationActivityPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      activityId: string
+      guestId: string | null
+      userId: string | null
+      type: string
+      content: string | null
+      amountCents: number | null
+      isAnonymous: boolean
+      replyRemark: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["activityInteraction"]>
+    composites: {}
+  }
+
+  type ActivityInteractionGetPayload<S extends boolean | null | undefined | ActivityInteractionDefaultArgs> = $Result.GetResult<Prisma.$ActivityInteractionPayload, S>
+
+  type ActivityInteractionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<ActivityInteractionFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: ActivityInteractionCountAggregateInputType | true
+    }
+
+  export interface ActivityInteractionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ActivityInteraction'], meta: { name: 'ActivityInteraction' } }
+    /**
+     * Find zero or one ActivityInteraction that matches the filter.
+     * @param {ActivityInteractionFindUniqueArgs} args - Arguments to find a ActivityInteraction
+     * @example
+     * // Get one ActivityInteraction
+     * const activityInteraction = await prisma.activityInteraction.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ActivityInteractionFindUniqueArgs>(args: SelectSubset<T, ActivityInteractionFindUniqueArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one ActivityInteraction that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {ActivityInteractionFindUniqueOrThrowArgs} args - Arguments to find a ActivityInteraction
+     * @example
+     * // Get one ActivityInteraction
+     * const activityInteraction = await prisma.activityInteraction.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ActivityInteractionFindUniqueOrThrowArgs>(args: SelectSubset<T, ActivityInteractionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first ActivityInteraction that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionFindFirstArgs} args - Arguments to find a ActivityInteraction
+     * @example
+     * // Get one ActivityInteraction
+     * const activityInteraction = await prisma.activityInteraction.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ActivityInteractionFindFirstArgs>(args?: SelectSubset<T, ActivityInteractionFindFirstArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first ActivityInteraction that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionFindFirstOrThrowArgs} args - Arguments to find a ActivityInteraction
+     * @example
+     * // Get one ActivityInteraction
+     * const activityInteraction = await prisma.activityInteraction.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ActivityInteractionFindFirstOrThrowArgs>(args?: SelectSubset<T, ActivityInteractionFindFirstOrThrowArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more ActivityInteractions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ActivityInteractions
+     * const activityInteractions = await prisma.activityInteraction.findMany()
+     * 
+     * // Get first 10 ActivityInteractions
+     * const activityInteractions = await prisma.activityInteraction.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const activityInteractionWithIdOnly = await prisma.activityInteraction.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ActivityInteractionFindManyArgs>(args?: SelectSubset<T, ActivityInteractionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a ActivityInteraction.
+     * @param {ActivityInteractionCreateArgs} args - Arguments to create a ActivityInteraction.
+     * @example
+     * // Create one ActivityInteraction
+     * const ActivityInteraction = await prisma.activityInteraction.create({
+     *   data: {
+     *     // ... data to create a ActivityInteraction
+     *   }
+     * })
+     * 
+     */
+    create<T extends ActivityInteractionCreateArgs>(args: SelectSubset<T, ActivityInteractionCreateArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many ActivityInteractions.
+     * @param {ActivityInteractionCreateManyArgs} args - Arguments to create many ActivityInteractions.
+     * @example
+     * // Create many ActivityInteractions
+     * const activityInteraction = await prisma.activityInteraction.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ActivityInteractionCreateManyArgs>(args?: SelectSubset<T, ActivityInteractionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ActivityInteractions and returns the data saved in the database.
+     * @param {ActivityInteractionCreateManyAndReturnArgs} args - Arguments to create many ActivityInteractions.
+     * @example
+     * // Create many ActivityInteractions
+     * const activityInteraction = await prisma.activityInteraction.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ActivityInteractions and only return the `id`
+     * const activityInteractionWithIdOnly = await prisma.activityInteraction.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ActivityInteractionCreateManyAndReturnArgs>(args?: SelectSubset<T, ActivityInteractionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a ActivityInteraction.
+     * @param {ActivityInteractionDeleteArgs} args - Arguments to delete one ActivityInteraction.
+     * @example
+     * // Delete one ActivityInteraction
+     * const ActivityInteraction = await prisma.activityInteraction.delete({
+     *   where: {
+     *     // ... filter to delete one ActivityInteraction
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ActivityInteractionDeleteArgs>(args: SelectSubset<T, ActivityInteractionDeleteArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one ActivityInteraction.
+     * @param {ActivityInteractionUpdateArgs} args - Arguments to update one ActivityInteraction.
+     * @example
+     * // Update one ActivityInteraction
+     * const activityInteraction = await prisma.activityInteraction.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ActivityInteractionUpdateArgs>(args: SelectSubset<T, ActivityInteractionUpdateArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more ActivityInteractions.
+     * @param {ActivityInteractionDeleteManyArgs} args - Arguments to filter ActivityInteractions to delete.
+     * @example
+     * // Delete a few ActivityInteractions
+     * const { count } = await prisma.activityInteraction.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ActivityInteractionDeleteManyArgs>(args?: SelectSubset<T, ActivityInteractionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ActivityInteractions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ActivityInteractions
+     * const activityInteraction = await prisma.activityInteraction.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ActivityInteractionUpdateManyArgs>(args: SelectSubset<T, ActivityInteractionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one ActivityInteraction.
+     * @param {ActivityInteractionUpsertArgs} args - Arguments to update or create a ActivityInteraction.
+     * @example
+     * // Update or create a ActivityInteraction
+     * const activityInteraction = await prisma.activityInteraction.upsert({
+     *   create: {
+     *     // ... data to create a ActivityInteraction
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ActivityInteraction we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ActivityInteractionUpsertArgs>(args: SelectSubset<T, ActivityInteractionUpsertArgs<ExtArgs>>): Prisma__ActivityInteractionClient<$Result.GetResult<Prisma.$ActivityInteractionPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of ActivityInteractions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionCountArgs} args - Arguments to filter ActivityInteractions to count.
+     * @example
+     * // Count the number of ActivityInteractions
+     * const count = await prisma.activityInteraction.count({
+     *   where: {
+     *     // ... the filter for the ActivityInteractions we want to count
+     *   }
+     * })
+    **/
+    count<T extends ActivityInteractionCountArgs>(
+      args?: Subset<T, ActivityInteractionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ActivityInteractionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ActivityInteraction.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ActivityInteractionAggregateArgs>(args: Subset<T, ActivityInteractionAggregateArgs>): Prisma.PrismaPromise<GetActivityInteractionAggregateType<T>>
+
+    /**
+     * Group by ActivityInteraction.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ActivityInteractionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ActivityInteractionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ActivityInteractionGroupByArgs['orderBy'] }
+        : { orderBy?: ActivityInteractionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ActivityInteractionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetActivityInteractionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ActivityInteraction model
+   */
+  readonly fields: ActivityInteractionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ActivityInteraction.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ActivityInteractionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    activity<T extends InvitationActivityDefaultArgs<ExtArgs> = {}>(args?: Subset<T, InvitationActivityDefaultArgs<ExtArgs>>): Prisma__InvitationActivityClient<$Result.GetResult<Prisma.$InvitationActivityPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ActivityInteraction model
+   */ 
+  interface ActivityInteractionFieldRefs {
+    readonly id: FieldRef<"ActivityInteraction", 'String'>
+    readonly activityId: FieldRef<"ActivityInteraction", 'String'>
+    readonly guestId: FieldRef<"ActivityInteraction", 'String'>
+    readonly userId: FieldRef<"ActivityInteraction", 'String'>
+    readonly type: FieldRef<"ActivityInteraction", 'String'>
+    readonly content: FieldRef<"ActivityInteraction", 'String'>
+    readonly amountCents: FieldRef<"ActivityInteraction", 'Int'>
+    readonly isAnonymous: FieldRef<"ActivityInteraction", 'Boolean'>
+    readonly replyRemark: FieldRef<"ActivityInteraction", 'String'>
+    readonly createdAt: FieldRef<"ActivityInteraction", 'DateTime'>
+    readonly updatedAt: FieldRef<"ActivityInteraction", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ActivityInteraction findUnique
+   */
+  export type ActivityInteractionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityInteraction to fetch.
+     */
+    where: ActivityInteractionWhereUniqueInput
+  }
+
+  /**
+   * ActivityInteraction findUniqueOrThrow
+   */
+  export type ActivityInteractionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityInteraction to fetch.
+     */
+    where: ActivityInteractionWhereUniqueInput
+  }
+
+  /**
+   * ActivityInteraction findFirst
+   */
+  export type ActivityInteractionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityInteraction to fetch.
+     */
+    where?: ActivityInteractionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityInteractions to fetch.
+     */
+    orderBy?: ActivityInteractionOrderByWithRelationInput | ActivityInteractionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ActivityInteractions.
+     */
+    cursor?: ActivityInteractionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityInteractions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityInteractions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ActivityInteractions.
+     */
+    distinct?: ActivityInteractionScalarFieldEnum | ActivityInteractionScalarFieldEnum[]
+  }
+
+  /**
+   * ActivityInteraction findFirstOrThrow
+   */
+  export type ActivityInteractionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityInteraction to fetch.
+     */
+    where?: ActivityInteractionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityInteractions to fetch.
+     */
+    orderBy?: ActivityInteractionOrderByWithRelationInput | ActivityInteractionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ActivityInteractions.
+     */
+    cursor?: ActivityInteractionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityInteractions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityInteractions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ActivityInteractions.
+     */
+    distinct?: ActivityInteractionScalarFieldEnum | ActivityInteractionScalarFieldEnum[]
+  }
+
+  /**
+   * ActivityInteraction findMany
+   */
+  export type ActivityInteractionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * Filter, which ActivityInteractions to fetch.
+     */
+    where?: ActivityInteractionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ActivityInteractions to fetch.
+     */
+    orderBy?: ActivityInteractionOrderByWithRelationInput | ActivityInteractionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ActivityInteractions.
+     */
+    cursor?: ActivityInteractionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ActivityInteractions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ActivityInteractions.
+     */
+    skip?: number
+    distinct?: ActivityInteractionScalarFieldEnum | ActivityInteractionScalarFieldEnum[]
+  }
+
+  /**
+   * ActivityInteraction create
+   */
+  export type ActivityInteractionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ActivityInteraction.
+     */
+    data: XOR<ActivityInteractionCreateInput, ActivityInteractionUncheckedCreateInput>
+  }
+
+  /**
+   * ActivityInteraction createMany
+   */
+  export type ActivityInteractionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ActivityInteractions.
+     */
+    data: ActivityInteractionCreateManyInput | ActivityInteractionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ActivityInteraction createManyAndReturn
+   */
+  export type ActivityInteractionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many ActivityInteractions.
+     */
+    data: ActivityInteractionCreateManyInput | ActivityInteractionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ActivityInteraction update
+   */
+  export type ActivityInteractionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ActivityInteraction.
+     */
+    data: XOR<ActivityInteractionUpdateInput, ActivityInteractionUncheckedUpdateInput>
+    /**
+     * Choose, which ActivityInteraction to update.
+     */
+    where: ActivityInteractionWhereUniqueInput
+  }
+
+  /**
+   * ActivityInteraction updateMany
+   */
+  export type ActivityInteractionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ActivityInteractions.
+     */
+    data: XOR<ActivityInteractionUpdateManyMutationInput, ActivityInteractionUncheckedUpdateManyInput>
+    /**
+     * Filter which ActivityInteractions to update
+     */
+    where?: ActivityInteractionWhereInput
+  }
+
+  /**
+   * ActivityInteraction upsert
+   */
+  export type ActivityInteractionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ActivityInteraction to update in case it exists.
+     */
+    where: ActivityInteractionWhereUniqueInput
+    /**
+     * In case the ActivityInteraction found by the `where` argument doesn't exist, create a new ActivityInteraction with this data.
+     */
+    create: XOR<ActivityInteractionCreateInput, ActivityInteractionUncheckedCreateInput>
+    /**
+     * In case the ActivityInteraction was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ActivityInteractionUpdateInput, ActivityInteractionUncheckedUpdateInput>
+  }
+
+  /**
+   * ActivityInteraction delete
+   */
+  export type ActivityInteractionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+    /**
+     * Filter which ActivityInteraction to delete.
+     */
+    where: ActivityInteractionWhereUniqueInput
+  }
+
+  /**
+   * ActivityInteraction deleteMany
+   */
+  export type ActivityInteractionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ActivityInteractions to delete
+     */
+    where?: ActivityInteractionWhereInput
+  }
+
+  /**
+   * ActivityInteraction without action
+   */
+  export type ActivityInteractionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ActivityInteraction
+     */
+    select?: ActivityInteractionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ActivityInteractionInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -48633,7 +54978,13 @@ export namespace Prisma {
     agentTier: 'agentTier',
     providerTier: 'providerTier',
     tierScore: 'tierScore',
-    tierUpdatedAt: 'tierUpdatedAt'
+    tierUpdatedAt: 'tierUpdatedAt',
+    unionid: 'unionid',
+    memberLevel: 'memberLevel',
+    gender: 'gender',
+    contactAddress: 'contactAddress',
+    birthday: 'birthday',
+    formalizedAt: 'formalizedAt'
   };
 
   export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
@@ -49295,10 +55646,12 @@ export namespace Prisma {
     id: 'id',
     key: 'key',
     type: 'type',
+    sortOrder: 'sortOrder',
     label: 'label',
     hint: 'hint',
     defaultValue: 'defaultValue',
     scope: 'scope',
+    source: 'source',
     requiredDef: 'requiredDef',
     status: 'status',
     legacy: 'legacy',
@@ -49335,6 +55688,134 @@ export namespace Prisma {
   };
 
   export type MarketingGroupMemberScalarFieldEnum = (typeof MarketingGroupMemberScalarFieldEnum)[keyof typeof MarketingGroupMemberScalarFieldEnum]
+
+
+  export const SocialCircleScalarFieldEnum: {
+    id: 'id',
+    ownerId: 'ownerId',
+    ownerType: 'ownerType',
+    orgId: 'orgId',
+    clientId: 'clientId',
+    name: 'name',
+    type: 'type',
+    description: 'description',
+    tags: 'tags',
+    visibility: 'visibility',
+    collectFieldDefs: 'collectFieldDefs',
+    archivedAt: 'archivedAt',
+    deletedAt: 'deletedAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type SocialCircleScalarFieldEnum = (typeof SocialCircleScalarFieldEnum)[keyof typeof SocialCircleScalarFieldEnum]
+
+
+  export const CircleMemberScalarFieldEnum: {
+    id: 'id',
+    circleId: 'circleId',
+    userId: 'userId',
+    identity: 'identity',
+    memberName: 'memberName',
+    memberTitle: 'memberTitle',
+    relation: 'relation',
+    gender: 'gender',
+    phoneEnc: 'phoneEnc',
+    unit: 'unit',
+    wechat: 'wechat',
+    qq: 'qq',
+    address: 'address',
+    extra: 'extra',
+    isCreator: 'isCreator',
+    joinSource: 'joinSource',
+    remark: 'remark',
+    status: 'status',
+    joinedAt: 'joinedAt',
+    leftAt: 'leftAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type CircleMemberScalarFieldEnum = (typeof CircleMemberScalarFieldEnum)[keyof typeof CircleMemberScalarFieldEnum]
+
+
+  export const InvitationActivityScalarFieldEnum: {
+    id: 'id',
+    ownerId: 'ownerId',
+    ownerType: 'ownerType',
+    orgId: 'orgId',
+    clientId: 'clientId',
+    circleId: 'circleId',
+    listId: 'listId',
+    templateId: 'templateId',
+    renderProjectId: 'renderProjectId',
+    title: 'title',
+    type: 'type',
+    groomName: 'groomName',
+    brideName: 'brideName',
+    activityDate: 'activityDate',
+    ceremonyAt: 'ceremonyAt',
+    banquetAt: 'banquetAt',
+    venueName: 'venueName',
+    venueAddress: 'venueAddress',
+    venueLat: 'venueLat',
+    venueLng: 'venueLng',
+    hostName: 'hostName',
+    collectFieldDefs: 'collectFieldDefs',
+    status: 'status',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type InvitationActivityScalarFieldEnum = (typeof InvitationActivityScalarFieldEnum)[keyof typeof InvitationActivityScalarFieldEnum]
+
+
+  export const ActivityGuestScalarFieldEnum: {
+    id: 'id',
+    activityId: 'activityId',
+    recordId: 'recordId',
+    circleMemberId: 'circleMemberId',
+    userId: 'userId',
+    inviteCode: 'inviteCode',
+    guestName: 'guestName',
+    phoneEnc: 'phoneEnc',
+    wxOpenid: 'wxOpenid',
+    unionid: 'unionid',
+    provisionalProfile: 'provisionalProfile',
+    subscribeAuth: 'subscribeAuth',
+    subscribeTplId: 'subscribeTplId',
+    subscribeGrantedAt: 'subscribeGrantedAt',
+    pushStatus: 'pushStatus',
+    pushedAt: 'pushedAt',
+    firstViewedAt: 'firstViewedAt',
+    rsvpSubmitted: 'rsvpSubmitted',
+    rsvpAt: 'rsvpAt',
+    rsvpData: 'rsvpData',
+    joinedCircleAt: 'joinedCircleAt',
+    tableNo: 'tableNo',
+    remark: 'remark',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ActivityGuestScalarFieldEnum = (typeof ActivityGuestScalarFieldEnum)[keyof typeof ActivityGuestScalarFieldEnum]
+
+
+  export const ActivityInteractionScalarFieldEnum: {
+    id: 'id',
+    activityId: 'activityId',
+    guestId: 'guestId',
+    userId: 'userId',
+    type: 'type',
+    content: 'content',
+    amountCents: 'amountCents',
+    isAnonymous: 'isAnonymous',
+    replyRemark: 'replyRemark',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ActivityInteractionScalarFieldEnum = (typeof ActivityInteractionScalarFieldEnum)[keyof typeof ActivityInteractionScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -49506,6 +55987,20 @@ export namespace Prisma {
    * Reference to a field of type 'UserStatus[]'
    */
   export type ListEnumUserStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'MemberLevel'
+   */
+  export type EnumMemberLevelFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MemberLevel'>
+    
+
+
+  /**
+   * Reference to a field of type 'MemberLevel[]'
+   */
+  export type ListEnumMemberLevelFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MemberLevel[]'>
     
 
 
@@ -49730,6 +56225,12 @@ export namespace Prisma {
     providerTier?: IntFilter<"User"> | number
     tierScore?: IntFilter<"User"> | number
     tierUpdatedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    unionid?: StringNullableFilter<"User"> | string | null
+    memberLevel?: EnumMemberLevelFilter<"User"> | $Enums.MemberLevel
+    gender?: StringNullableFilter<"User"> | string | null
+    contactAddress?: StringNullableFilter<"User"> | string | null
+    birthday?: DateTimeNullableFilter<"User"> | Date | string | null
+    formalizedAt?: DateTimeNullableFilter<"User"> | Date | string | null
     projects?: ProjectListRelationFilter
     assets?: AssetListRelationFilter
     templates?: TemplateListRelationFilter
@@ -49797,6 +56298,12 @@ export namespace Prisma {
     providerTier?: SortOrder
     tierScore?: SortOrder
     tierUpdatedAt?: SortOrderInput | SortOrder
+    unionid?: SortOrderInput | SortOrder
+    memberLevel?: SortOrder
+    gender?: SortOrderInput | SortOrder
+    contactAddress?: SortOrderInput | SortOrder
+    birthday?: SortOrderInput | SortOrder
+    formalizedAt?: SortOrderInput | SortOrder
     projects?: ProjectOrderByRelationAggregateInput
     assets?: AssetOrderByRelationAggregateInput
     templates?: TemplateOrderByRelationAggregateInput
@@ -49829,6 +56336,7 @@ export namespace Prisma {
     qqOpenid?: string
     nickname?: string
     email?: string
+    unionid?: string
     AND?: UserWhereInput | UserWhereInput[]
     OR?: UserWhereInput[]
     NOT?: UserWhereInput | UserWhereInput[]
@@ -49867,6 +56375,11 @@ export namespace Prisma {
     providerTier?: IntFilter<"User"> | number
     tierScore?: IntFilter<"User"> | number
     tierUpdatedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    memberLevel?: EnumMemberLevelFilter<"User"> | $Enums.MemberLevel
+    gender?: StringNullableFilter<"User"> | string | null
+    contactAddress?: StringNullableFilter<"User"> | string | null
+    birthday?: DateTimeNullableFilter<"User"> | Date | string | null
+    formalizedAt?: DateTimeNullableFilter<"User"> | Date | string | null
     projects?: ProjectListRelationFilter
     assets?: AssetListRelationFilter
     templates?: TemplateListRelationFilter
@@ -49890,7 +56403,7 @@ export namespace Prisma {
     walletLogs?: WalletLogListRelationFilter
     coupons?: UserCouponListRelationFilter
     joinApplications?: TeamJoinApplicationListRelationFilter
-  }, "id" | "phone" | "wxOpenid" | "qqOpenid" | "nickname" | "email">
+  }, "id" | "phone" | "wxOpenid" | "qqOpenid" | "nickname" | "email" | "unionid">
 
   export type UserOrderByWithAggregationInput = {
     id?: SortOrder
@@ -49934,6 +56447,12 @@ export namespace Prisma {
     providerTier?: SortOrder
     tierScore?: SortOrder
     tierUpdatedAt?: SortOrderInput | SortOrder
+    unionid?: SortOrderInput | SortOrder
+    memberLevel?: SortOrder
+    gender?: SortOrderInput | SortOrder
+    contactAddress?: SortOrderInput | SortOrder
+    birthday?: SortOrderInput | SortOrder
+    formalizedAt?: SortOrderInput | SortOrder
     _count?: UserCountOrderByAggregateInput
     _avg?: UserAvgOrderByAggregateInput
     _max?: UserMaxOrderByAggregateInput
@@ -49986,6 +56505,12 @@ export namespace Prisma {
     providerTier?: IntWithAggregatesFilter<"User"> | number
     tierScore?: IntWithAggregatesFilter<"User"> | number
     tierUpdatedAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    unionid?: StringNullableWithAggregatesFilter<"User"> | string | null
+    memberLevel?: EnumMemberLevelWithAggregatesFilter<"User"> | $Enums.MemberLevel
+    gender?: StringNullableWithAggregatesFilter<"User"> | string | null
+    contactAddress?: StringNullableWithAggregatesFilter<"User"> | string | null
+    birthday?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    formalizedAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   }
 
   export type ProjectWhereInput = {
@@ -53300,10 +59825,12 @@ export namespace Prisma {
     id?: StringFilter<"PlaceholderRegistry"> | string
     key?: StringFilter<"PlaceholderRegistry"> | string
     type?: StringFilter<"PlaceholderRegistry"> | string
+    sortOrder?: IntFilter<"PlaceholderRegistry"> | number
     label?: StringFilter<"PlaceholderRegistry"> | string
     hint?: StringFilter<"PlaceholderRegistry"> | string
     defaultValue?: StringFilter<"PlaceholderRegistry"> | string
     scope?: StringFilter<"PlaceholderRegistry"> | string
+    source?: StringFilter<"PlaceholderRegistry"> | string
     requiredDef?: BoolFilter<"PlaceholderRegistry"> | boolean
     status?: StringFilter<"PlaceholderRegistry"> | string
     legacy?: BoolFilter<"PlaceholderRegistry"> | boolean
@@ -53315,10 +59842,12 @@ export namespace Prisma {
     id?: SortOrder
     key?: SortOrder
     type?: SortOrder
+    sortOrder?: SortOrder
     label?: SortOrder
     hint?: SortOrder
     defaultValue?: SortOrder
     scope?: SortOrder
+    source?: SortOrder
     requiredDef?: SortOrder
     status?: SortOrder
     legacy?: SortOrder
@@ -53329,6 +59858,7 @@ export namespace Prisma {
   export type PlaceholderRegistryWhereUniqueInput = Prisma.AtLeast<{
     id?: string
     key?: string
+    sortOrder?: number
     AND?: PlaceholderRegistryWhereInput | PlaceholderRegistryWhereInput[]
     OR?: PlaceholderRegistryWhereInput[]
     NOT?: PlaceholderRegistryWhereInput | PlaceholderRegistryWhereInput[]
@@ -53337,29 +59867,34 @@ export namespace Prisma {
     hint?: StringFilter<"PlaceholderRegistry"> | string
     defaultValue?: StringFilter<"PlaceholderRegistry"> | string
     scope?: StringFilter<"PlaceholderRegistry"> | string
+    source?: StringFilter<"PlaceholderRegistry"> | string
     requiredDef?: BoolFilter<"PlaceholderRegistry"> | boolean
     status?: StringFilter<"PlaceholderRegistry"> | string
     legacy?: BoolFilter<"PlaceholderRegistry"> | boolean
     createdAt?: DateTimeFilter<"PlaceholderRegistry"> | Date | string
     updatedAt?: DateTimeFilter<"PlaceholderRegistry"> | Date | string
-  }, "id" | "key">
+  }, "id" | "key" | "sortOrder">
 
   export type PlaceholderRegistryOrderByWithAggregationInput = {
     id?: SortOrder
     key?: SortOrder
     type?: SortOrder
+    sortOrder?: SortOrder
     label?: SortOrder
     hint?: SortOrder
     defaultValue?: SortOrder
     scope?: SortOrder
+    source?: SortOrder
     requiredDef?: SortOrder
     status?: SortOrder
     legacy?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: PlaceholderRegistryCountOrderByAggregateInput
+    _avg?: PlaceholderRegistryAvgOrderByAggregateInput
     _max?: PlaceholderRegistryMaxOrderByAggregateInput
     _min?: PlaceholderRegistryMinOrderByAggregateInput
+    _sum?: PlaceholderRegistrySumOrderByAggregateInput
   }
 
   export type PlaceholderRegistryScalarWhereWithAggregatesInput = {
@@ -53369,10 +59904,12 @@ export namespace Prisma {
     id?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     key?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     type?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
+    sortOrder?: IntWithAggregatesFilter<"PlaceholderRegistry"> | number
     label?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     hint?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     defaultValue?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     scope?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
+    source?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     requiredDef?: BoolWithAggregatesFilter<"PlaceholderRegistry"> | boolean
     status?: StringWithAggregatesFilter<"PlaceholderRegistry"> | string
     legacy?: BoolWithAggregatesFilter<"PlaceholderRegistry"> | boolean
@@ -53525,6 +60062,661 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"MarketingGroupMember"> | Date | string
   }
 
+  export type SocialCircleWhereInput = {
+    AND?: SocialCircleWhereInput | SocialCircleWhereInput[]
+    OR?: SocialCircleWhereInput[]
+    NOT?: SocialCircleWhereInput | SocialCircleWhereInput[]
+    id?: StringFilter<"SocialCircle"> | string
+    ownerId?: StringFilter<"SocialCircle"> | string
+    ownerType?: StringFilter<"SocialCircle"> | string
+    orgId?: StringNullableFilter<"SocialCircle"> | string | null
+    clientId?: StringNullableFilter<"SocialCircle"> | string | null
+    name?: StringFilter<"SocialCircle"> | string
+    type?: StringFilter<"SocialCircle"> | string
+    description?: StringNullableFilter<"SocialCircle"> | string | null
+    tags?: StringNullableListFilter<"SocialCircle">
+    visibility?: StringFilter<"SocialCircle"> | string
+    collectFieldDefs?: JsonFilter<"SocialCircle">
+    archivedAt?: DateTimeNullableFilter<"SocialCircle"> | Date | string | null
+    deletedAt?: DateTimeNullableFilter<"SocialCircle"> | Date | string | null
+    createdAt?: DateTimeFilter<"SocialCircle"> | Date | string
+    updatedAt?: DateTimeFilter<"SocialCircle"> | Date | string
+    members?: CircleMemberListRelationFilter
+    activities?: InvitationActivityListRelationFilter
+  }
+
+  export type SocialCircleOrderByWithRelationInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    clientId?: SortOrderInput | SortOrder
+    name?: SortOrder
+    type?: SortOrder
+    description?: SortOrderInput | SortOrder
+    tags?: SortOrder
+    visibility?: SortOrder
+    collectFieldDefs?: SortOrder
+    archivedAt?: SortOrderInput | SortOrder
+    deletedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    members?: CircleMemberOrderByRelationAggregateInput
+    activities?: InvitationActivityOrderByRelationAggregateInput
+  }
+
+  export type SocialCircleWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: SocialCircleWhereInput | SocialCircleWhereInput[]
+    OR?: SocialCircleWhereInput[]
+    NOT?: SocialCircleWhereInput | SocialCircleWhereInput[]
+    ownerId?: StringFilter<"SocialCircle"> | string
+    ownerType?: StringFilter<"SocialCircle"> | string
+    orgId?: StringNullableFilter<"SocialCircle"> | string | null
+    clientId?: StringNullableFilter<"SocialCircle"> | string | null
+    name?: StringFilter<"SocialCircle"> | string
+    type?: StringFilter<"SocialCircle"> | string
+    description?: StringNullableFilter<"SocialCircle"> | string | null
+    tags?: StringNullableListFilter<"SocialCircle">
+    visibility?: StringFilter<"SocialCircle"> | string
+    collectFieldDefs?: JsonFilter<"SocialCircle">
+    archivedAt?: DateTimeNullableFilter<"SocialCircle"> | Date | string | null
+    deletedAt?: DateTimeNullableFilter<"SocialCircle"> | Date | string | null
+    createdAt?: DateTimeFilter<"SocialCircle"> | Date | string
+    updatedAt?: DateTimeFilter<"SocialCircle"> | Date | string
+    members?: CircleMemberListRelationFilter
+    activities?: InvitationActivityListRelationFilter
+  }, "id">
+
+  export type SocialCircleOrderByWithAggregationInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    clientId?: SortOrderInput | SortOrder
+    name?: SortOrder
+    type?: SortOrder
+    description?: SortOrderInput | SortOrder
+    tags?: SortOrder
+    visibility?: SortOrder
+    collectFieldDefs?: SortOrder
+    archivedAt?: SortOrderInput | SortOrder
+    deletedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: SocialCircleCountOrderByAggregateInput
+    _max?: SocialCircleMaxOrderByAggregateInput
+    _min?: SocialCircleMinOrderByAggregateInput
+  }
+
+  export type SocialCircleScalarWhereWithAggregatesInput = {
+    AND?: SocialCircleScalarWhereWithAggregatesInput | SocialCircleScalarWhereWithAggregatesInput[]
+    OR?: SocialCircleScalarWhereWithAggregatesInput[]
+    NOT?: SocialCircleScalarWhereWithAggregatesInput | SocialCircleScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SocialCircle"> | string
+    ownerId?: StringWithAggregatesFilter<"SocialCircle"> | string
+    ownerType?: StringWithAggregatesFilter<"SocialCircle"> | string
+    orgId?: StringNullableWithAggregatesFilter<"SocialCircle"> | string | null
+    clientId?: StringNullableWithAggregatesFilter<"SocialCircle"> | string | null
+    name?: StringWithAggregatesFilter<"SocialCircle"> | string
+    type?: StringWithAggregatesFilter<"SocialCircle"> | string
+    description?: StringNullableWithAggregatesFilter<"SocialCircle"> | string | null
+    tags?: StringNullableListFilter<"SocialCircle">
+    visibility?: StringWithAggregatesFilter<"SocialCircle"> | string
+    collectFieldDefs?: JsonWithAggregatesFilter<"SocialCircle">
+    archivedAt?: DateTimeNullableWithAggregatesFilter<"SocialCircle"> | Date | string | null
+    deletedAt?: DateTimeNullableWithAggregatesFilter<"SocialCircle"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"SocialCircle"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"SocialCircle"> | Date | string
+  }
+
+  export type CircleMemberWhereInput = {
+    AND?: CircleMemberWhereInput | CircleMemberWhereInput[]
+    OR?: CircleMemberWhereInput[]
+    NOT?: CircleMemberWhereInput | CircleMemberWhereInput[]
+    id?: StringFilter<"CircleMember"> | string
+    circleId?: StringFilter<"CircleMember"> | string
+    userId?: StringNullableFilter<"CircleMember"> | string | null
+    identity?: StringNullableFilter<"CircleMember"> | string | null
+    memberName?: StringFilter<"CircleMember"> | string
+    memberTitle?: StringNullableFilter<"CircleMember"> | string | null
+    relation?: StringNullableFilter<"CircleMember"> | string | null
+    gender?: StringNullableFilter<"CircleMember"> | string | null
+    phoneEnc?: StringNullableFilter<"CircleMember"> | string | null
+    unit?: StringNullableFilter<"CircleMember"> | string | null
+    wechat?: StringNullableFilter<"CircleMember"> | string | null
+    qq?: StringNullableFilter<"CircleMember"> | string | null
+    address?: StringNullableFilter<"CircleMember"> | string | null
+    extra?: JsonFilter<"CircleMember">
+    isCreator?: BoolFilter<"CircleMember"> | boolean
+    joinSource?: StringFilter<"CircleMember"> | string
+    remark?: StringNullableFilter<"CircleMember"> | string | null
+    status?: StringFilter<"CircleMember"> | string
+    joinedAt?: DateTimeNullableFilter<"CircleMember"> | Date | string | null
+    leftAt?: DateTimeNullableFilter<"CircleMember"> | Date | string | null
+    createdAt?: DateTimeFilter<"CircleMember"> | Date | string
+    updatedAt?: DateTimeFilter<"CircleMember"> | Date | string
+    circle?: XOR<SocialCircleRelationFilter, SocialCircleWhereInput>
+  }
+
+  export type CircleMemberOrderByWithRelationInput = {
+    id?: SortOrder
+    circleId?: SortOrder
+    userId?: SortOrderInput | SortOrder
+    identity?: SortOrderInput | SortOrder
+    memberName?: SortOrder
+    memberTitle?: SortOrderInput | SortOrder
+    relation?: SortOrderInput | SortOrder
+    gender?: SortOrderInput | SortOrder
+    phoneEnc?: SortOrderInput | SortOrder
+    unit?: SortOrderInput | SortOrder
+    wechat?: SortOrderInput | SortOrder
+    qq?: SortOrderInput | SortOrder
+    address?: SortOrderInput | SortOrder
+    extra?: SortOrder
+    isCreator?: SortOrder
+    joinSource?: SortOrder
+    remark?: SortOrderInput | SortOrder
+    status?: SortOrder
+    joinedAt?: SortOrderInput | SortOrder
+    leftAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    circle?: SocialCircleOrderByWithRelationInput
+  }
+
+  export type CircleMemberWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    circleId_userId?: CircleMemberCircleIdUserIdCompoundUniqueInput
+    circleId_identity?: CircleMemberCircleIdIdentityCompoundUniqueInput
+    AND?: CircleMemberWhereInput | CircleMemberWhereInput[]
+    OR?: CircleMemberWhereInput[]
+    NOT?: CircleMemberWhereInput | CircleMemberWhereInput[]
+    circleId?: StringFilter<"CircleMember"> | string
+    userId?: StringNullableFilter<"CircleMember"> | string | null
+    identity?: StringNullableFilter<"CircleMember"> | string | null
+    memberName?: StringFilter<"CircleMember"> | string
+    memberTitle?: StringNullableFilter<"CircleMember"> | string | null
+    relation?: StringNullableFilter<"CircleMember"> | string | null
+    gender?: StringNullableFilter<"CircleMember"> | string | null
+    phoneEnc?: StringNullableFilter<"CircleMember"> | string | null
+    unit?: StringNullableFilter<"CircleMember"> | string | null
+    wechat?: StringNullableFilter<"CircleMember"> | string | null
+    qq?: StringNullableFilter<"CircleMember"> | string | null
+    address?: StringNullableFilter<"CircleMember"> | string | null
+    extra?: JsonFilter<"CircleMember">
+    isCreator?: BoolFilter<"CircleMember"> | boolean
+    joinSource?: StringFilter<"CircleMember"> | string
+    remark?: StringNullableFilter<"CircleMember"> | string | null
+    status?: StringFilter<"CircleMember"> | string
+    joinedAt?: DateTimeNullableFilter<"CircleMember"> | Date | string | null
+    leftAt?: DateTimeNullableFilter<"CircleMember"> | Date | string | null
+    createdAt?: DateTimeFilter<"CircleMember"> | Date | string
+    updatedAt?: DateTimeFilter<"CircleMember"> | Date | string
+    circle?: XOR<SocialCircleRelationFilter, SocialCircleWhereInput>
+  }, "id" | "circleId_userId" | "circleId_identity">
+
+  export type CircleMemberOrderByWithAggregationInput = {
+    id?: SortOrder
+    circleId?: SortOrder
+    userId?: SortOrderInput | SortOrder
+    identity?: SortOrderInput | SortOrder
+    memberName?: SortOrder
+    memberTitle?: SortOrderInput | SortOrder
+    relation?: SortOrderInput | SortOrder
+    gender?: SortOrderInput | SortOrder
+    phoneEnc?: SortOrderInput | SortOrder
+    unit?: SortOrderInput | SortOrder
+    wechat?: SortOrderInput | SortOrder
+    qq?: SortOrderInput | SortOrder
+    address?: SortOrderInput | SortOrder
+    extra?: SortOrder
+    isCreator?: SortOrder
+    joinSource?: SortOrder
+    remark?: SortOrderInput | SortOrder
+    status?: SortOrder
+    joinedAt?: SortOrderInput | SortOrder
+    leftAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: CircleMemberCountOrderByAggregateInput
+    _max?: CircleMemberMaxOrderByAggregateInput
+    _min?: CircleMemberMinOrderByAggregateInput
+  }
+
+  export type CircleMemberScalarWhereWithAggregatesInput = {
+    AND?: CircleMemberScalarWhereWithAggregatesInput | CircleMemberScalarWhereWithAggregatesInput[]
+    OR?: CircleMemberScalarWhereWithAggregatesInput[]
+    NOT?: CircleMemberScalarWhereWithAggregatesInput | CircleMemberScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"CircleMember"> | string
+    circleId?: StringWithAggregatesFilter<"CircleMember"> | string
+    userId?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    identity?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    memberName?: StringWithAggregatesFilter<"CircleMember"> | string
+    memberTitle?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    relation?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    gender?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    phoneEnc?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    unit?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    wechat?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    qq?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    address?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    extra?: JsonWithAggregatesFilter<"CircleMember">
+    isCreator?: BoolWithAggregatesFilter<"CircleMember"> | boolean
+    joinSource?: StringWithAggregatesFilter<"CircleMember"> | string
+    remark?: StringNullableWithAggregatesFilter<"CircleMember"> | string | null
+    status?: StringWithAggregatesFilter<"CircleMember"> | string
+    joinedAt?: DateTimeNullableWithAggregatesFilter<"CircleMember"> | Date | string | null
+    leftAt?: DateTimeNullableWithAggregatesFilter<"CircleMember"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"CircleMember"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"CircleMember"> | Date | string
+  }
+
+  export type InvitationActivityWhereInput = {
+    AND?: InvitationActivityWhereInput | InvitationActivityWhereInput[]
+    OR?: InvitationActivityWhereInput[]
+    NOT?: InvitationActivityWhereInput | InvitationActivityWhereInput[]
+    id?: StringFilter<"InvitationActivity"> | string
+    ownerId?: StringFilter<"InvitationActivity"> | string
+    ownerType?: StringFilter<"InvitationActivity"> | string
+    orgId?: StringNullableFilter<"InvitationActivity"> | string | null
+    clientId?: StringNullableFilter<"InvitationActivity"> | string | null
+    circleId?: StringNullableFilter<"InvitationActivity"> | string | null
+    listId?: StringNullableFilter<"InvitationActivity"> | string | null
+    templateId?: StringNullableFilter<"InvitationActivity"> | string | null
+    renderProjectId?: StringNullableFilter<"InvitationActivity"> | string | null
+    title?: StringFilter<"InvitationActivity"> | string
+    type?: StringFilter<"InvitationActivity"> | string
+    groomName?: StringNullableFilter<"InvitationActivity"> | string | null
+    brideName?: StringNullableFilter<"InvitationActivity"> | string | null
+    activityDate?: DateTimeFilter<"InvitationActivity"> | Date | string
+    ceremonyAt?: DateTimeNullableFilter<"InvitationActivity"> | Date | string | null
+    banquetAt?: DateTimeNullableFilter<"InvitationActivity"> | Date | string | null
+    venueName?: StringNullableFilter<"InvitationActivity"> | string | null
+    venueAddress?: StringNullableFilter<"InvitationActivity"> | string | null
+    venueLat?: FloatNullableFilter<"InvitationActivity"> | number | null
+    venueLng?: FloatNullableFilter<"InvitationActivity"> | number | null
+    hostName?: StringNullableFilter<"InvitationActivity"> | string | null
+    collectFieldDefs?: JsonFilter<"InvitationActivity">
+    status?: StringFilter<"InvitationActivity"> | string
+    createdAt?: DateTimeFilter<"InvitationActivity"> | Date | string
+    updatedAt?: DateTimeFilter<"InvitationActivity"> | Date | string
+    circle?: XOR<SocialCircleNullableRelationFilter, SocialCircleWhereInput> | null
+    guests?: ActivityGuestListRelationFilter
+    interactions?: ActivityInteractionListRelationFilter
+  }
+
+  export type InvitationActivityOrderByWithRelationInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    clientId?: SortOrderInput | SortOrder
+    circleId?: SortOrderInput | SortOrder
+    listId?: SortOrderInput | SortOrder
+    templateId?: SortOrderInput | SortOrder
+    renderProjectId?: SortOrderInput | SortOrder
+    title?: SortOrder
+    type?: SortOrder
+    groomName?: SortOrderInput | SortOrder
+    brideName?: SortOrderInput | SortOrder
+    activityDate?: SortOrder
+    ceremonyAt?: SortOrderInput | SortOrder
+    banquetAt?: SortOrderInput | SortOrder
+    venueName?: SortOrderInput | SortOrder
+    venueAddress?: SortOrderInput | SortOrder
+    venueLat?: SortOrderInput | SortOrder
+    venueLng?: SortOrderInput | SortOrder
+    hostName?: SortOrderInput | SortOrder
+    collectFieldDefs?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    circle?: SocialCircleOrderByWithRelationInput
+    guests?: ActivityGuestOrderByRelationAggregateInput
+    interactions?: ActivityInteractionOrderByRelationAggregateInput
+  }
+
+  export type InvitationActivityWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: InvitationActivityWhereInput | InvitationActivityWhereInput[]
+    OR?: InvitationActivityWhereInput[]
+    NOT?: InvitationActivityWhereInput | InvitationActivityWhereInput[]
+    ownerId?: StringFilter<"InvitationActivity"> | string
+    ownerType?: StringFilter<"InvitationActivity"> | string
+    orgId?: StringNullableFilter<"InvitationActivity"> | string | null
+    clientId?: StringNullableFilter<"InvitationActivity"> | string | null
+    circleId?: StringNullableFilter<"InvitationActivity"> | string | null
+    listId?: StringNullableFilter<"InvitationActivity"> | string | null
+    templateId?: StringNullableFilter<"InvitationActivity"> | string | null
+    renderProjectId?: StringNullableFilter<"InvitationActivity"> | string | null
+    title?: StringFilter<"InvitationActivity"> | string
+    type?: StringFilter<"InvitationActivity"> | string
+    groomName?: StringNullableFilter<"InvitationActivity"> | string | null
+    brideName?: StringNullableFilter<"InvitationActivity"> | string | null
+    activityDate?: DateTimeFilter<"InvitationActivity"> | Date | string
+    ceremonyAt?: DateTimeNullableFilter<"InvitationActivity"> | Date | string | null
+    banquetAt?: DateTimeNullableFilter<"InvitationActivity"> | Date | string | null
+    venueName?: StringNullableFilter<"InvitationActivity"> | string | null
+    venueAddress?: StringNullableFilter<"InvitationActivity"> | string | null
+    venueLat?: FloatNullableFilter<"InvitationActivity"> | number | null
+    venueLng?: FloatNullableFilter<"InvitationActivity"> | number | null
+    hostName?: StringNullableFilter<"InvitationActivity"> | string | null
+    collectFieldDefs?: JsonFilter<"InvitationActivity">
+    status?: StringFilter<"InvitationActivity"> | string
+    createdAt?: DateTimeFilter<"InvitationActivity"> | Date | string
+    updatedAt?: DateTimeFilter<"InvitationActivity"> | Date | string
+    circle?: XOR<SocialCircleNullableRelationFilter, SocialCircleWhereInput> | null
+    guests?: ActivityGuestListRelationFilter
+    interactions?: ActivityInteractionListRelationFilter
+  }, "id">
+
+  export type InvitationActivityOrderByWithAggregationInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    clientId?: SortOrderInput | SortOrder
+    circleId?: SortOrderInput | SortOrder
+    listId?: SortOrderInput | SortOrder
+    templateId?: SortOrderInput | SortOrder
+    renderProjectId?: SortOrderInput | SortOrder
+    title?: SortOrder
+    type?: SortOrder
+    groomName?: SortOrderInput | SortOrder
+    brideName?: SortOrderInput | SortOrder
+    activityDate?: SortOrder
+    ceremonyAt?: SortOrderInput | SortOrder
+    banquetAt?: SortOrderInput | SortOrder
+    venueName?: SortOrderInput | SortOrder
+    venueAddress?: SortOrderInput | SortOrder
+    venueLat?: SortOrderInput | SortOrder
+    venueLng?: SortOrderInput | SortOrder
+    hostName?: SortOrderInput | SortOrder
+    collectFieldDefs?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: InvitationActivityCountOrderByAggregateInput
+    _avg?: InvitationActivityAvgOrderByAggregateInput
+    _max?: InvitationActivityMaxOrderByAggregateInput
+    _min?: InvitationActivityMinOrderByAggregateInput
+    _sum?: InvitationActivitySumOrderByAggregateInput
+  }
+
+  export type InvitationActivityScalarWhereWithAggregatesInput = {
+    AND?: InvitationActivityScalarWhereWithAggregatesInput | InvitationActivityScalarWhereWithAggregatesInput[]
+    OR?: InvitationActivityScalarWhereWithAggregatesInput[]
+    NOT?: InvitationActivityScalarWhereWithAggregatesInput | InvitationActivityScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"InvitationActivity"> | string
+    ownerId?: StringWithAggregatesFilter<"InvitationActivity"> | string
+    ownerType?: StringWithAggregatesFilter<"InvitationActivity"> | string
+    orgId?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    clientId?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    circleId?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    listId?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    templateId?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    renderProjectId?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    title?: StringWithAggregatesFilter<"InvitationActivity"> | string
+    type?: StringWithAggregatesFilter<"InvitationActivity"> | string
+    groomName?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    brideName?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    activityDate?: DateTimeWithAggregatesFilter<"InvitationActivity"> | Date | string
+    ceremonyAt?: DateTimeNullableWithAggregatesFilter<"InvitationActivity"> | Date | string | null
+    banquetAt?: DateTimeNullableWithAggregatesFilter<"InvitationActivity"> | Date | string | null
+    venueName?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    venueAddress?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    venueLat?: FloatNullableWithAggregatesFilter<"InvitationActivity"> | number | null
+    venueLng?: FloatNullableWithAggregatesFilter<"InvitationActivity"> | number | null
+    hostName?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
+    collectFieldDefs?: JsonWithAggregatesFilter<"InvitationActivity">
+    status?: StringWithAggregatesFilter<"InvitationActivity"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"InvitationActivity"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"InvitationActivity"> | Date | string
+  }
+
+  export type ActivityGuestWhereInput = {
+    AND?: ActivityGuestWhereInput | ActivityGuestWhereInput[]
+    OR?: ActivityGuestWhereInput[]
+    NOT?: ActivityGuestWhereInput | ActivityGuestWhereInput[]
+    id?: StringFilter<"ActivityGuest"> | string
+    activityId?: StringFilter<"ActivityGuest"> | string
+    recordId?: StringNullableFilter<"ActivityGuest"> | string | null
+    circleMemberId?: StringNullableFilter<"ActivityGuest"> | string | null
+    userId?: StringNullableFilter<"ActivityGuest"> | string | null
+    inviteCode?: StringFilter<"ActivityGuest"> | string
+    guestName?: StringFilter<"ActivityGuest"> | string
+    phoneEnc?: StringNullableFilter<"ActivityGuest"> | string | null
+    wxOpenid?: StringNullableFilter<"ActivityGuest"> | string | null
+    unionid?: StringNullableFilter<"ActivityGuest"> | string | null
+    provisionalProfile?: JsonNullableFilter<"ActivityGuest">
+    subscribeAuth?: BoolFilter<"ActivityGuest"> | boolean
+    subscribeTplId?: StringNullableFilter<"ActivityGuest"> | string | null
+    subscribeGrantedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    pushStatus?: StringFilter<"ActivityGuest"> | string
+    pushedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    firstViewedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    rsvpSubmitted?: BoolFilter<"ActivityGuest"> | boolean
+    rsvpAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    rsvpData?: JsonNullableFilter<"ActivityGuest">
+    joinedCircleAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    tableNo?: StringNullableFilter<"ActivityGuest"> | string | null
+    remark?: StringNullableFilter<"ActivityGuest"> | string | null
+    createdAt?: DateTimeFilter<"ActivityGuest"> | Date | string
+    updatedAt?: DateTimeFilter<"ActivityGuest"> | Date | string
+    activity?: XOR<InvitationActivityRelationFilter, InvitationActivityWhereInput>
+  }
+
+  export type ActivityGuestOrderByWithRelationInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    recordId?: SortOrderInput | SortOrder
+    circleMemberId?: SortOrderInput | SortOrder
+    userId?: SortOrderInput | SortOrder
+    inviteCode?: SortOrder
+    guestName?: SortOrder
+    phoneEnc?: SortOrderInput | SortOrder
+    wxOpenid?: SortOrderInput | SortOrder
+    unionid?: SortOrderInput | SortOrder
+    provisionalProfile?: SortOrderInput | SortOrder
+    subscribeAuth?: SortOrder
+    subscribeTplId?: SortOrderInput | SortOrder
+    subscribeGrantedAt?: SortOrderInput | SortOrder
+    pushStatus?: SortOrder
+    pushedAt?: SortOrderInput | SortOrder
+    firstViewedAt?: SortOrderInput | SortOrder
+    rsvpSubmitted?: SortOrder
+    rsvpAt?: SortOrderInput | SortOrder
+    rsvpData?: SortOrderInput | SortOrder
+    joinedCircleAt?: SortOrderInput | SortOrder
+    tableNo?: SortOrderInput | SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    activity?: InvitationActivityOrderByWithRelationInput
+  }
+
+  export type ActivityGuestWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    inviteCode?: string
+    AND?: ActivityGuestWhereInput | ActivityGuestWhereInput[]
+    OR?: ActivityGuestWhereInput[]
+    NOT?: ActivityGuestWhereInput | ActivityGuestWhereInput[]
+    activityId?: StringFilter<"ActivityGuest"> | string
+    recordId?: StringNullableFilter<"ActivityGuest"> | string | null
+    circleMemberId?: StringNullableFilter<"ActivityGuest"> | string | null
+    userId?: StringNullableFilter<"ActivityGuest"> | string | null
+    guestName?: StringFilter<"ActivityGuest"> | string
+    phoneEnc?: StringNullableFilter<"ActivityGuest"> | string | null
+    wxOpenid?: StringNullableFilter<"ActivityGuest"> | string | null
+    unionid?: StringNullableFilter<"ActivityGuest"> | string | null
+    provisionalProfile?: JsonNullableFilter<"ActivityGuest">
+    subscribeAuth?: BoolFilter<"ActivityGuest"> | boolean
+    subscribeTplId?: StringNullableFilter<"ActivityGuest"> | string | null
+    subscribeGrantedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    pushStatus?: StringFilter<"ActivityGuest"> | string
+    pushedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    firstViewedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    rsvpSubmitted?: BoolFilter<"ActivityGuest"> | boolean
+    rsvpAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    rsvpData?: JsonNullableFilter<"ActivityGuest">
+    joinedCircleAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    tableNo?: StringNullableFilter<"ActivityGuest"> | string | null
+    remark?: StringNullableFilter<"ActivityGuest"> | string | null
+    createdAt?: DateTimeFilter<"ActivityGuest"> | Date | string
+    updatedAt?: DateTimeFilter<"ActivityGuest"> | Date | string
+    activity?: XOR<InvitationActivityRelationFilter, InvitationActivityWhereInput>
+  }, "id" | "inviteCode">
+
+  export type ActivityGuestOrderByWithAggregationInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    recordId?: SortOrderInput | SortOrder
+    circleMemberId?: SortOrderInput | SortOrder
+    userId?: SortOrderInput | SortOrder
+    inviteCode?: SortOrder
+    guestName?: SortOrder
+    phoneEnc?: SortOrderInput | SortOrder
+    wxOpenid?: SortOrderInput | SortOrder
+    unionid?: SortOrderInput | SortOrder
+    provisionalProfile?: SortOrderInput | SortOrder
+    subscribeAuth?: SortOrder
+    subscribeTplId?: SortOrderInput | SortOrder
+    subscribeGrantedAt?: SortOrderInput | SortOrder
+    pushStatus?: SortOrder
+    pushedAt?: SortOrderInput | SortOrder
+    firstViewedAt?: SortOrderInput | SortOrder
+    rsvpSubmitted?: SortOrder
+    rsvpAt?: SortOrderInput | SortOrder
+    rsvpData?: SortOrderInput | SortOrder
+    joinedCircleAt?: SortOrderInput | SortOrder
+    tableNo?: SortOrderInput | SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ActivityGuestCountOrderByAggregateInput
+    _max?: ActivityGuestMaxOrderByAggregateInput
+    _min?: ActivityGuestMinOrderByAggregateInput
+  }
+
+  export type ActivityGuestScalarWhereWithAggregatesInput = {
+    AND?: ActivityGuestScalarWhereWithAggregatesInput | ActivityGuestScalarWhereWithAggregatesInput[]
+    OR?: ActivityGuestScalarWhereWithAggregatesInput[]
+    NOT?: ActivityGuestScalarWhereWithAggregatesInput | ActivityGuestScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ActivityGuest"> | string
+    activityId?: StringWithAggregatesFilter<"ActivityGuest"> | string
+    recordId?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    circleMemberId?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    userId?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    inviteCode?: StringWithAggregatesFilter<"ActivityGuest"> | string
+    guestName?: StringWithAggregatesFilter<"ActivityGuest"> | string
+    phoneEnc?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    wxOpenid?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    unionid?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    provisionalProfile?: JsonNullableWithAggregatesFilter<"ActivityGuest">
+    subscribeAuth?: BoolWithAggregatesFilter<"ActivityGuest"> | boolean
+    subscribeTplId?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    subscribeGrantedAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
+    pushStatus?: StringWithAggregatesFilter<"ActivityGuest"> | string
+    pushedAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
+    firstViewedAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
+    rsvpSubmitted?: BoolWithAggregatesFilter<"ActivityGuest"> | boolean
+    rsvpAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
+    rsvpData?: JsonNullableWithAggregatesFilter<"ActivityGuest">
+    joinedCircleAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
+    tableNo?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    remark?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ActivityGuest"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ActivityGuest"> | Date | string
+  }
+
+  export type ActivityInteractionWhereInput = {
+    AND?: ActivityInteractionWhereInput | ActivityInteractionWhereInput[]
+    OR?: ActivityInteractionWhereInput[]
+    NOT?: ActivityInteractionWhereInput | ActivityInteractionWhereInput[]
+    id?: StringFilter<"ActivityInteraction"> | string
+    activityId?: StringFilter<"ActivityInteraction"> | string
+    guestId?: StringNullableFilter<"ActivityInteraction"> | string | null
+    userId?: StringNullableFilter<"ActivityInteraction"> | string | null
+    type?: StringFilter<"ActivityInteraction"> | string
+    content?: StringNullableFilter<"ActivityInteraction"> | string | null
+    amountCents?: IntNullableFilter<"ActivityInteraction"> | number | null
+    isAnonymous?: BoolFilter<"ActivityInteraction"> | boolean
+    replyRemark?: StringNullableFilter<"ActivityInteraction"> | string | null
+    createdAt?: DateTimeFilter<"ActivityInteraction"> | Date | string
+    updatedAt?: DateTimeFilter<"ActivityInteraction"> | Date | string
+    activity?: XOR<InvitationActivityRelationFilter, InvitationActivityWhereInput>
+  }
+
+  export type ActivityInteractionOrderByWithRelationInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    guestId?: SortOrderInput | SortOrder
+    userId?: SortOrderInput | SortOrder
+    type?: SortOrder
+    content?: SortOrderInput | SortOrder
+    amountCents?: SortOrderInput | SortOrder
+    isAnonymous?: SortOrder
+    replyRemark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    activity?: InvitationActivityOrderByWithRelationInput
+  }
+
+  export type ActivityInteractionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ActivityInteractionWhereInput | ActivityInteractionWhereInput[]
+    OR?: ActivityInteractionWhereInput[]
+    NOT?: ActivityInteractionWhereInput | ActivityInteractionWhereInput[]
+    activityId?: StringFilter<"ActivityInteraction"> | string
+    guestId?: StringNullableFilter<"ActivityInteraction"> | string | null
+    userId?: StringNullableFilter<"ActivityInteraction"> | string | null
+    type?: StringFilter<"ActivityInteraction"> | string
+    content?: StringNullableFilter<"ActivityInteraction"> | string | null
+    amountCents?: IntNullableFilter<"ActivityInteraction"> | number | null
+    isAnonymous?: BoolFilter<"ActivityInteraction"> | boolean
+    replyRemark?: StringNullableFilter<"ActivityInteraction"> | string | null
+    createdAt?: DateTimeFilter<"ActivityInteraction"> | Date | string
+    updatedAt?: DateTimeFilter<"ActivityInteraction"> | Date | string
+    activity?: XOR<InvitationActivityRelationFilter, InvitationActivityWhereInput>
+  }, "id">
+
+  export type ActivityInteractionOrderByWithAggregationInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    guestId?: SortOrderInput | SortOrder
+    userId?: SortOrderInput | SortOrder
+    type?: SortOrder
+    content?: SortOrderInput | SortOrder
+    amountCents?: SortOrderInput | SortOrder
+    isAnonymous?: SortOrder
+    replyRemark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ActivityInteractionCountOrderByAggregateInput
+    _avg?: ActivityInteractionAvgOrderByAggregateInput
+    _max?: ActivityInteractionMaxOrderByAggregateInput
+    _min?: ActivityInteractionMinOrderByAggregateInput
+    _sum?: ActivityInteractionSumOrderByAggregateInput
+  }
+
+  export type ActivityInteractionScalarWhereWithAggregatesInput = {
+    AND?: ActivityInteractionScalarWhereWithAggregatesInput | ActivityInteractionScalarWhereWithAggregatesInput[]
+    OR?: ActivityInteractionScalarWhereWithAggregatesInput[]
+    NOT?: ActivityInteractionScalarWhereWithAggregatesInput | ActivityInteractionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ActivityInteraction"> | string
+    activityId?: StringWithAggregatesFilter<"ActivityInteraction"> | string
+    guestId?: StringNullableWithAggregatesFilter<"ActivityInteraction"> | string | null
+    userId?: StringNullableWithAggregatesFilter<"ActivityInteraction"> | string | null
+    type?: StringWithAggregatesFilter<"ActivityInteraction"> | string
+    content?: StringNullableWithAggregatesFilter<"ActivityInteraction"> | string | null
+    amountCents?: IntNullableWithAggregatesFilter<"ActivityInteraction"> | number | null
+    isAnonymous?: BoolWithAggregatesFilter<"ActivityInteraction"> | boolean
+    replyRemark?: StringNullableWithAggregatesFilter<"ActivityInteraction"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ActivityInteraction"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ActivityInteraction"> | Date | string
+  }
+
   export type RegionCreateInput = {
     id?: string
     code: string
@@ -53635,6 +60827,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -53702,6 +60900,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -53765,6 +60969,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -53832,6 +61042,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -53897,6 +61113,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
   }
 
   export type UserUpdateManyMutationInput = {
@@ -53939,6 +61161,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type UserUncheckedUpdateManyInput = {
@@ -53983,6 +61211,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type ProjectCreateInput = {
@@ -57783,10 +65017,12 @@ export namespace Prisma {
     id?: string
     key: string
     type: string
+    sortOrder?: number
     label?: string
     hint?: string
     defaultValue?: string
     scope?: string
+    source?: string
     requiredDef?: boolean
     status?: string
     legacy?: boolean
@@ -57798,10 +65034,12 @@ export namespace Prisma {
     id?: string
     key: string
     type: string
+    sortOrder?: number
     label?: string
     hint?: string
     defaultValue?: string
     scope?: string
+    source?: string
     requiredDef?: boolean
     status?: string
     legacy?: boolean
@@ -57813,10 +65051,12 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     key?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    sortOrder?: IntFieldUpdateOperationsInput | number
     label?: StringFieldUpdateOperationsInput | string
     hint?: StringFieldUpdateOperationsInput | string
     defaultValue?: StringFieldUpdateOperationsInput | string
     scope?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
     requiredDef?: BoolFieldUpdateOperationsInput | boolean
     status?: StringFieldUpdateOperationsInput | string
     legacy?: BoolFieldUpdateOperationsInput | boolean
@@ -57828,10 +65068,12 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     key?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    sortOrder?: IntFieldUpdateOperationsInput | number
     label?: StringFieldUpdateOperationsInput | string
     hint?: StringFieldUpdateOperationsInput | string
     defaultValue?: StringFieldUpdateOperationsInput | string
     scope?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
     requiredDef?: BoolFieldUpdateOperationsInput | boolean
     status?: StringFieldUpdateOperationsInput | string
     legacy?: BoolFieldUpdateOperationsInput | boolean
@@ -57843,10 +65085,12 @@ export namespace Prisma {
     id?: string
     key: string
     type: string
+    sortOrder?: number
     label?: string
     hint?: string
     defaultValue?: string
     scope?: string
+    source?: string
     requiredDef?: boolean
     status?: string
     legacy?: boolean
@@ -57858,10 +65102,12 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     key?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    sortOrder?: IntFieldUpdateOperationsInput | number
     label?: StringFieldUpdateOperationsInput | string
     hint?: StringFieldUpdateOperationsInput | string
     defaultValue?: StringFieldUpdateOperationsInput | string
     scope?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
     requiredDef?: BoolFieldUpdateOperationsInput | boolean
     status?: StringFieldUpdateOperationsInput | string
     legacy?: BoolFieldUpdateOperationsInput | boolean
@@ -57873,10 +65119,12 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     key?: StringFieldUpdateOperationsInput | string
     type?: StringFieldUpdateOperationsInput | string
+    sortOrder?: IntFieldUpdateOperationsInput | number
     label?: StringFieldUpdateOperationsInput | string
     hint?: StringFieldUpdateOperationsInput | string
     defaultValue?: StringFieldUpdateOperationsInput | string
     scope?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
     requiredDef?: BoolFieldUpdateOperationsInput | boolean
     status?: StringFieldUpdateOperationsInput | string
     legacy?: BoolFieldUpdateOperationsInput | boolean
@@ -58039,6 +65287,809 @@ export namespace Prisma {
     label?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SocialCircleCreateInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: CircleMemberCreateNestedManyWithoutCircleInput
+    activities?: InvitationActivityCreateNestedManyWithoutCircleInput
+  }
+
+  export type SocialCircleUncheckedCreateInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: CircleMemberUncheckedCreateNestedManyWithoutCircleInput
+    activities?: InvitationActivityUncheckedCreateNestedManyWithoutCircleInput
+  }
+
+  export type SocialCircleUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: CircleMemberUpdateManyWithoutCircleNestedInput
+    activities?: InvitationActivityUpdateManyWithoutCircleNestedInput
+  }
+
+  export type SocialCircleUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: CircleMemberUncheckedUpdateManyWithoutCircleNestedInput
+    activities?: InvitationActivityUncheckedUpdateManyWithoutCircleNestedInput
+  }
+
+  export type SocialCircleCreateManyInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type SocialCircleUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SocialCircleUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CircleMemberCreateInput = {
+    id?: string
+    userId?: string | null
+    identity?: string | null
+    memberName: string
+    memberTitle?: string | null
+    relation?: string | null
+    gender?: string | null
+    phoneEnc?: string | null
+    unit?: string | null
+    wechat?: string | null
+    qq?: string | null
+    address?: string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: boolean
+    joinSource: string
+    remark?: string | null
+    status?: string
+    joinedAt?: Date | string | null
+    leftAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    circle: SocialCircleCreateNestedOneWithoutMembersInput
+  }
+
+  export type CircleMemberUncheckedCreateInput = {
+    id?: string
+    circleId: string
+    userId?: string | null
+    identity?: string | null
+    memberName: string
+    memberTitle?: string | null
+    relation?: string | null
+    gender?: string | null
+    phoneEnc?: string | null
+    unit?: string | null
+    wechat?: string | null
+    qq?: string | null
+    address?: string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: boolean
+    joinSource: string
+    remark?: string | null
+    status?: string
+    joinedAt?: Date | string | null
+    leftAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type CircleMemberUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    circle?: SocialCircleUpdateOneRequiredWithoutMembersNestedInput
+  }
+
+  export type CircleMemberUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    circleId?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CircleMemberCreateManyInput = {
+    id?: string
+    circleId: string
+    userId?: string | null
+    identity?: string | null
+    memberName: string
+    memberTitle?: string | null
+    relation?: string | null
+    gender?: string | null
+    phoneEnc?: string | null
+    unit?: string | null
+    wechat?: string | null
+    qq?: string | null
+    address?: string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: boolean
+    joinSource: string
+    remark?: string | null
+    status?: string
+    joinedAt?: Date | string | null
+    leftAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type CircleMemberUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CircleMemberUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    circleId?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type InvitationActivityCreateInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    circle?: SocialCircleCreateNestedOneWithoutActivitiesInput
+    guests?: ActivityGuestCreateNestedManyWithoutActivityInput
+    interactions?: ActivityInteractionCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityUncheckedCreateInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    circleId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    guests?: ActivityGuestUncheckedCreateNestedManyWithoutActivityInput
+    interactions?: ActivityInteractionUncheckedCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    circle?: SocialCircleUpdateOneWithoutActivitiesNestedInput
+    guests?: ActivityGuestUpdateManyWithoutActivityNestedInput
+    interactions?: ActivityInteractionUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    guests?: ActivityGuestUncheckedUpdateManyWithoutActivityNestedInput
+    interactions?: ActivityInteractionUncheckedUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityCreateManyInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    circleId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type InvitationActivityUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type InvitationActivityUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityGuestCreateInput = {
+    id?: string
+    recordId?: string | null
+    circleMemberId?: string | null
+    userId?: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc?: string | null
+    wxOpenid?: string | null
+    unionid?: string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: boolean
+    subscribeTplId?: string | null
+    subscribeGrantedAt?: Date | string | null
+    pushStatus?: string
+    pushedAt?: Date | string | null
+    firstViewedAt?: Date | string | null
+    rsvpSubmitted?: boolean
+    rsvpAt?: Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: Date | string | null
+    tableNo?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activity: InvitationActivityCreateNestedOneWithoutGuestsInput
+  }
+
+  export type ActivityGuestUncheckedCreateInput = {
+    id?: string
+    activityId: string
+    recordId?: string | null
+    circleMemberId?: string | null
+    userId?: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc?: string | null
+    wxOpenid?: string | null
+    unionid?: string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: boolean
+    subscribeTplId?: string | null
+    subscribeGrantedAt?: Date | string | null
+    pushStatus?: string
+    pushedAt?: Date | string | null
+    firstViewedAt?: Date | string | null
+    rsvpSubmitted?: boolean
+    rsvpAt?: Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: Date | string | null
+    tableNo?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityGuestUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activity?: InvitationActivityUpdateOneRequiredWithoutGuestsNestedInput
+  }
+
+  export type ActivityGuestUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    activityId?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityGuestCreateManyInput = {
+    id?: string
+    activityId: string
+    recordId?: string | null
+    circleMemberId?: string | null
+    userId?: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc?: string | null
+    wxOpenid?: string | null
+    unionid?: string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: boolean
+    subscribeTplId?: string | null
+    subscribeGrantedAt?: Date | string | null
+    pushStatus?: string
+    pushedAt?: Date | string | null
+    firstViewedAt?: Date | string | null
+    rsvpSubmitted?: boolean
+    rsvpAt?: Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: Date | string | null
+    tableNo?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityGuestUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityGuestUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    activityId?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityInteractionCreateInput = {
+    id?: string
+    guestId?: string | null
+    userId?: string | null
+    type: string
+    content?: string | null
+    amountCents?: number | null
+    isAnonymous?: boolean
+    replyRemark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activity: InvitationActivityCreateNestedOneWithoutInteractionsInput
+  }
+
+  export type ActivityInteractionUncheckedCreateInput = {
+    id?: string
+    activityId: string
+    guestId?: string | null
+    userId?: string | null
+    type: string
+    content?: string | null
+    amountCents?: number | null
+    isAnonymous?: boolean
+    replyRemark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityInteractionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activity?: InvitationActivityUpdateOneRequiredWithoutInteractionsNestedInput
+  }
+
+  export type ActivityInteractionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    activityId?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityInteractionCreateManyInput = {
+    id?: string
+    activityId: string
+    guestId?: string | null
+    userId?: string | null
+    type: string
+    content?: string | null
+    amountCents?: number | null
+    isAnonymous?: boolean
+    replyRemark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityInteractionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityInteractionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    activityId?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type StringFilter<$PrismaModel = never> = {
@@ -58262,6 +66313,13 @@ export namespace Prisma {
     not?: NestedEnumUserStatusFilter<$PrismaModel> | $Enums.UserStatus
   }
 
+  export type EnumMemberLevelFilter<$PrismaModel = never> = {
+    equals?: $Enums.MemberLevel | EnumMemberLevelFieldRefInput<$PrismaModel>
+    in?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    notIn?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    not?: NestedEnumMemberLevelFilter<$PrismaModel> | $Enums.MemberLevel
+  }
+
   export type ProjectListRelationFilter = {
     every?: ProjectWhereInput
     some?: ProjectWhereInput
@@ -58464,6 +66522,12 @@ export namespace Prisma {
     providerTier?: SortOrder
     tierScore?: SortOrder
     tierUpdatedAt?: SortOrder
+    unionid?: SortOrder
+    memberLevel?: SortOrder
+    gender?: SortOrder
+    contactAddress?: SortOrder
+    birthday?: SortOrder
+    formalizedAt?: SortOrder
   }
 
   export type UserAvgOrderByAggregateInput = {
@@ -58517,6 +66581,12 @@ export namespace Prisma {
     providerTier?: SortOrder
     tierScore?: SortOrder
     tierUpdatedAt?: SortOrder
+    unionid?: SortOrder
+    memberLevel?: SortOrder
+    gender?: SortOrder
+    contactAddress?: SortOrder
+    birthday?: SortOrder
+    formalizedAt?: SortOrder
   }
 
   export type UserMinOrderByAggregateInput = {
@@ -58559,6 +66629,12 @@ export namespace Prisma {
     providerTier?: SortOrder
     tierScore?: SortOrder
     tierUpdatedAt?: SortOrder
+    unionid?: SortOrder
+    memberLevel?: SortOrder
+    gender?: SortOrder
+    contactAddress?: SortOrder
+    birthday?: SortOrder
+    formalizedAt?: SortOrder
   }
 
   export type UserSumOrderByAggregateInput = {
@@ -58646,6 +66722,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumUserStatusFilter<$PrismaModel>
     _max?: NestedEnumUserStatusFilter<$PrismaModel>
+  }
+
+  export type EnumMemberLevelWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.MemberLevel | EnumMemberLevelFieldRefInput<$PrismaModel>
+    in?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    notIn?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    not?: NestedEnumMemberLevelWithAggregatesFilter<$PrismaModel> | $Enums.MemberLevel
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumMemberLevelFilter<$PrismaModel>
+    _max?: NestedEnumMemberLevelFilter<$PrismaModel>
   }
   export type JsonFilter<$PrismaModel = never> = 
     | PatchUndefined<
@@ -60797,10 +68883,12 @@ export namespace Prisma {
     id?: SortOrder
     key?: SortOrder
     type?: SortOrder
+    sortOrder?: SortOrder
     label?: SortOrder
     hint?: SortOrder
     defaultValue?: SortOrder
     scope?: SortOrder
+    source?: SortOrder
     requiredDef?: SortOrder
     status?: SortOrder
     legacy?: SortOrder
@@ -60808,14 +68896,20 @@ export namespace Prisma {
     updatedAt?: SortOrder
   }
 
+  export type PlaceholderRegistryAvgOrderByAggregateInput = {
+    sortOrder?: SortOrder
+  }
+
   export type PlaceholderRegistryMaxOrderByAggregateInput = {
     id?: SortOrder
     key?: SortOrder
     type?: SortOrder
+    sortOrder?: SortOrder
     label?: SortOrder
     hint?: SortOrder
     defaultValue?: SortOrder
     scope?: SortOrder
+    source?: SortOrder
     requiredDef?: SortOrder
     status?: SortOrder
     legacy?: SortOrder
@@ -60827,15 +68921,21 @@ export namespace Prisma {
     id?: SortOrder
     key?: SortOrder
     type?: SortOrder
+    sortOrder?: SortOrder
     label?: SortOrder
     hint?: SortOrder
     defaultValue?: SortOrder
     scope?: SortOrder
+    source?: SortOrder
     requiredDef?: SortOrder
     status?: SortOrder
     legacy?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+  }
+
+  export type PlaceholderRegistrySumOrderByAggregateInput = {
+    sortOrder?: SortOrder
   }
 
   export type MarketingGroupMemberListRelationFilter = {
@@ -60939,6 +69039,416 @@ export namespace Prisma {
 
   export type MarketingGroupMemberSumOrderByAggregateInput = {
     sortOrder?: SortOrder
+  }
+
+  export type CircleMemberListRelationFilter = {
+    every?: CircleMemberWhereInput
+    some?: CircleMemberWhereInput
+    none?: CircleMemberWhereInput
+  }
+
+  export type InvitationActivityListRelationFilter = {
+    every?: InvitationActivityWhereInput
+    some?: InvitationActivityWhereInput
+    none?: InvitationActivityWhereInput
+  }
+
+  export type CircleMemberOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type InvitationActivityOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type SocialCircleCountOrderByAggregateInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    name?: SortOrder
+    type?: SortOrder
+    description?: SortOrder
+    tags?: SortOrder
+    visibility?: SortOrder
+    collectFieldDefs?: SortOrder
+    archivedAt?: SortOrder
+    deletedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SocialCircleMaxOrderByAggregateInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    name?: SortOrder
+    type?: SortOrder
+    description?: SortOrder
+    visibility?: SortOrder
+    archivedAt?: SortOrder
+    deletedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SocialCircleMinOrderByAggregateInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    name?: SortOrder
+    type?: SortOrder
+    description?: SortOrder
+    visibility?: SortOrder
+    archivedAt?: SortOrder
+    deletedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SocialCircleRelationFilter = {
+    is?: SocialCircleWhereInput
+    isNot?: SocialCircleWhereInput
+  }
+
+  export type CircleMemberCircleIdUserIdCompoundUniqueInput = {
+    circleId: string
+    userId: string
+  }
+
+  export type CircleMemberCircleIdIdentityCompoundUniqueInput = {
+    circleId: string
+    identity: string
+  }
+
+  export type CircleMemberCountOrderByAggregateInput = {
+    id?: SortOrder
+    circleId?: SortOrder
+    userId?: SortOrder
+    identity?: SortOrder
+    memberName?: SortOrder
+    memberTitle?: SortOrder
+    relation?: SortOrder
+    gender?: SortOrder
+    phoneEnc?: SortOrder
+    unit?: SortOrder
+    wechat?: SortOrder
+    qq?: SortOrder
+    address?: SortOrder
+    extra?: SortOrder
+    isCreator?: SortOrder
+    joinSource?: SortOrder
+    remark?: SortOrder
+    status?: SortOrder
+    joinedAt?: SortOrder
+    leftAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type CircleMemberMaxOrderByAggregateInput = {
+    id?: SortOrder
+    circleId?: SortOrder
+    userId?: SortOrder
+    identity?: SortOrder
+    memberName?: SortOrder
+    memberTitle?: SortOrder
+    relation?: SortOrder
+    gender?: SortOrder
+    phoneEnc?: SortOrder
+    unit?: SortOrder
+    wechat?: SortOrder
+    qq?: SortOrder
+    address?: SortOrder
+    isCreator?: SortOrder
+    joinSource?: SortOrder
+    remark?: SortOrder
+    status?: SortOrder
+    joinedAt?: SortOrder
+    leftAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type CircleMemberMinOrderByAggregateInput = {
+    id?: SortOrder
+    circleId?: SortOrder
+    userId?: SortOrder
+    identity?: SortOrder
+    memberName?: SortOrder
+    memberTitle?: SortOrder
+    relation?: SortOrder
+    gender?: SortOrder
+    phoneEnc?: SortOrder
+    unit?: SortOrder
+    wechat?: SortOrder
+    qq?: SortOrder
+    address?: SortOrder
+    isCreator?: SortOrder
+    joinSource?: SortOrder
+    remark?: SortOrder
+    status?: SortOrder
+    joinedAt?: SortOrder
+    leftAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type SocialCircleNullableRelationFilter = {
+    is?: SocialCircleWhereInput | null
+    isNot?: SocialCircleWhereInput | null
+  }
+
+  export type ActivityGuestListRelationFilter = {
+    every?: ActivityGuestWhereInput
+    some?: ActivityGuestWhereInput
+    none?: ActivityGuestWhereInput
+  }
+
+  export type ActivityInteractionListRelationFilter = {
+    every?: ActivityInteractionWhereInput
+    some?: ActivityInteractionWhereInput
+    none?: ActivityInteractionWhereInput
+  }
+
+  export type ActivityGuestOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type ActivityInteractionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type InvitationActivityCountOrderByAggregateInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    circleId?: SortOrder
+    listId?: SortOrder
+    templateId?: SortOrder
+    renderProjectId?: SortOrder
+    title?: SortOrder
+    type?: SortOrder
+    groomName?: SortOrder
+    brideName?: SortOrder
+    activityDate?: SortOrder
+    ceremonyAt?: SortOrder
+    banquetAt?: SortOrder
+    venueName?: SortOrder
+    venueAddress?: SortOrder
+    venueLat?: SortOrder
+    venueLng?: SortOrder
+    hostName?: SortOrder
+    collectFieldDefs?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type InvitationActivityAvgOrderByAggregateInput = {
+    venueLat?: SortOrder
+    venueLng?: SortOrder
+  }
+
+  export type InvitationActivityMaxOrderByAggregateInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    circleId?: SortOrder
+    listId?: SortOrder
+    templateId?: SortOrder
+    renderProjectId?: SortOrder
+    title?: SortOrder
+    type?: SortOrder
+    groomName?: SortOrder
+    brideName?: SortOrder
+    activityDate?: SortOrder
+    ceremonyAt?: SortOrder
+    banquetAt?: SortOrder
+    venueName?: SortOrder
+    venueAddress?: SortOrder
+    venueLat?: SortOrder
+    venueLng?: SortOrder
+    hostName?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type InvitationActivityMinOrderByAggregateInput = {
+    id?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    circleId?: SortOrder
+    listId?: SortOrder
+    templateId?: SortOrder
+    renderProjectId?: SortOrder
+    title?: SortOrder
+    type?: SortOrder
+    groomName?: SortOrder
+    brideName?: SortOrder
+    activityDate?: SortOrder
+    ceremonyAt?: SortOrder
+    banquetAt?: SortOrder
+    venueName?: SortOrder
+    venueAddress?: SortOrder
+    venueLat?: SortOrder
+    venueLng?: SortOrder
+    hostName?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type InvitationActivitySumOrderByAggregateInput = {
+    venueLat?: SortOrder
+    venueLng?: SortOrder
+  }
+
+  export type InvitationActivityRelationFilter = {
+    is?: InvitationActivityWhereInput
+    isNot?: InvitationActivityWhereInput
+  }
+
+  export type ActivityGuestCountOrderByAggregateInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    recordId?: SortOrder
+    circleMemberId?: SortOrder
+    userId?: SortOrder
+    inviteCode?: SortOrder
+    guestName?: SortOrder
+    phoneEnc?: SortOrder
+    wxOpenid?: SortOrder
+    unionid?: SortOrder
+    provisionalProfile?: SortOrder
+    subscribeAuth?: SortOrder
+    subscribeTplId?: SortOrder
+    subscribeGrantedAt?: SortOrder
+    pushStatus?: SortOrder
+    pushedAt?: SortOrder
+    firstViewedAt?: SortOrder
+    rsvpSubmitted?: SortOrder
+    rsvpAt?: SortOrder
+    rsvpData?: SortOrder
+    joinedCircleAt?: SortOrder
+    tableNo?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ActivityGuestMaxOrderByAggregateInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    recordId?: SortOrder
+    circleMemberId?: SortOrder
+    userId?: SortOrder
+    inviteCode?: SortOrder
+    guestName?: SortOrder
+    phoneEnc?: SortOrder
+    wxOpenid?: SortOrder
+    unionid?: SortOrder
+    subscribeAuth?: SortOrder
+    subscribeTplId?: SortOrder
+    subscribeGrantedAt?: SortOrder
+    pushStatus?: SortOrder
+    pushedAt?: SortOrder
+    firstViewedAt?: SortOrder
+    rsvpSubmitted?: SortOrder
+    rsvpAt?: SortOrder
+    joinedCircleAt?: SortOrder
+    tableNo?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ActivityGuestMinOrderByAggregateInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    recordId?: SortOrder
+    circleMemberId?: SortOrder
+    userId?: SortOrder
+    inviteCode?: SortOrder
+    guestName?: SortOrder
+    phoneEnc?: SortOrder
+    wxOpenid?: SortOrder
+    unionid?: SortOrder
+    subscribeAuth?: SortOrder
+    subscribeTplId?: SortOrder
+    subscribeGrantedAt?: SortOrder
+    pushStatus?: SortOrder
+    pushedAt?: SortOrder
+    firstViewedAt?: SortOrder
+    rsvpSubmitted?: SortOrder
+    rsvpAt?: SortOrder
+    joinedCircleAt?: SortOrder
+    tableNo?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ActivityInteractionCountOrderByAggregateInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    guestId?: SortOrder
+    userId?: SortOrder
+    type?: SortOrder
+    content?: SortOrder
+    amountCents?: SortOrder
+    isAnonymous?: SortOrder
+    replyRemark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ActivityInteractionAvgOrderByAggregateInput = {
+    amountCents?: SortOrder
+  }
+
+  export type ActivityInteractionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    guestId?: SortOrder
+    userId?: SortOrder
+    type?: SortOrder
+    content?: SortOrder
+    amountCents?: SortOrder
+    isAnonymous?: SortOrder
+    replyRemark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ActivityInteractionMinOrderByAggregateInput = {
+    id?: SortOrder
+    activityId?: SortOrder
+    guestId?: SortOrder
+    userId?: SortOrder
+    type?: SortOrder
+    content?: SortOrder
+    amountCents?: SortOrder
+    isAnonymous?: SortOrder
+    replyRemark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ActivityInteractionSumOrderByAggregateInput = {
+    amountCents?: SortOrder
   }
 
   export type RegionCreateNestedOneWithoutChildrenInput = {
@@ -61405,6 +69915,10 @@ export namespace Prisma {
 
   export type EnumUserStatusFieldUpdateOperationsInput = {
     set?: $Enums.UserStatus
+  }
+
+  export type EnumMemberLevelFieldUpdateOperationsInput = {
+    set?: $Enums.MemberLevel
   }
 
   export type ProjectUpdateManyWithoutUserNestedInput = {
@@ -63021,6 +71535,241 @@ export namespace Prisma {
     update?: XOR<XOR<MarketingGroupUpdateToOneWithWhereWithoutMembersInput, MarketingGroupUpdateWithoutMembersInput>, MarketingGroupUncheckedUpdateWithoutMembersInput>
   }
 
+  export type SocialCircleCreatetagsInput = {
+    set: string[]
+  }
+
+  export type CircleMemberCreateNestedManyWithoutCircleInput = {
+    create?: XOR<CircleMemberCreateWithoutCircleInput, CircleMemberUncheckedCreateWithoutCircleInput> | CircleMemberCreateWithoutCircleInput[] | CircleMemberUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: CircleMemberCreateOrConnectWithoutCircleInput | CircleMemberCreateOrConnectWithoutCircleInput[]
+    createMany?: CircleMemberCreateManyCircleInputEnvelope
+    connect?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+  }
+
+  export type InvitationActivityCreateNestedManyWithoutCircleInput = {
+    create?: XOR<InvitationActivityCreateWithoutCircleInput, InvitationActivityUncheckedCreateWithoutCircleInput> | InvitationActivityCreateWithoutCircleInput[] | InvitationActivityUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutCircleInput | InvitationActivityCreateOrConnectWithoutCircleInput[]
+    createMany?: InvitationActivityCreateManyCircleInputEnvelope
+    connect?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+  }
+
+  export type CircleMemberUncheckedCreateNestedManyWithoutCircleInput = {
+    create?: XOR<CircleMemberCreateWithoutCircleInput, CircleMemberUncheckedCreateWithoutCircleInput> | CircleMemberCreateWithoutCircleInput[] | CircleMemberUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: CircleMemberCreateOrConnectWithoutCircleInput | CircleMemberCreateOrConnectWithoutCircleInput[]
+    createMany?: CircleMemberCreateManyCircleInputEnvelope
+    connect?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+  }
+
+  export type InvitationActivityUncheckedCreateNestedManyWithoutCircleInput = {
+    create?: XOR<InvitationActivityCreateWithoutCircleInput, InvitationActivityUncheckedCreateWithoutCircleInput> | InvitationActivityCreateWithoutCircleInput[] | InvitationActivityUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutCircleInput | InvitationActivityCreateOrConnectWithoutCircleInput[]
+    createMany?: InvitationActivityCreateManyCircleInputEnvelope
+    connect?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+  }
+
+  export type SocialCircleUpdatetagsInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
+  export type CircleMemberUpdateManyWithoutCircleNestedInput = {
+    create?: XOR<CircleMemberCreateWithoutCircleInput, CircleMemberUncheckedCreateWithoutCircleInput> | CircleMemberCreateWithoutCircleInput[] | CircleMemberUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: CircleMemberCreateOrConnectWithoutCircleInput | CircleMemberCreateOrConnectWithoutCircleInput[]
+    upsert?: CircleMemberUpsertWithWhereUniqueWithoutCircleInput | CircleMemberUpsertWithWhereUniqueWithoutCircleInput[]
+    createMany?: CircleMemberCreateManyCircleInputEnvelope
+    set?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    disconnect?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    delete?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    connect?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    update?: CircleMemberUpdateWithWhereUniqueWithoutCircleInput | CircleMemberUpdateWithWhereUniqueWithoutCircleInput[]
+    updateMany?: CircleMemberUpdateManyWithWhereWithoutCircleInput | CircleMemberUpdateManyWithWhereWithoutCircleInput[]
+    deleteMany?: CircleMemberScalarWhereInput | CircleMemberScalarWhereInput[]
+  }
+
+  export type InvitationActivityUpdateManyWithoutCircleNestedInput = {
+    create?: XOR<InvitationActivityCreateWithoutCircleInput, InvitationActivityUncheckedCreateWithoutCircleInput> | InvitationActivityCreateWithoutCircleInput[] | InvitationActivityUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutCircleInput | InvitationActivityCreateOrConnectWithoutCircleInput[]
+    upsert?: InvitationActivityUpsertWithWhereUniqueWithoutCircleInput | InvitationActivityUpsertWithWhereUniqueWithoutCircleInput[]
+    createMany?: InvitationActivityCreateManyCircleInputEnvelope
+    set?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    disconnect?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    delete?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    connect?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    update?: InvitationActivityUpdateWithWhereUniqueWithoutCircleInput | InvitationActivityUpdateWithWhereUniqueWithoutCircleInput[]
+    updateMany?: InvitationActivityUpdateManyWithWhereWithoutCircleInput | InvitationActivityUpdateManyWithWhereWithoutCircleInput[]
+    deleteMany?: InvitationActivityScalarWhereInput | InvitationActivityScalarWhereInput[]
+  }
+
+  export type CircleMemberUncheckedUpdateManyWithoutCircleNestedInput = {
+    create?: XOR<CircleMemberCreateWithoutCircleInput, CircleMemberUncheckedCreateWithoutCircleInput> | CircleMemberCreateWithoutCircleInput[] | CircleMemberUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: CircleMemberCreateOrConnectWithoutCircleInput | CircleMemberCreateOrConnectWithoutCircleInput[]
+    upsert?: CircleMemberUpsertWithWhereUniqueWithoutCircleInput | CircleMemberUpsertWithWhereUniqueWithoutCircleInput[]
+    createMany?: CircleMemberCreateManyCircleInputEnvelope
+    set?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    disconnect?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    delete?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    connect?: CircleMemberWhereUniqueInput | CircleMemberWhereUniqueInput[]
+    update?: CircleMemberUpdateWithWhereUniqueWithoutCircleInput | CircleMemberUpdateWithWhereUniqueWithoutCircleInput[]
+    updateMany?: CircleMemberUpdateManyWithWhereWithoutCircleInput | CircleMemberUpdateManyWithWhereWithoutCircleInput[]
+    deleteMany?: CircleMemberScalarWhereInput | CircleMemberScalarWhereInput[]
+  }
+
+  export type InvitationActivityUncheckedUpdateManyWithoutCircleNestedInput = {
+    create?: XOR<InvitationActivityCreateWithoutCircleInput, InvitationActivityUncheckedCreateWithoutCircleInput> | InvitationActivityCreateWithoutCircleInput[] | InvitationActivityUncheckedCreateWithoutCircleInput[]
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutCircleInput | InvitationActivityCreateOrConnectWithoutCircleInput[]
+    upsert?: InvitationActivityUpsertWithWhereUniqueWithoutCircleInput | InvitationActivityUpsertWithWhereUniqueWithoutCircleInput[]
+    createMany?: InvitationActivityCreateManyCircleInputEnvelope
+    set?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    disconnect?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    delete?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    connect?: InvitationActivityWhereUniqueInput | InvitationActivityWhereUniqueInput[]
+    update?: InvitationActivityUpdateWithWhereUniqueWithoutCircleInput | InvitationActivityUpdateWithWhereUniqueWithoutCircleInput[]
+    updateMany?: InvitationActivityUpdateManyWithWhereWithoutCircleInput | InvitationActivityUpdateManyWithWhereWithoutCircleInput[]
+    deleteMany?: InvitationActivityScalarWhereInput | InvitationActivityScalarWhereInput[]
+  }
+
+  export type SocialCircleCreateNestedOneWithoutMembersInput = {
+    create?: XOR<SocialCircleCreateWithoutMembersInput, SocialCircleUncheckedCreateWithoutMembersInput>
+    connectOrCreate?: SocialCircleCreateOrConnectWithoutMembersInput
+    connect?: SocialCircleWhereUniqueInput
+  }
+
+  export type SocialCircleUpdateOneRequiredWithoutMembersNestedInput = {
+    create?: XOR<SocialCircleCreateWithoutMembersInput, SocialCircleUncheckedCreateWithoutMembersInput>
+    connectOrCreate?: SocialCircleCreateOrConnectWithoutMembersInput
+    upsert?: SocialCircleUpsertWithoutMembersInput
+    connect?: SocialCircleWhereUniqueInput
+    update?: XOR<XOR<SocialCircleUpdateToOneWithWhereWithoutMembersInput, SocialCircleUpdateWithoutMembersInput>, SocialCircleUncheckedUpdateWithoutMembersInput>
+  }
+
+  export type SocialCircleCreateNestedOneWithoutActivitiesInput = {
+    create?: XOR<SocialCircleCreateWithoutActivitiesInput, SocialCircleUncheckedCreateWithoutActivitiesInput>
+    connectOrCreate?: SocialCircleCreateOrConnectWithoutActivitiesInput
+    connect?: SocialCircleWhereUniqueInput
+  }
+
+  export type ActivityGuestCreateNestedManyWithoutActivityInput = {
+    create?: XOR<ActivityGuestCreateWithoutActivityInput, ActivityGuestUncheckedCreateWithoutActivityInput> | ActivityGuestCreateWithoutActivityInput[] | ActivityGuestUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityGuestCreateOrConnectWithoutActivityInput | ActivityGuestCreateOrConnectWithoutActivityInput[]
+    createMany?: ActivityGuestCreateManyActivityInputEnvelope
+    connect?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+  }
+
+  export type ActivityInteractionCreateNestedManyWithoutActivityInput = {
+    create?: XOR<ActivityInteractionCreateWithoutActivityInput, ActivityInteractionUncheckedCreateWithoutActivityInput> | ActivityInteractionCreateWithoutActivityInput[] | ActivityInteractionUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityInteractionCreateOrConnectWithoutActivityInput | ActivityInteractionCreateOrConnectWithoutActivityInput[]
+    createMany?: ActivityInteractionCreateManyActivityInputEnvelope
+    connect?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+  }
+
+  export type ActivityGuestUncheckedCreateNestedManyWithoutActivityInput = {
+    create?: XOR<ActivityGuestCreateWithoutActivityInput, ActivityGuestUncheckedCreateWithoutActivityInput> | ActivityGuestCreateWithoutActivityInput[] | ActivityGuestUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityGuestCreateOrConnectWithoutActivityInput | ActivityGuestCreateOrConnectWithoutActivityInput[]
+    createMany?: ActivityGuestCreateManyActivityInputEnvelope
+    connect?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+  }
+
+  export type ActivityInteractionUncheckedCreateNestedManyWithoutActivityInput = {
+    create?: XOR<ActivityInteractionCreateWithoutActivityInput, ActivityInteractionUncheckedCreateWithoutActivityInput> | ActivityInteractionCreateWithoutActivityInput[] | ActivityInteractionUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityInteractionCreateOrConnectWithoutActivityInput | ActivityInteractionCreateOrConnectWithoutActivityInput[]
+    createMany?: ActivityInteractionCreateManyActivityInputEnvelope
+    connect?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+  }
+
+  export type SocialCircleUpdateOneWithoutActivitiesNestedInput = {
+    create?: XOR<SocialCircleCreateWithoutActivitiesInput, SocialCircleUncheckedCreateWithoutActivitiesInput>
+    connectOrCreate?: SocialCircleCreateOrConnectWithoutActivitiesInput
+    upsert?: SocialCircleUpsertWithoutActivitiesInput
+    disconnect?: SocialCircleWhereInput | boolean
+    delete?: SocialCircleWhereInput | boolean
+    connect?: SocialCircleWhereUniqueInput
+    update?: XOR<XOR<SocialCircleUpdateToOneWithWhereWithoutActivitiesInput, SocialCircleUpdateWithoutActivitiesInput>, SocialCircleUncheckedUpdateWithoutActivitiesInput>
+  }
+
+  export type ActivityGuestUpdateManyWithoutActivityNestedInput = {
+    create?: XOR<ActivityGuestCreateWithoutActivityInput, ActivityGuestUncheckedCreateWithoutActivityInput> | ActivityGuestCreateWithoutActivityInput[] | ActivityGuestUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityGuestCreateOrConnectWithoutActivityInput | ActivityGuestCreateOrConnectWithoutActivityInput[]
+    upsert?: ActivityGuestUpsertWithWhereUniqueWithoutActivityInput | ActivityGuestUpsertWithWhereUniqueWithoutActivityInput[]
+    createMany?: ActivityGuestCreateManyActivityInputEnvelope
+    set?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    disconnect?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    delete?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    connect?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    update?: ActivityGuestUpdateWithWhereUniqueWithoutActivityInput | ActivityGuestUpdateWithWhereUniqueWithoutActivityInput[]
+    updateMany?: ActivityGuestUpdateManyWithWhereWithoutActivityInput | ActivityGuestUpdateManyWithWhereWithoutActivityInput[]
+    deleteMany?: ActivityGuestScalarWhereInput | ActivityGuestScalarWhereInput[]
+  }
+
+  export type ActivityInteractionUpdateManyWithoutActivityNestedInput = {
+    create?: XOR<ActivityInteractionCreateWithoutActivityInput, ActivityInteractionUncheckedCreateWithoutActivityInput> | ActivityInteractionCreateWithoutActivityInput[] | ActivityInteractionUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityInteractionCreateOrConnectWithoutActivityInput | ActivityInteractionCreateOrConnectWithoutActivityInput[]
+    upsert?: ActivityInteractionUpsertWithWhereUniqueWithoutActivityInput | ActivityInteractionUpsertWithWhereUniqueWithoutActivityInput[]
+    createMany?: ActivityInteractionCreateManyActivityInputEnvelope
+    set?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    disconnect?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    delete?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    connect?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    update?: ActivityInteractionUpdateWithWhereUniqueWithoutActivityInput | ActivityInteractionUpdateWithWhereUniqueWithoutActivityInput[]
+    updateMany?: ActivityInteractionUpdateManyWithWhereWithoutActivityInput | ActivityInteractionUpdateManyWithWhereWithoutActivityInput[]
+    deleteMany?: ActivityInteractionScalarWhereInput | ActivityInteractionScalarWhereInput[]
+  }
+
+  export type ActivityGuestUncheckedUpdateManyWithoutActivityNestedInput = {
+    create?: XOR<ActivityGuestCreateWithoutActivityInput, ActivityGuestUncheckedCreateWithoutActivityInput> | ActivityGuestCreateWithoutActivityInput[] | ActivityGuestUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityGuestCreateOrConnectWithoutActivityInput | ActivityGuestCreateOrConnectWithoutActivityInput[]
+    upsert?: ActivityGuestUpsertWithWhereUniqueWithoutActivityInput | ActivityGuestUpsertWithWhereUniqueWithoutActivityInput[]
+    createMany?: ActivityGuestCreateManyActivityInputEnvelope
+    set?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    disconnect?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    delete?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    connect?: ActivityGuestWhereUniqueInput | ActivityGuestWhereUniqueInput[]
+    update?: ActivityGuestUpdateWithWhereUniqueWithoutActivityInput | ActivityGuestUpdateWithWhereUniqueWithoutActivityInput[]
+    updateMany?: ActivityGuestUpdateManyWithWhereWithoutActivityInput | ActivityGuestUpdateManyWithWhereWithoutActivityInput[]
+    deleteMany?: ActivityGuestScalarWhereInput | ActivityGuestScalarWhereInput[]
+  }
+
+  export type ActivityInteractionUncheckedUpdateManyWithoutActivityNestedInput = {
+    create?: XOR<ActivityInteractionCreateWithoutActivityInput, ActivityInteractionUncheckedCreateWithoutActivityInput> | ActivityInteractionCreateWithoutActivityInput[] | ActivityInteractionUncheckedCreateWithoutActivityInput[]
+    connectOrCreate?: ActivityInteractionCreateOrConnectWithoutActivityInput | ActivityInteractionCreateOrConnectWithoutActivityInput[]
+    upsert?: ActivityInteractionUpsertWithWhereUniqueWithoutActivityInput | ActivityInteractionUpsertWithWhereUniqueWithoutActivityInput[]
+    createMany?: ActivityInteractionCreateManyActivityInputEnvelope
+    set?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    disconnect?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    delete?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    connect?: ActivityInteractionWhereUniqueInput | ActivityInteractionWhereUniqueInput[]
+    update?: ActivityInteractionUpdateWithWhereUniqueWithoutActivityInput | ActivityInteractionUpdateWithWhereUniqueWithoutActivityInput[]
+    updateMany?: ActivityInteractionUpdateManyWithWhereWithoutActivityInput | ActivityInteractionUpdateManyWithWhereWithoutActivityInput[]
+    deleteMany?: ActivityInteractionScalarWhereInput | ActivityInteractionScalarWhereInput[]
+  }
+
+  export type InvitationActivityCreateNestedOneWithoutGuestsInput = {
+    create?: XOR<InvitationActivityCreateWithoutGuestsInput, InvitationActivityUncheckedCreateWithoutGuestsInput>
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutGuestsInput
+    connect?: InvitationActivityWhereUniqueInput
+  }
+
+  export type InvitationActivityUpdateOneRequiredWithoutGuestsNestedInput = {
+    create?: XOR<InvitationActivityCreateWithoutGuestsInput, InvitationActivityUncheckedCreateWithoutGuestsInput>
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutGuestsInput
+    upsert?: InvitationActivityUpsertWithoutGuestsInput
+    connect?: InvitationActivityWhereUniqueInput
+    update?: XOR<XOR<InvitationActivityUpdateToOneWithWhereWithoutGuestsInput, InvitationActivityUpdateWithoutGuestsInput>, InvitationActivityUncheckedUpdateWithoutGuestsInput>
+  }
+
+  export type InvitationActivityCreateNestedOneWithoutInteractionsInput = {
+    create?: XOR<InvitationActivityCreateWithoutInteractionsInput, InvitationActivityUncheckedCreateWithoutInteractionsInput>
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutInteractionsInput
+    connect?: InvitationActivityWhereUniqueInput
+  }
+
+  export type InvitationActivityUpdateOneRequiredWithoutInteractionsNestedInput = {
+    create?: XOR<InvitationActivityCreateWithoutInteractionsInput, InvitationActivityUncheckedCreateWithoutInteractionsInput>
+    connectOrCreate?: InvitationActivityCreateOrConnectWithoutInteractionsInput
+    upsert?: InvitationActivityUpsertWithoutInteractionsInput
+    connect?: InvitationActivityWhereUniqueInput
+    update?: XOR<XOR<InvitationActivityUpdateToOneWithWhereWithoutInteractionsInput, InvitationActivityUpdateWithoutInteractionsInput>, InvitationActivityUncheckedUpdateWithoutInteractionsInput>
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -63187,6 +71936,13 @@ export namespace Prisma {
     not?: NestedEnumUserStatusFilter<$PrismaModel> | $Enums.UserStatus
   }
 
+  export type NestedEnumMemberLevelFilter<$PrismaModel = never> = {
+    equals?: $Enums.MemberLevel | EnumMemberLevelFieldRefInput<$PrismaModel>
+    in?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    notIn?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    not?: NestedEnumMemberLevelFilter<$PrismaModel> | $Enums.MemberLevel
+  }
+
   export type NestedEnumRealNameStatusWithAggregatesFilter<$PrismaModel = never> = {
     equals?: $Enums.RealNameStatus | EnumRealNameStatusFieldRefInput<$PrismaModel>
     in?: $Enums.RealNameStatus[] | ListEnumRealNameStatusFieldRefInput<$PrismaModel>
@@ -63261,6 +72017,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumUserStatusFilter<$PrismaModel>
     _max?: NestedEnumUserStatusFilter<$PrismaModel>
+  }
+
+  export type NestedEnumMemberLevelWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.MemberLevel | EnumMemberLevelFieldRefInput<$PrismaModel>
+    in?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    notIn?: $Enums.MemberLevel[] | ListEnumMemberLevelFieldRefInput<$PrismaModel>
+    not?: NestedEnumMemberLevelWithAggregatesFilter<$PrismaModel> | $Enums.MemberLevel
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumMemberLevelFilter<$PrismaModel>
+    _max?: NestedEnumMemberLevelFilter<$PrismaModel>
   }
   export type NestedJsonFilter<$PrismaModel = never> = 
     | PatchUndefined<
@@ -63580,6 +72346,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -63645,6 +72417,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -63798,6 +72576,12 @@ export namespace Prisma {
     providerTier?: IntFilter<"User"> | number
     tierScore?: IntFilter<"User"> | number
     tierUpdatedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    unionid?: StringNullableFilter<"User"> | string | null
+    memberLevel?: EnumMemberLevelFilter<"User"> | $Enums.MemberLevel
+    gender?: StringNullableFilter<"User"> | string | null
+    contactAddress?: StringNullableFilter<"User"> | string | null
+    birthday?: DateTimeNullableFilter<"User"> | Date | string | null
+    formalizedAt?: DateTimeNullableFilter<"User"> | Date | string | null
   }
 
   export type ProjectCreateWithoutUserInput = {
@@ -64162,6 +72946,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -64228,6 +73018,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -64295,6 +73091,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -64360,6 +73162,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -65283,6 +74091,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -65349,6 +74163,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -65813,6 +74633,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
@@ -65879,6 +74705,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
@@ -66040,6 +74872,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
@@ -66106,6 +74944,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
@@ -66261,6 +75105,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
@@ -66327,6 +75177,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
@@ -66527,6 +75383,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
@@ -66593,6 +75455,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
@@ -66807,6 +75675,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
@@ -66873,6 +75747,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
@@ -66979,6 +75859,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
@@ -67045,6 +75931,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
@@ -67228,6 +76120,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -67294,6 +76192,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -67433,6 +76337,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -67499,6 +76409,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -67628,6 +76544,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -67694,6 +76616,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -67808,6 +76736,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -67874,6 +76808,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -67952,6 +76892,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -68018,6 +76964,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -68121,6 +77073,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -68187,6 +77145,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -68341,6 +77305,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -68407,6 +77377,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -68552,6 +77528,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -68618,6 +77600,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -68680,6 +77668,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -68746,6 +77740,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -68813,6 +77813,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -68879,6 +77885,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -68946,6 +77958,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -69012,6 +78030,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -69090,6 +78114,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -69156,6 +78186,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -69229,6 +78265,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -69295,6 +78337,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -69368,6 +78416,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -69434,6 +78488,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -69496,6 +78556,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -69562,6 +78628,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -69651,6 +78723,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -69717,6 +78795,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -69795,6 +78879,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -69861,6 +78951,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -69950,6 +79046,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -70016,6 +79118,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -70078,6 +79186,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -70144,6 +79258,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -70211,6 +79331,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -70277,6 +79403,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -70355,6 +79487,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -70421,6 +79559,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -70494,6 +79638,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -70560,6 +79710,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -70669,6 +79825,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -70735,6 +79897,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -70866,6 +80034,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -70932,6 +80106,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -70994,6 +80174,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -71060,6 +80246,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -71138,6 +80330,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -71204,6 +80402,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -71266,6 +80470,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -71332,6 +80542,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -71410,6 +80626,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -71476,6 +80698,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -71580,6 +80808,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -71646,6 +80880,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -71757,6 +80997,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -71823,6 +81069,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -71924,6 +81176,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -71990,6 +81248,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -72068,6 +81332,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -72134,6 +81404,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -72196,6 +81472,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -72262,6 +81544,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -72340,6 +81628,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -72406,6 +81700,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -72674,6 +81974,851 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type CircleMemberCreateWithoutCircleInput = {
+    id?: string
+    userId?: string | null
+    identity?: string | null
+    memberName: string
+    memberTitle?: string | null
+    relation?: string | null
+    gender?: string | null
+    phoneEnc?: string | null
+    unit?: string | null
+    wechat?: string | null
+    qq?: string | null
+    address?: string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: boolean
+    joinSource: string
+    remark?: string | null
+    status?: string
+    joinedAt?: Date | string | null
+    leftAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type CircleMemberUncheckedCreateWithoutCircleInput = {
+    id?: string
+    userId?: string | null
+    identity?: string | null
+    memberName: string
+    memberTitle?: string | null
+    relation?: string | null
+    gender?: string | null
+    phoneEnc?: string | null
+    unit?: string | null
+    wechat?: string | null
+    qq?: string | null
+    address?: string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: boolean
+    joinSource: string
+    remark?: string | null
+    status?: string
+    joinedAt?: Date | string | null
+    leftAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type CircleMemberCreateOrConnectWithoutCircleInput = {
+    where: CircleMemberWhereUniqueInput
+    create: XOR<CircleMemberCreateWithoutCircleInput, CircleMemberUncheckedCreateWithoutCircleInput>
+  }
+
+  export type CircleMemberCreateManyCircleInputEnvelope = {
+    data: CircleMemberCreateManyCircleInput | CircleMemberCreateManyCircleInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type InvitationActivityCreateWithoutCircleInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    guests?: ActivityGuestCreateNestedManyWithoutActivityInput
+    interactions?: ActivityInteractionCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityUncheckedCreateWithoutCircleInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    guests?: ActivityGuestUncheckedCreateNestedManyWithoutActivityInput
+    interactions?: ActivityInteractionUncheckedCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityCreateOrConnectWithoutCircleInput = {
+    where: InvitationActivityWhereUniqueInput
+    create: XOR<InvitationActivityCreateWithoutCircleInput, InvitationActivityUncheckedCreateWithoutCircleInput>
+  }
+
+  export type InvitationActivityCreateManyCircleInputEnvelope = {
+    data: InvitationActivityCreateManyCircleInput | InvitationActivityCreateManyCircleInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type CircleMemberUpsertWithWhereUniqueWithoutCircleInput = {
+    where: CircleMemberWhereUniqueInput
+    update: XOR<CircleMemberUpdateWithoutCircleInput, CircleMemberUncheckedUpdateWithoutCircleInput>
+    create: XOR<CircleMemberCreateWithoutCircleInput, CircleMemberUncheckedCreateWithoutCircleInput>
+  }
+
+  export type CircleMemberUpdateWithWhereUniqueWithoutCircleInput = {
+    where: CircleMemberWhereUniqueInput
+    data: XOR<CircleMemberUpdateWithoutCircleInput, CircleMemberUncheckedUpdateWithoutCircleInput>
+  }
+
+  export type CircleMemberUpdateManyWithWhereWithoutCircleInput = {
+    where: CircleMemberScalarWhereInput
+    data: XOR<CircleMemberUpdateManyMutationInput, CircleMemberUncheckedUpdateManyWithoutCircleInput>
+  }
+
+  export type CircleMemberScalarWhereInput = {
+    AND?: CircleMemberScalarWhereInput | CircleMemberScalarWhereInput[]
+    OR?: CircleMemberScalarWhereInput[]
+    NOT?: CircleMemberScalarWhereInput | CircleMemberScalarWhereInput[]
+    id?: StringFilter<"CircleMember"> | string
+    circleId?: StringFilter<"CircleMember"> | string
+    userId?: StringNullableFilter<"CircleMember"> | string | null
+    identity?: StringNullableFilter<"CircleMember"> | string | null
+    memberName?: StringFilter<"CircleMember"> | string
+    memberTitle?: StringNullableFilter<"CircleMember"> | string | null
+    relation?: StringNullableFilter<"CircleMember"> | string | null
+    gender?: StringNullableFilter<"CircleMember"> | string | null
+    phoneEnc?: StringNullableFilter<"CircleMember"> | string | null
+    unit?: StringNullableFilter<"CircleMember"> | string | null
+    wechat?: StringNullableFilter<"CircleMember"> | string | null
+    qq?: StringNullableFilter<"CircleMember"> | string | null
+    address?: StringNullableFilter<"CircleMember"> | string | null
+    extra?: JsonFilter<"CircleMember">
+    isCreator?: BoolFilter<"CircleMember"> | boolean
+    joinSource?: StringFilter<"CircleMember"> | string
+    remark?: StringNullableFilter<"CircleMember"> | string | null
+    status?: StringFilter<"CircleMember"> | string
+    joinedAt?: DateTimeNullableFilter<"CircleMember"> | Date | string | null
+    leftAt?: DateTimeNullableFilter<"CircleMember"> | Date | string | null
+    createdAt?: DateTimeFilter<"CircleMember"> | Date | string
+    updatedAt?: DateTimeFilter<"CircleMember"> | Date | string
+  }
+
+  export type InvitationActivityUpsertWithWhereUniqueWithoutCircleInput = {
+    where: InvitationActivityWhereUniqueInput
+    update: XOR<InvitationActivityUpdateWithoutCircleInput, InvitationActivityUncheckedUpdateWithoutCircleInput>
+    create: XOR<InvitationActivityCreateWithoutCircleInput, InvitationActivityUncheckedCreateWithoutCircleInput>
+  }
+
+  export type InvitationActivityUpdateWithWhereUniqueWithoutCircleInput = {
+    where: InvitationActivityWhereUniqueInput
+    data: XOR<InvitationActivityUpdateWithoutCircleInput, InvitationActivityUncheckedUpdateWithoutCircleInput>
+  }
+
+  export type InvitationActivityUpdateManyWithWhereWithoutCircleInput = {
+    where: InvitationActivityScalarWhereInput
+    data: XOR<InvitationActivityUpdateManyMutationInput, InvitationActivityUncheckedUpdateManyWithoutCircleInput>
+  }
+
+  export type InvitationActivityScalarWhereInput = {
+    AND?: InvitationActivityScalarWhereInput | InvitationActivityScalarWhereInput[]
+    OR?: InvitationActivityScalarWhereInput[]
+    NOT?: InvitationActivityScalarWhereInput | InvitationActivityScalarWhereInput[]
+    id?: StringFilter<"InvitationActivity"> | string
+    ownerId?: StringFilter<"InvitationActivity"> | string
+    ownerType?: StringFilter<"InvitationActivity"> | string
+    orgId?: StringNullableFilter<"InvitationActivity"> | string | null
+    clientId?: StringNullableFilter<"InvitationActivity"> | string | null
+    circleId?: StringNullableFilter<"InvitationActivity"> | string | null
+    listId?: StringNullableFilter<"InvitationActivity"> | string | null
+    templateId?: StringNullableFilter<"InvitationActivity"> | string | null
+    renderProjectId?: StringNullableFilter<"InvitationActivity"> | string | null
+    title?: StringFilter<"InvitationActivity"> | string
+    type?: StringFilter<"InvitationActivity"> | string
+    groomName?: StringNullableFilter<"InvitationActivity"> | string | null
+    brideName?: StringNullableFilter<"InvitationActivity"> | string | null
+    activityDate?: DateTimeFilter<"InvitationActivity"> | Date | string
+    ceremonyAt?: DateTimeNullableFilter<"InvitationActivity"> | Date | string | null
+    banquetAt?: DateTimeNullableFilter<"InvitationActivity"> | Date | string | null
+    venueName?: StringNullableFilter<"InvitationActivity"> | string | null
+    venueAddress?: StringNullableFilter<"InvitationActivity"> | string | null
+    venueLat?: FloatNullableFilter<"InvitationActivity"> | number | null
+    venueLng?: FloatNullableFilter<"InvitationActivity"> | number | null
+    hostName?: StringNullableFilter<"InvitationActivity"> | string | null
+    collectFieldDefs?: JsonFilter<"InvitationActivity">
+    status?: StringFilter<"InvitationActivity"> | string
+    createdAt?: DateTimeFilter<"InvitationActivity"> | Date | string
+    updatedAt?: DateTimeFilter<"InvitationActivity"> | Date | string
+  }
+
+  export type SocialCircleCreateWithoutMembersInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activities?: InvitationActivityCreateNestedManyWithoutCircleInput
+  }
+
+  export type SocialCircleUncheckedCreateWithoutMembersInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activities?: InvitationActivityUncheckedCreateNestedManyWithoutCircleInput
+  }
+
+  export type SocialCircleCreateOrConnectWithoutMembersInput = {
+    where: SocialCircleWhereUniqueInput
+    create: XOR<SocialCircleCreateWithoutMembersInput, SocialCircleUncheckedCreateWithoutMembersInput>
+  }
+
+  export type SocialCircleUpsertWithoutMembersInput = {
+    update: XOR<SocialCircleUpdateWithoutMembersInput, SocialCircleUncheckedUpdateWithoutMembersInput>
+    create: XOR<SocialCircleCreateWithoutMembersInput, SocialCircleUncheckedCreateWithoutMembersInput>
+    where?: SocialCircleWhereInput
+  }
+
+  export type SocialCircleUpdateToOneWithWhereWithoutMembersInput = {
+    where?: SocialCircleWhereInput
+    data: XOR<SocialCircleUpdateWithoutMembersInput, SocialCircleUncheckedUpdateWithoutMembersInput>
+  }
+
+  export type SocialCircleUpdateWithoutMembersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activities?: InvitationActivityUpdateManyWithoutCircleNestedInput
+  }
+
+  export type SocialCircleUncheckedUpdateWithoutMembersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activities?: InvitationActivityUncheckedUpdateManyWithoutCircleNestedInput
+  }
+
+  export type SocialCircleCreateWithoutActivitiesInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: CircleMemberCreateNestedManyWithoutCircleInput
+  }
+
+  export type SocialCircleUncheckedCreateWithoutActivitiesInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    name: string
+    type?: string
+    description?: string | null
+    tags?: SocialCircleCreatetagsInput | string[]
+    visibility?: string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: Date | string | null
+    deletedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    members?: CircleMemberUncheckedCreateNestedManyWithoutCircleInput
+  }
+
+  export type SocialCircleCreateOrConnectWithoutActivitiesInput = {
+    where: SocialCircleWhereUniqueInput
+    create: XOR<SocialCircleCreateWithoutActivitiesInput, SocialCircleUncheckedCreateWithoutActivitiesInput>
+  }
+
+  export type ActivityGuestCreateWithoutActivityInput = {
+    id?: string
+    recordId?: string | null
+    circleMemberId?: string | null
+    userId?: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc?: string | null
+    wxOpenid?: string | null
+    unionid?: string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: boolean
+    subscribeTplId?: string | null
+    subscribeGrantedAt?: Date | string | null
+    pushStatus?: string
+    pushedAt?: Date | string | null
+    firstViewedAt?: Date | string | null
+    rsvpSubmitted?: boolean
+    rsvpAt?: Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: Date | string | null
+    tableNo?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityGuestUncheckedCreateWithoutActivityInput = {
+    id?: string
+    recordId?: string | null
+    circleMemberId?: string | null
+    userId?: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc?: string | null
+    wxOpenid?: string | null
+    unionid?: string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: boolean
+    subscribeTplId?: string | null
+    subscribeGrantedAt?: Date | string | null
+    pushStatus?: string
+    pushedAt?: Date | string | null
+    firstViewedAt?: Date | string | null
+    rsvpSubmitted?: boolean
+    rsvpAt?: Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: Date | string | null
+    tableNo?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityGuestCreateOrConnectWithoutActivityInput = {
+    where: ActivityGuestWhereUniqueInput
+    create: XOR<ActivityGuestCreateWithoutActivityInput, ActivityGuestUncheckedCreateWithoutActivityInput>
+  }
+
+  export type ActivityGuestCreateManyActivityInputEnvelope = {
+    data: ActivityGuestCreateManyActivityInput | ActivityGuestCreateManyActivityInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ActivityInteractionCreateWithoutActivityInput = {
+    id?: string
+    guestId?: string | null
+    userId?: string | null
+    type: string
+    content?: string | null
+    amountCents?: number | null
+    isAnonymous?: boolean
+    replyRemark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityInteractionUncheckedCreateWithoutActivityInput = {
+    id?: string
+    guestId?: string | null
+    userId?: string | null
+    type: string
+    content?: string | null
+    amountCents?: number | null
+    isAnonymous?: boolean
+    replyRemark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityInteractionCreateOrConnectWithoutActivityInput = {
+    where: ActivityInteractionWhereUniqueInput
+    create: XOR<ActivityInteractionCreateWithoutActivityInput, ActivityInteractionUncheckedCreateWithoutActivityInput>
+  }
+
+  export type ActivityInteractionCreateManyActivityInputEnvelope = {
+    data: ActivityInteractionCreateManyActivityInput | ActivityInteractionCreateManyActivityInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type SocialCircleUpsertWithoutActivitiesInput = {
+    update: XOR<SocialCircleUpdateWithoutActivitiesInput, SocialCircleUncheckedUpdateWithoutActivitiesInput>
+    create: XOR<SocialCircleCreateWithoutActivitiesInput, SocialCircleUncheckedCreateWithoutActivitiesInput>
+    where?: SocialCircleWhereInput
+  }
+
+  export type SocialCircleUpdateToOneWithWhereWithoutActivitiesInput = {
+    where?: SocialCircleWhereInput
+    data: XOR<SocialCircleUpdateWithoutActivitiesInput, SocialCircleUncheckedUpdateWithoutActivitiesInput>
+  }
+
+  export type SocialCircleUpdateWithoutActivitiesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: CircleMemberUpdateManyWithoutCircleNestedInput
+  }
+
+  export type SocialCircleUncheckedUpdateWithoutActivitiesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    tags?: SocialCircleUpdatetagsInput | string[]
+    visibility?: StringFieldUpdateOperationsInput | string
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    archivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    members?: CircleMemberUncheckedUpdateManyWithoutCircleNestedInput
+  }
+
+  export type ActivityGuestUpsertWithWhereUniqueWithoutActivityInput = {
+    where: ActivityGuestWhereUniqueInput
+    update: XOR<ActivityGuestUpdateWithoutActivityInput, ActivityGuestUncheckedUpdateWithoutActivityInput>
+    create: XOR<ActivityGuestCreateWithoutActivityInput, ActivityGuestUncheckedCreateWithoutActivityInput>
+  }
+
+  export type ActivityGuestUpdateWithWhereUniqueWithoutActivityInput = {
+    where: ActivityGuestWhereUniqueInput
+    data: XOR<ActivityGuestUpdateWithoutActivityInput, ActivityGuestUncheckedUpdateWithoutActivityInput>
+  }
+
+  export type ActivityGuestUpdateManyWithWhereWithoutActivityInput = {
+    where: ActivityGuestScalarWhereInput
+    data: XOR<ActivityGuestUpdateManyMutationInput, ActivityGuestUncheckedUpdateManyWithoutActivityInput>
+  }
+
+  export type ActivityGuestScalarWhereInput = {
+    AND?: ActivityGuestScalarWhereInput | ActivityGuestScalarWhereInput[]
+    OR?: ActivityGuestScalarWhereInput[]
+    NOT?: ActivityGuestScalarWhereInput | ActivityGuestScalarWhereInput[]
+    id?: StringFilter<"ActivityGuest"> | string
+    activityId?: StringFilter<"ActivityGuest"> | string
+    recordId?: StringNullableFilter<"ActivityGuest"> | string | null
+    circleMemberId?: StringNullableFilter<"ActivityGuest"> | string | null
+    userId?: StringNullableFilter<"ActivityGuest"> | string | null
+    inviteCode?: StringFilter<"ActivityGuest"> | string
+    guestName?: StringFilter<"ActivityGuest"> | string
+    phoneEnc?: StringNullableFilter<"ActivityGuest"> | string | null
+    wxOpenid?: StringNullableFilter<"ActivityGuest"> | string | null
+    unionid?: StringNullableFilter<"ActivityGuest"> | string | null
+    provisionalProfile?: JsonNullableFilter<"ActivityGuest">
+    subscribeAuth?: BoolFilter<"ActivityGuest"> | boolean
+    subscribeTplId?: StringNullableFilter<"ActivityGuest"> | string | null
+    subscribeGrantedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    pushStatus?: StringFilter<"ActivityGuest"> | string
+    pushedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    firstViewedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    rsvpSubmitted?: BoolFilter<"ActivityGuest"> | boolean
+    rsvpAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    rsvpData?: JsonNullableFilter<"ActivityGuest">
+    joinedCircleAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
+    tableNo?: StringNullableFilter<"ActivityGuest"> | string | null
+    remark?: StringNullableFilter<"ActivityGuest"> | string | null
+    createdAt?: DateTimeFilter<"ActivityGuest"> | Date | string
+    updatedAt?: DateTimeFilter<"ActivityGuest"> | Date | string
+  }
+
+  export type ActivityInteractionUpsertWithWhereUniqueWithoutActivityInput = {
+    where: ActivityInteractionWhereUniqueInput
+    update: XOR<ActivityInteractionUpdateWithoutActivityInput, ActivityInteractionUncheckedUpdateWithoutActivityInput>
+    create: XOR<ActivityInteractionCreateWithoutActivityInput, ActivityInteractionUncheckedCreateWithoutActivityInput>
+  }
+
+  export type ActivityInteractionUpdateWithWhereUniqueWithoutActivityInput = {
+    where: ActivityInteractionWhereUniqueInput
+    data: XOR<ActivityInteractionUpdateWithoutActivityInput, ActivityInteractionUncheckedUpdateWithoutActivityInput>
+  }
+
+  export type ActivityInteractionUpdateManyWithWhereWithoutActivityInput = {
+    where: ActivityInteractionScalarWhereInput
+    data: XOR<ActivityInteractionUpdateManyMutationInput, ActivityInteractionUncheckedUpdateManyWithoutActivityInput>
+  }
+
+  export type ActivityInteractionScalarWhereInput = {
+    AND?: ActivityInteractionScalarWhereInput | ActivityInteractionScalarWhereInput[]
+    OR?: ActivityInteractionScalarWhereInput[]
+    NOT?: ActivityInteractionScalarWhereInput | ActivityInteractionScalarWhereInput[]
+    id?: StringFilter<"ActivityInteraction"> | string
+    activityId?: StringFilter<"ActivityInteraction"> | string
+    guestId?: StringNullableFilter<"ActivityInteraction"> | string | null
+    userId?: StringNullableFilter<"ActivityInteraction"> | string | null
+    type?: StringFilter<"ActivityInteraction"> | string
+    content?: StringNullableFilter<"ActivityInteraction"> | string | null
+    amountCents?: IntNullableFilter<"ActivityInteraction"> | number | null
+    isAnonymous?: BoolFilter<"ActivityInteraction"> | boolean
+    replyRemark?: StringNullableFilter<"ActivityInteraction"> | string | null
+    createdAt?: DateTimeFilter<"ActivityInteraction"> | Date | string
+    updatedAt?: DateTimeFilter<"ActivityInteraction"> | Date | string
+  }
+
+  export type InvitationActivityCreateWithoutGuestsInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    circle?: SocialCircleCreateNestedOneWithoutActivitiesInput
+    interactions?: ActivityInteractionCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityUncheckedCreateWithoutGuestsInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    circleId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    interactions?: ActivityInteractionUncheckedCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityCreateOrConnectWithoutGuestsInput = {
+    where: InvitationActivityWhereUniqueInput
+    create: XOR<InvitationActivityCreateWithoutGuestsInput, InvitationActivityUncheckedCreateWithoutGuestsInput>
+  }
+
+  export type InvitationActivityUpsertWithoutGuestsInput = {
+    update: XOR<InvitationActivityUpdateWithoutGuestsInput, InvitationActivityUncheckedUpdateWithoutGuestsInput>
+    create: XOR<InvitationActivityCreateWithoutGuestsInput, InvitationActivityUncheckedCreateWithoutGuestsInput>
+    where?: InvitationActivityWhereInput
+  }
+
+  export type InvitationActivityUpdateToOneWithWhereWithoutGuestsInput = {
+    where?: InvitationActivityWhereInput
+    data: XOR<InvitationActivityUpdateWithoutGuestsInput, InvitationActivityUncheckedUpdateWithoutGuestsInput>
+  }
+
+  export type InvitationActivityUpdateWithoutGuestsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    circle?: SocialCircleUpdateOneWithoutActivitiesNestedInput
+    interactions?: ActivityInteractionUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityUncheckedUpdateWithoutGuestsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    interactions?: ActivityInteractionUncheckedUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityCreateWithoutInteractionsInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    circle?: SocialCircleCreateNestedOneWithoutActivitiesInput
+    guests?: ActivityGuestCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityUncheckedCreateWithoutInteractionsInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    circleId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    guests?: ActivityGuestUncheckedCreateNestedManyWithoutActivityInput
+  }
+
+  export type InvitationActivityCreateOrConnectWithoutInteractionsInput = {
+    where: InvitationActivityWhereUniqueInput
+    create: XOR<InvitationActivityCreateWithoutInteractionsInput, InvitationActivityUncheckedCreateWithoutInteractionsInput>
+  }
+
+  export type InvitationActivityUpsertWithoutInteractionsInput = {
+    update: XOR<InvitationActivityUpdateWithoutInteractionsInput, InvitationActivityUncheckedUpdateWithoutInteractionsInput>
+    create: XOR<InvitationActivityCreateWithoutInteractionsInput, InvitationActivityUncheckedCreateWithoutInteractionsInput>
+    where?: InvitationActivityWhereInput
+  }
+
+  export type InvitationActivityUpdateToOneWithWhereWithoutInteractionsInput = {
+    where?: InvitationActivityWhereInput
+    data: XOR<InvitationActivityUpdateWithoutInteractionsInput, InvitationActivityUncheckedUpdateWithoutInteractionsInput>
+  }
+
+  export type InvitationActivityUpdateWithoutInteractionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    circle?: SocialCircleUpdateOneWithoutActivitiesNestedInput
+    guests?: ActivityGuestUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityUncheckedUpdateWithoutInteractionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    guests?: ActivityGuestUncheckedUpdateManyWithoutActivityNestedInput
+  }
+
   export type RegionCreateManyParentInput = {
     id?: string
     code: string
@@ -72723,6 +82868,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
   }
 
   export type RegionUpdateWithoutParentInput = {
@@ -72793,6 +82944,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -72858,6 +83015,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -72922,6 +83085,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type ProjectCreateManyUserInput = {
@@ -73066,6 +83235,12 @@ export namespace Prisma {
     providerTier?: number
     tierScore?: number
     tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
   }
 
   export type TicketCreateManyReporterInput = {
@@ -73632,6 +83807,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -73697,6 +83878,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -73761,6 +83948,12 @@ export namespace Prisma {
     providerTier?: IntFieldUpdateOperationsInput | number
     tierScore?: IntFieldUpdateOperationsInput | number
     tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type TicketUpdateWithoutReporterInput = {
@@ -74822,6 +85015,374 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type CircleMemberCreateManyCircleInput = {
+    id?: string
+    userId?: string | null
+    identity?: string | null
+    memberName: string
+    memberTitle?: string | null
+    relation?: string | null
+    gender?: string | null
+    phoneEnc?: string | null
+    unit?: string | null
+    wechat?: string | null
+    qq?: string | null
+    address?: string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: boolean
+    joinSource: string
+    remark?: string | null
+    status?: string
+    joinedAt?: Date | string | null
+    leftAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type InvitationActivityCreateManyCircleInput = {
+    id?: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    listId?: string | null
+    templateId?: string | null
+    renderProjectId?: string | null
+    title: string
+    type?: string
+    groomName?: string | null
+    brideName?: string | null
+    activityDate: Date | string
+    ceremonyAt?: Date | string | null
+    banquetAt?: Date | string | null
+    venueName?: string | null
+    venueAddress?: string | null
+    venueLat?: number | null
+    venueLng?: number | null
+    hostName?: string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type CircleMemberUpdateWithoutCircleInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CircleMemberUncheckedUpdateWithoutCircleInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CircleMemberUncheckedUpdateManyWithoutCircleInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    identity?: NullableStringFieldUpdateOperationsInput | string | null
+    memberName?: StringFieldUpdateOperationsInput | string
+    memberTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    relation?: NullableStringFieldUpdateOperationsInput | string | null
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    unit?: NullableStringFieldUpdateOperationsInput | string | null
+    wechat?: NullableStringFieldUpdateOperationsInput | string | null
+    qq?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    extra?: JsonNullValueInput | InputJsonValue
+    isCreator?: BoolFieldUpdateOperationsInput | boolean
+    joinSource?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    joinedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leftAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type InvitationActivityUpdateWithoutCircleInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    guests?: ActivityGuestUpdateManyWithoutActivityNestedInput
+    interactions?: ActivityInteractionUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityUncheckedUpdateWithoutCircleInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    guests?: ActivityGuestUncheckedUpdateManyWithoutActivityNestedInput
+    interactions?: ActivityInteractionUncheckedUpdateManyWithoutActivityNestedInput
+  }
+
+  export type InvitationActivityUncheckedUpdateManyWithoutCircleInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    listId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    renderProjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    title?: StringFieldUpdateOperationsInput | string
+    type?: StringFieldUpdateOperationsInput | string
+    groomName?: NullableStringFieldUpdateOperationsInput | string | null
+    brideName?: NullableStringFieldUpdateOperationsInput | string | null
+    activityDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    ceremonyAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    banquetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    venueName?: NullableStringFieldUpdateOperationsInput | string | null
+    venueAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    venueLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    hostName?: NullableStringFieldUpdateOperationsInput | string | null
+    collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityGuestCreateManyActivityInput = {
+    id?: string
+    recordId?: string | null
+    circleMemberId?: string | null
+    userId?: string | null
+    inviteCode: string
+    guestName: string
+    phoneEnc?: string | null
+    wxOpenid?: string | null
+    unionid?: string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: boolean
+    subscribeTplId?: string | null
+    subscribeGrantedAt?: Date | string | null
+    pushStatus?: string
+    pushedAt?: Date | string | null
+    firstViewedAt?: Date | string | null
+    rsvpSubmitted?: boolean
+    rsvpAt?: Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: Date | string | null
+    tableNo?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityInteractionCreateManyActivityInput = {
+    id?: string
+    guestId?: string | null
+    userId?: string | null
+    type: string
+    content?: string | null
+    amountCents?: number | null
+    isAnonymous?: boolean
+    replyRemark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ActivityGuestUpdateWithoutActivityInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityGuestUncheckedUpdateWithoutActivityInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityGuestUncheckedUpdateManyWithoutActivityInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    recordId?: NullableStringFieldUpdateOperationsInput | string | null
+    circleMemberId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    inviteCode?: StringFieldUpdateOperationsInput | string
+    guestName?: StringFieldUpdateOperationsInput | string
+    phoneEnc?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    provisionalProfile?: NullableJsonNullValueInput | InputJsonValue
+    subscribeAuth?: BoolFieldUpdateOperationsInput | boolean
+    subscribeTplId?: NullableStringFieldUpdateOperationsInput | string | null
+    subscribeGrantedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pushStatus?: StringFieldUpdateOperationsInput | string
+    pushedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstViewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpSubmitted?: BoolFieldUpdateOperationsInput | boolean
+    rsvpAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rsvpData?: NullableJsonNullValueInput | InputJsonValue
+    joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityInteractionUpdateWithoutActivityInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityInteractionUncheckedUpdateWithoutActivityInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ActivityInteractionUncheckedUpdateManyWithoutActivityInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    guestId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    content?: NullableStringFieldUpdateOperationsInput | string | null
+    amountCents?: NullableIntFieldUpdateOperationsInput | number | null
+    isAnonymous?: BoolFieldUpdateOperationsInput | boolean
+    replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
 
 
   /**
@@ -74867,6 +85428,14 @@ export namespace Prisma {
      * @deprecated Use MarketingGroupCountOutputTypeDefaultArgs instead
      */
     export type MarketingGroupCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = MarketingGroupCountOutputTypeDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use SocialCircleCountOutputTypeDefaultArgs instead
+     */
+    export type SocialCircleCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = SocialCircleCountOutputTypeDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use InvitationActivityCountOutputTypeDefaultArgs instead
+     */
+    export type InvitationActivityCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = InvitationActivityCountOutputTypeDefaultArgs<ExtArgs>
     /**
      * @deprecated Use RegionDefaultArgs instead
      */
@@ -75035,6 +85604,26 @@ export namespace Prisma {
      * @deprecated Use MarketingGroupMemberDefaultArgs instead
      */
     export type MarketingGroupMemberArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = MarketingGroupMemberDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use SocialCircleDefaultArgs instead
+     */
+    export type SocialCircleArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = SocialCircleDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use CircleMemberDefaultArgs instead
+     */
+    export type CircleMemberArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = CircleMemberDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use InvitationActivityDefaultArgs instead
+     */
+    export type InvitationActivityArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = InvitationActivityDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use ActivityGuestDefaultArgs instead
+     */
+    export type ActivityGuestArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ActivityGuestDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use ActivityInteractionDefaultArgs instead
+     */
+    export type ActivityInteractionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ActivityInteractionDefaultArgs<ExtArgs>
 
   /**
    * Batch Payload for updateMany & deleteMany & createMany

@@ -56,7 +56,8 @@
   "button": {
     "create": "Start Designing",
     "preview": "Preview",
-    "publish": "Publish", "export": "Export",
+    "publish": "Publish",
+    "export": "Export",
     "save": "Save",
     "cancel": "Cancel",
     "confirm": "Confirm",
@@ -133,11 +134,27 @@
     "guide3Desc": "Trusted by millions of users",
     "guide4Title": "No Ads, No Limits",
     "guide4Desc": "Pure access and worry-free sharing",
-    "hotTags": ["HR Recruitment H5", "Invitation", "Wedding Invitation H5", "Meeting Invitation H5", "Birthday Invitation H5", "Housewarming"],
+    "hotTags": [
+      "HR Recruitment H5",
+      "Invitation",
+      "Wedding Invitation H5",
+      "Meeting Invitation H5",
+      "Birthday Invitation H5",
+      "Housewarming"
+    ],
     "slides": [
-      { "eyebrow": "Wedding Season", "title": "Curated Wedding Invitations" },
-      { "eyebrow": "Brand Promotion", "title": "Publish Brand Campaigns with Ease" },
-      { "eyebrow": "Event Invitation", "title": "Efficient Meeting Invitation Tool" }
+      {
+        "eyebrow": "Wedding Season",
+        "title": "Curated Wedding Invitations"
+      },
+      {
+        "eyebrow": "Brand Promotion",
+        "title": "Publish Brand Campaigns with Ease"
+      },
+      {
+        "eyebrow": "Event Invitation",
+        "title": "Efficient Meeting Invitation Tool"
+      }
     ]
   },
   "scene": {
@@ -481,7 +498,8 @@
       "messages": "Business Messages",
       "notices": "Announcements",
       "account": "Account",
-      "apply": "Join or Settle In"
+      "apply": "Join or Settle In",
+      "socialCircles": "My Circles"
     },
     "overview": {
       "balance": "Balance",
@@ -818,6 +836,329 @@
         "firstPassed": "First review passed",
         "finalPending": "Pending final review"
       }
+    },
+    "circle": {
+      "title": "My Social Circles",
+      "subtitle": "Manage your circles and members; regroup from existing circles or import from guest lists.",
+      "loadFailed": "Failed to load circles",
+      "actionFailed": "Action failed, please try again",
+      "createFailed": "Failed to create circle",
+      "createSubtitle": "Start blank, regroup members from an existing circle, or import from a guest list.",
+      "nameRequired": "Circle name is required",
+      "namePlaceholder": "e.g. Wedding Family & Friends",
+      "noDesc": "No description",
+      "memberCountTotal": "{{count}} members",
+      "createdAt": "Created",
+      "membersTitle": "Members",
+      "membersDescOwner": "You can add, edit, approve and remove members; sensitive columns are visible to you only.",
+      "membersDescMember": "Public info only. WeChat ID, QQ number and home address are visible to the owner only.",
+      "empty": {
+        "joined": "No circles yet",
+        "pending": "No pending circles",
+        "available": "No shared circles available",
+        "members": "No members yet"
+      },
+      "zone": {
+        "joined": "Joined",
+        "pending": "Pending",
+        "pendingHint": "Owner invites can be accepted or declined; your own requests await approval and can be withdrawn.",
+        "available": "Available",
+        "recommended": "Recommended"
+      },
+      "col": {
+        "name": "Name",
+        "type": "Type",
+        "visibility": "Visibility",
+        "memberCount": "Members",
+        "myRole": "My role",
+        "updatedAt": "Updated",
+        "actions": "Actions",
+        "source": "Source",
+        "title": "Title",
+        "gender": "Gender",
+        "unit": "Company",
+        "phoneMasked": "Phone",
+        "phone": "Phone",
+        "relation": "Relation",
+        "wechat": "WeChat",
+        "qq": "QQ",
+        "address": "Home address",
+        "status": "Status",
+        "joinedAt": "Joined",
+        "desc": "Description",
+        "tags": "Tags",
+        "list": "Guest list",
+        "circle": "Circle",
+        "tableNo": "Table",
+        "guestName": "Guest",
+        "pushStatus": "Push",
+        "rsvp": "RSVP",
+        "firstViewedAt": "First viewed",
+        "activityDate": "Date",
+        "ceremonyAt": "Ceremony",
+        "banquetAt": "Banquet",
+        "venueName": "Venue",
+        "venueAddress": "Address",
+        "hostName": "Host",
+        "groomName": "Groom",
+        "brideName": "Bride",
+        "memberName": "Name"
+      },
+      "role": {
+        "creator": "Owner",
+        "member": "Member"
+      },
+      "gender": {
+        "M": "Male",
+        "F": "Female",
+        "U": "Unknown"
+      },
+      "relation": {
+        "KIN": "Family",
+        "COLLEAGUE": "Colleague",
+        "CLASSMATE": "Classmate",
+        "FRIEND": "Friend",
+        "OTHER": "Other"
+      },
+      "type": {
+        "WEDDING": "Wedding",
+        "CLASSMATE": "Classmate",
+        "COLLEAGUE": "Colleague",
+        "FAMILY": "Family",
+        "OTHER": "Other"
+      },
+      "visibility": {
+        "PRIVATE": "Private",
+        "SHARED": "Shared"
+      },
+      "visibilityHint": "Private circles never appear in others' Available list.",
+      "source": {
+        "INVITE_LINK": "Owner invite",
+        "REQUEST": "My request",
+        "MANUAL": "Manual",
+        "RECOMMEND": "Recommended"
+      },
+      "member": {
+        "status": {
+          "PENDING": "Pending",
+          "JOINED": "Joined",
+          "LEFT": "Left",
+          "REJECTED": "Rejected"
+        }
+      },
+      "action": {
+        "view": "View",
+        "startActivity": "New activity",
+        "edit": "Edit",
+        "activityDetail": "Activity details",
+        "leave": "Leave",
+        "accept": "Accept",
+        "reject": "Decline",
+        "cancelRequest": "Withdraw",
+        "requestJoin": "Request to join",
+        "createCircle": "New circle",
+        "recompose": "Regroup from this circle",
+        "editCircle": "Edit circle",
+        "addMember": "Add member",
+        "editMember": "Edit",
+        "approve": "Approve",
+        "removeMember": "Remove",
+        "showSensitiveCols": "Show WeChat / QQ / address",
+        "archive": "Archive",
+        "unarchive": "Restore",
+        "deleteCircle": "Delete circle"
+      },
+      "joinedOk": "Joined",
+      "leftOk": "Left the circle",
+      "rejectedOk": "Invitation declined",
+      "cancelOk": "Request withdrawn",
+      "requestedOk": "Request submitted, awaiting owner approval",
+      "memberAdded": "Member added",
+      "memberSaved": "Member saved",
+      "memberRemoved": "Member removed",
+      "circleSaved": "Circle saved",
+      "archivedOk": "Archived",
+      "unarchivedOk": "Restored",
+      "confirmDelete": "Deleting moves this circle to the recycle bin and hides its member list. You can restore it from the recycle bin, or delete it permanently. Continue?",
+      "recycle": {
+        "title": "Recycle bin",
+        "desc": "Deleted circles are kept here and can be restored or permanently deleted. Member lists stay hidden while deleted and return once restored.",
+        "scope": "Only you (or the client you act for) can see this content; other members never see deleted circles.",
+        "purgeWarn": "Deleting permanently erases the circle and all of its member records and cannot be undone.",
+        "deletedTitle": "Deleted circles",
+        "col": {
+          "members": "Members",
+          "deletedAt": "Deleted at"
+        },
+        "action": {
+          "restore": "Restore",
+          "purge": "Delete permanently"
+        },
+        "viewMembers": "View members",
+        "confirmRestore": "Restore the circle \"{{name}}\"? It will reappear in \"My Circles\" together with its member list.",
+        "confirmPurge": "Permanently delete the circle \"{{name}}\"? This erases the circle and all member records and cannot be undone.",
+        "empty": "Recycle bin is empty",
+        "emptyHint": "Deleted circles go to the recycle bin first and can be restored or purged at any time.",
+        "membersTitle": "Members ({{name}})",
+        "membersHiddenHint": "The member list stays hidden with the circle and returns automatically once the circle is restored.",
+        "restored": "Restored",
+        "purged": "Permanently deleted"
+      },
+      "dangerZone": "Danger zone:",
+      "sourceTitle": "Member sources",
+      "sourceHint": "All three sources can be combined; duplicates are merged automatically.",
+      "sourceFromCircle": "Regroup from a circle",
+      "sourceFromCircleHint": "Copy members and contact info from an existing circle.",
+      "sourceFromList": "Import from a guest list",
+      "sourceFromListHint": "Map list rows to circle member profiles.",
+      "sourceNone": "None",
+      "extraMembers": "Extra members",
+      "extraMembersHint": "One name per line, or comma separated.",
+      "extraMembersPlaceholder": "John, Jane",
+      "tagsHint": "Comma separated, e.g. Beijing, Wedding, 2027",
+      "picker": {
+        "open": "Pick from circles / guest lists",
+        "openHint": "Select people across sources, auto-deduplicated",
+        "title": "Multi-source pick people",
+        "sources": "Sources (multi-select)",
+        "people": "Selected (deduped by name / account)",
+        "confirm": "Confirm selection",
+        "dedupHint": "Auto-dedupe across sources by name / account",
+        "noPersons": "Select sources on the left to load people",
+        "col": {
+          "name": "Name",
+          "title": "Title",
+          "unit": "Unit",
+          "phone": "Phone",
+          "gender": "Gender"
+        },
+        "source": {
+          "circleJoined": "Circles I joined",
+          "circleOwned": "Circles I created",
+          "guestList": "Guest lists"
+        }
+      },
+      "currentCircle": "Current circle",
+      "titleHint": "e.g. Mr. / Ms. / Family",
+      "design": {
+        "title": "Activity Design",
+        "desc": "Choose the information fields to collect from guests; selections preview instantly.",
+        "selectedCount": "{{count}} selected",
+        "loading": "Loading collectable fields…",
+        "loadFailed": "Failed to load collectable fields. Please retry.",
+        "retry": "Retry",
+        "empty": "No collectable fields (no record-scope placeholders yet)",
+        "pickTitle": "Collectable fields",
+        "selectAll": "Select all",
+        "clearAll": "Clear",
+        "lockedRequired": "Required fields cannot be deselected",
+        "requiredBadge": "Required",
+        "previewTitle": "Live preview",
+        "previewHint": "Guest's view",
+        "emptyPreview": "No fields selected yet",
+        "autoByGender": "Mr. / Ms. (auto-filled from gender)",
+        "autoGeneric": "Auto-filled, no input needed",
+        "autoHint": "Auto-filled from gender; guests don't need to fill this in",
+        "imagePlaceholder": "Upload image",
+        "dropdownCount": "{{count}} / {{total}} selected",
+        "dropdownHint": "Click to expand and choose fields to collect",
+        "defaultBadge": "Default",
+        "defaultBadgeHint": "Checked by default; can be deselected (couples sign separately at weddings)",
+        "noNameFieldHint": "This circle does not collect a name field, so member names are neither recorded nor displayed. To collect names, select the name field in Activity Design and rebuild.",
+      "saved": "Activity design fields updated",
+      "editFields": "Edit fields",
+      "spouseTitleHint": "Salutation auto-links to: {{title}}",
+      "requiredPlaceholder": "Required (enter a space to leave blank)",
+      "requiredAlert": "\"{{field}}\" is required. If you really need to leave it blank, type a single space in this box — it will be stored as one space on submit."
+
+      }
+    },
+    "activity": {
+      "title": "New Invitation Activity",
+      "subtitle": "Set the shared constants for this activity; guest names come from list rows.",
+      "titleRequired": "Activity title is required",
+      "titlePlaceholder": "e.g. John & Jane Wedding",
+      "dateRequired": "Please pick a date",
+      "createFailed": "Failed to create activity",
+      "circleActivityExists": "This circle already has an activity, so you cannot start another one. Open the activity details page to keep managing it.",
+      "loadFailed": "Failed to load activity",
+      "actionFailed": "Action failed, please try again",
+      "typeHint": "Wedding activities require groom and bride names; others do not.",
+      "guests": "Guests",
+      "removeGuest": "Remove",
+      "importPartial": "Imported {{added}} guests{{skipped}}{{errors}}",
+      "groomBrideRequired": "Both groom and bride names are required for a wedding",
+      "groomBrideNotAllowed": "Groom / bride names are only allowed for weddings",
+      "weddingNotice": "Groom / bride are activity-level constants; guest couples are named per list row.",
+      "nextStepHint": "After creation you can import guests and publish to generate invite codes.",
+      "col": {
+        "title": "Title",
+        "type": "Type",
+        "activityDate": "Date",
+        "circle": "Circle",
+        "ceremonyAt": "Ceremony",
+        "banquetAt": "Banquet",
+        "venueName": "Venue",
+        "venueAddress": "Address",
+        "hostName": "Host",
+        "groomName": "Groom",
+        "brideName": "Bride",
+        "guestName": "Guest",
+        "tableNo": "Table",
+        "pushStatus": "Push",
+        "rsvp": "RSVP",
+        "firstViewedAt": "First viewed",
+        "list": "Guest list",
+        "actions": "Actions"
+      },
+      "type": {
+        "WEDDING": "Wedding",
+        "BIRTHDAY": "Birthday",
+        "FULLMOON": "Full moon",
+        "PARTY": "Party",
+        "OTHER": "Other"
+      },
+      "status": {
+        "DRAFT": "Draft",
+        "COLLECTING": "Collecting",
+        "RENDERING": "Rendering",
+        "READY": "Ready",
+        "PUSHING": "Pushing",
+        "DONE": "Done"
+      },
+      "push": {
+        "PENDING": "Pending",
+        "SENT": "Sent",
+        "FAILED": "Failed",
+        "SKIPPED": "Skipped"
+      },
+      "source": {
+        "CIRCLE": "From circle",
+        "LIST": "From guest list"
+      },
+      "fromCircle": "from circle",
+      "rsvpPending": "No RSVP",
+      "noCircle": "No circle",
+      "hostPlaceholder": "e.g. Together with our parents",
+      "tableNoPlaceholder": "e.g. A-12 (optional)",
+      "infoTitle": "Activity info",
+      "guestsTitle": "Guests",
+      "guestsDesc": "Publishing generates a unique invite code for each guest.",
+      "emptyGuests": "No guests yet — import from a circle or guest list",
+      "action": {
+        "create": "Create",
+        "importGuests": "Import guests",
+        "publish": "Publish",
+        "copyLink": "Copy link"
+      },
+      "importSource": "Import source",
+      "importNotice": "Wedding activities need both names of a couple; single-name members are skipped with a note.",
+      "imported": "Imported {{added}}",
+      "importPartial": "{{count}} skipped",
+      "publishedOk": "Published — {{count}} invite codes generated",
+      "linkCopied": "Invite link copied",
+      "groomHint": "Groom name shown on the wedding invitation, e.g. John",
+      "brideHint": "Bride name shown on the wedding invitation, e.g. Jane"
     }
   },
   "invitationMapping": {

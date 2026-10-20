@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { App as AntdApp, Button, Divider, Form, Input, Modal, Select, Switch, Tag } from 'antd';
+import { useEffect, useState } from 'react';
+import { App as AntdApp, Button, Divider, Form, Input, InputNumber, Modal, Select, Switch, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useInvalidate } from '@refinedev/core';
 import { GenericListPage } from '../components/GenericListPage';
@@ -13,10 +13,11 @@ import { API_URL, authHeaders } from '../utility';
  * 数据来源：PlaceHolderRegistry 表（v2 占位符管理真相源）。
  *  - 列表      GET  /api/admin/placeholders[?type=&scope=&keyword=]
  *  - 新建      POST /api/admin/placeholders
- *  - 编辑      PATCH /api/admin/placeholders/:id
- *  - 删除      DELETE /api/admin/placeholders/:id （系统内置 legacy 不可删）
+ *  - 编辑      PATCH /api/admin/placeholders/:id （含 sortOrder：插入式重排）
+ *  - 删除      DELETE /api/admin/placeholders/:id （系统默认 legacy 不可删）
  *
- * 语义层：运营端独占写；编辑器只绑定、不创建。key 稳定 ASCII；标签/提示/默认值按 locale 存 JSONB。
+ * 语义层：运营端独占写；编辑器只绑定、不创建。key 稳定 ASCII；
+ * 标签/提示/默认值为**单语言内容**，界面框架文案由系统 i18n 统一多语言。
  */
 
 const TYPES = [
@@ -36,6 +37,13 @@ const STATUSES = [
   { value: 'hidden', label: '隐藏' },
 ];
 
+/** 作用域胶囊筛选：对齐附录 A 的两类权威字段（记录行字段 / 常量行字段） */
+const SCOPE_FILTERS = [
+  { label: '全部', value: 'all' },
+  { label: '记录行字段', value: 'record', field: 'scope', match: 'record' },
+  { label: '常量行字段', value: 'batch', field: 'scope', match: 'batch' },
+];
+
 interface PlaceholderRow {
   id?: string;
   key?: string;
@@ -43,6 +51,8 @@ interface PlaceholderRow {
   scope?: string;
   requiredDef?: boolean;
   status?: string;
+  /** 展示序号（1..N 唯一连续，插入式重排） */
+  sortOrder?: number;
   /** 单语言标签（管理员按当前语言录入） */
   label?: string;
   hint?: string;
@@ -55,6 +65,50 @@ const labelOf = (rec?: PlaceholderRow): string => rec?.label || rec?.key || '—
 
 const typeLabel = (v?: string) => TYPES.find((x) => x.value === v)?.label ?? v ?? '—';
 const scopeLabel = (v?: string) => SCOPES.find((x) => x.value === v)?.label ?? v ?? '—';
+
+/**
+ * 行内序号编辑器：失焦 / 回车提交。
+ * 提交后按「插入式」重排（B 改 3 → B 落第 3 位，原第 3 位及其后依次后移一位），
+ * 序号恒为 1..N 唯一连续，由服务端事务保证。
+ */
+const OrderCell = ({
+  rec,
+  onCommit,
+}: {
+  rec: PlaceholderRow;
+  onCommit: (id: string, sortOrder: number) => void;
+}) => {
+  const [value, setValue] = useState<number | null>(rec.sortOrder ?? null);
+  useEffect(() => setValue(rec.sortOrder ?? null), [rec.sortOrder]);
+
+  const commitNow = () => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+      setValue(rec.sortOrder ?? null);
+      return;
+    }
+    const next = Math.max(1, Math.trunc(n));
+    if (next === rec.sortOrder) {
+      setValue(rec.sortOrder ?? null);
+      return;
+    }
+    if (rec.id) onCommit(rec.id, next);
+  };
+
+  return (
+    <InputNumber
+      size="small"
+      min={1}
+      max={9999}
+      controls={false}
+      value={value}
+      onChange={(v) => setValue(v as number | null)}
+      onBlur={commitNow}
+      onPressEnter={commitNow}
+      style={{ width: 66 }}
+    />
+  );
+};
 
 export const PlaceholderRegistryAdmin = () => {
   const { message, modal } = AntdApp.useApp();
@@ -75,6 +129,8 @@ export const PlaceholderRegistryAdmin = () => {
       scope: 'batch',
       requiredDef: false,
       status: 'visible',
+      // 序号留空 = 追加到末尾
+      sortOrder: undefined,
       label: '',
       hint: '',
       defaultValue: '',
@@ -90,6 +146,7 @@ export const PlaceholderRegistryAdmin = () => {
       scope: rec.scope ?? 'batch',
       requiredDef: !!rec.requiredDef,
       status: rec.status ?? 'visible',
+      sortOrder: rec.sortOrder,
       label: rec.label ?? '',
       hint: rec.hint ?? '',
       defaultValue: rec.defaultValue ?? '',
@@ -108,6 +165,7 @@ export const PlaceholderRegistryAdmin = () => {
       hint: v.hint ?? '',
       defaultValue: v.defaultValue ?? '',
     };
+    if (v.sortOrder !== undefined && v.sortOrder !== null) payload.sortOrder = Math.max(1, Math.trunc(Number(v.sortOrder)));
     if (!editing) payload.key = String(v.key ?? '').trim();
 
     setSaving(true);
@@ -131,6 +189,28 @@ export const PlaceholderRegistryAdmin = () => {
       message.error(e?.message || '操作失败，请确认已用管理员账号登录');
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** 行内改序号：插入式重排（服务端事务：整体后移 + 重编号 1..N） */
+  const patchOrder = async (id: string, sortOrder: number) => {
+    try {
+      const res = await fetch(`${API_URL}/admin/placeholders/${id}`, {
+        method: 'PATCH',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sortOrder }),
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e?.message || `HTTP ${res.status}`);
+      }
+      message.success(
+        t('placeholders.sortMoved', { defaultValue: '已移动到第 {{n}} 位', n: sortOrder }),
+      );
+      refresh();
+    } catch (e: any) {
+      message.error(e?.message || t('placeholders.sortFailed', { defaultValue: '排序失败' }));
+      refresh();
     }
   };
 
@@ -172,7 +252,7 @@ export const PlaceholderRegistryAdmin = () => {
         title={t('menu.admin.placeholders', '占位符管理')}
         sub={t('placeholders.sub', {
           defaultValue:
-            '运营端独占配置真相源：新建占位符只在此完成，编辑器仅可绑定已注册项。key 为稳定 ASCII；标签/提示/默认值按当前语言录入单一内容，界面框架文案由系统 i18n 统一多语言。',
+            '运营端独占配置真相源：字段以《字段架构重构-标准化落地开发规范》附录 A 为唯一权威来源，记录行字段与常量行字段已固化如下；新建占位符只在此完成，编辑器仅可绑定已注册项。key 为稳定 ASCII；标签/提示/默认值按当前语言录入单一内容，界面框架文案由系统 i18n 统一多语言。',
         })}
         chip="总台 · 系统设置"
         resource="admin/placeholders"
@@ -181,6 +261,7 @@ export const PlaceholderRegistryAdmin = () => {
         searchable
         searchField="key"
         searchPlaceholder="搜索变量名 / 标签…"
+        chipFilters={SCOPE_FILTERS}
         toolbarExtra={() => (
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             新建占位符
@@ -209,6 +290,13 @@ export const PlaceholderRegistryAdmin = () => {
         )}
         columns={[
           {
+            title: t('placeholders.colSort', { defaultValue: '序号' }),
+            dataIndex: 'sortOrder',
+            width: 84,
+            align: 'center',
+            render: (_v: number, rec: PlaceholderRow) => <OrderCell rec={rec} onCommit={patchOrder} />,
+          },
+          {
             title: '变量名 (key)',
             dataIndex: 'key',
             width: 170,
@@ -234,6 +322,14 @@ export const PlaceholderRegistryAdmin = () => {
             dataIndex: 'scope',
             width: 130,
             render: (v: string) => <span style={{ color: T.ink2, fontSize: 13 }}>{scopeLabel(v)}</span>,
+          },
+          {
+            title: '来源',
+            dataIndex: 'legacy',
+            width: 96,
+            align: 'center',
+            render: (v: boolean) =>
+              v ? <Tag color="blue">系统默认</Tag> : <span style={{ color: T.ink3 }}>自定义</span>,
           },
           {
             title: '必填',
@@ -264,6 +360,23 @@ export const PlaceholderRegistryAdmin = () => {
         width={760}
       >
         <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
+          <Form.Item
+            label={t('placeholders.colSort', { defaultValue: '序号' })}
+            name="sortOrder"
+            tooltip={t('placeholders.sortTip', {
+              defaultValue:
+                '调整展示顺序（插入式）：填入 3 即落到第 3 位，原第 3 位及其之后的记录依次后移一位；序号始终唯一连续。新建留空则排到末尾。',
+            })}
+            style={{ marginBottom: 12 }}
+          >
+            <InputNumber
+              min={1}
+              max={9999}
+              style={{ width: 140 }}
+              placeholder={t('placeholders.sortPh', { defaultValue: '留空则排到末尾' })}
+            />
+          </Form.Item>
+
           <Form.Item
             label="变量名 (key)"
             name="key"

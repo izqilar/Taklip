@@ -443,7 +443,12 @@
 ,
   "menu": { "admin": { "placeholders": "Yorliq boshqaruvi" } },
   "placeholders": {
-    "colLabel": "Yorliq",
+    "colLabel": "Yorliq",
+    "colSort": "Tartib raqami",
+    "sortTip": "Tartibni o'zgartirish (kiritish usuli): 3 ni kiritsangiz, yozuv 3-o'ringa o'tadi, avvalgi 3-o'rindan boshlab barcha yozuvlar bir o'ringa suriladi. Tartib raqamlari har doim yagona va uzluksiz bo'ladi. Yangi yozuvda bo'sh qoldirsangiz, oxiriga qo'shiladi.",
+    "sortPh": "Bo'sh qoldirsangiz, oxiriga qo'shiladi",
+    "sortMoved": "{{n}}-o'ringa ko'chirildi",
+    "sortFailed": "Tartibni o'zgartirish amalga oshmadi",
     "labelSection": "Yorliq",
     "label": "Yorliq",
     "labelTip": "Joriy til muhitida kiritilgan bitta tilli yorliq, tahrirlovchi bog‘lash ro‘yxatida to‘g‘ridan-to‘g‘ri ko‘rsatiladi",

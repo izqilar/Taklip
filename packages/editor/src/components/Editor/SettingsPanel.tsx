@@ -132,7 +132,9 @@ export default function SettingsPanel({
 }: SettingsPanelProps) {
   const { t } = useTranslation('editor');
   const [activeTab, setActiveTab] = useState<TabKey>('general');
-  const [title, setTitle] = useState(project.title);
+  // title 兜底：旧作品/模板 schema 无 title 字段时 project.title 为 undefined，
+  // 直接进 state 会让下方 title.length 抛 TypeError 白屏（2026-10-18 修复）。
+  const [title, setTitle] = useState(project.title ?? '');
   const [settings, setSettings] = useState<ProjectSettings>(() => ({
     ...createDefaultSettings(),
     ...(project.settings ?? {}),
@@ -143,7 +145,7 @@ export default function SettingsPanel({
 
   useEffect(() => {
     if (open) {
-      setTitle(project.title);
+      setTitle(project.title ?? '');
       setSettings({ ...createDefaultSettings(), ...(project.settings ?? {}) });
     }
   }, [open, project.title, project.settings]);

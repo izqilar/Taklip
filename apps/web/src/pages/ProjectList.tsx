@@ -16,6 +16,7 @@ import {useEditorStore} from '@h5design/editor/store';
 import { SchemaThumbnail } from '@/components/SchemaThumbnail';
 import { WorkDetailModal, type WorkDetailItem } from '@/components/WorkDetailModal';
 import { WorkPreviewModal } from '@/components/WorkPreviewModal';
+import { FrozenEditPromptDialog } from '@/components/FrozenEditPromptDialog';
 import { DesignGalleryCard, type DesignActionCaps } from '@h5design/ui';
 import { buildShareUrl, generateQrDataUrl, downloadDataUrl } from '@/utils/share';
 import { KpiCard } from '@/user/shared';
@@ -34,6 +35,8 @@ type GridItem =
       publishCode?: string | null;
       schema: unknown;
       viewCount: number;
+      /** 批量生成期冻结标记（来自列表 API）——「编辑」时先弹编辑提示对话框 */
+      frozen?: boolean;
     }
   | {
       kind: 'template';
@@ -76,6 +79,13 @@ export default function Dashboard() {
 
   // 作品只读详情弹窗（web 端 hover「详情」打开，完全只读；编辑需前往运营端）
   const [detailFor, setDetailFor] = useState<WorkDetailItem | null>(null);
+  // 批量生成期作品「编辑提示」对话框（编辑 / 创建副本 / 取消）
+  const [frozenEditFor, setFrozenEditFor] = useState<{
+    id: string;
+    title: string;
+    schema: unknown;
+  } | null>(null);
+  const [copying, setCopying] = useState(false);
   // 多页渲染 + 动画重播预览弹窗（web 端 hover「预览」打开）
   const [previewFor, setPreviewFor] = useState<{ id: string; title: string; schema: unknown } | null>(
     null,
@@ -85,8 +95,9 @@ export default function Dashboard() {
   const editInAdmin =
     role === 'SERVICE_PROVIDER' || role === 'AGENT' || role === 'ADMIN';
 
-  const handleEdit = useCallback(
-    async (item: { id: string; schema?: unknown }) => {
+  /** 真正进入编辑器（对话框确认「编辑」/副本创建成功后共用） */
+  const enterEditor = useCallback(
+    async (item: { id: string; title?: string; schema?: unknown }) => {
       if (editInAdmin) {
         // 跨端打开运营端编辑器，携带一次性票据免二次登录（不再明文传 JWT）
         const url = await buildAdminUrl(`/sp/works/${item.id}/editor`);
@@ -99,6 +110,36 @@ export default function Dashboard() {
     },
     [editInAdmin, loadProject, navigate],
   );
+
+  /**
+   * 点击「编辑」：冻结期作品**不跳转**，先弹编辑提示对话框（编辑 / 创建副本 / 取消）；
+   * 普通作品维持原行为直接进入编辑器。
+   */
+  const handleEdit = useCallback(
+    (item: { id: string; title?: string; schema?: unknown; frozen?: boolean }) => {
+      if (item.frozen) {
+        setFrozenEditFor({ id: item.id, title: item.title ?? '', schema: item.schema });
+        return;
+      }
+      void enterEditor(item);
+    },
+    [enterEditor],
+  );
+
+  /** 对话框「创建副本」：基于当前作品生成完整副本 → 直接进入新副本编辑器 */
+  const handleCreateCopy = useCallback(async () => {
+    if (!frozenEditFor || copying) return;
+    setCopying(true);
+    try {
+      const res = await api.copyProject(frozenEditFor.id);
+      setFrozenEditFor(null);
+      await enterEditor({ id: res.id, title: res.title, schema: res.schema });
+    } catch {
+      alert(t('errors:error.copyWorkFailed', { defaultValue: '创建副本失败，请稍后再试' }));
+    } finally {
+      setCopying(false);
+    }
+  }, [frozenEditFor, copying, enterEditor, t]);
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -149,6 +190,7 @@ export default function Dashboard() {
       publishCode: p.publishCode,
       schema: p.schema,
       viewCount: viewsById[p.id] ?? 0,
+      frozen: p.frozen,
     }));
     const tpls: GridItem[] = templates.map((tp) => ({
       kind: 'template',
@@ -523,6 +565,21 @@ export default function Dashboard() {
           onClose={() => setDetailFor(null)}
           onEdit={handleEdit}
           editIsExternal={editInAdmin}
+        />
+      )}
+
+      {/* 批量生成期作品「编辑提示」对话框：编辑 / 创建副本 / 取消（固定文案） */}
+      {frozenEditFor && (
+        <FrozenEditPromptDialog
+          title={frozenEditFor.title}
+          copying={copying}
+          onEdit={() => {
+            const target = frozenEditFor;
+            setFrozenEditFor(null);
+            void enterEditor(target);
+          }}
+          onCreateCopy={() => void handleCreateCopy()}
+          onCancel={() => setFrozenEditFor(null)}
         />
       )}
 

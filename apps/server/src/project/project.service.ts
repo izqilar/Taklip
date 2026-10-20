@@ -37,6 +37,41 @@ export class ProjectService {
     });
   }
 
+  /**
+   * 复制作品（「创建副本」）：基于源作品当前有效内容（draftSchema ?? schema）生成一件
+   * 全新、独立的作品。用于批量生成期作品「不想动原稿」的替代路径。
+   *
+   * 数据流向与不变量：
+   * - 新 Project：新 id、同 userId、status='draft'（副本永远是未发布草稿）、
+   *   publishCode=null（唯一约束，绝不能沿袭）、viewCount/version 归零、draftSchema=null
+   *   （源稿的草稿已合并进 schema，副本从干净的一份线上 schema 开始）。
+   * - schema = 源作品有效 schema 过 sanitizeSchema 消毒（与创建路径同口径）。
+   * - templateId 沿袭：保留字体授权溯源（付费模板字体使用权不因复制丢失）。
+   * - 副本**不继承任何批量绑定**（BatchRenderProject.templateId 不会指向副本），
+   *   因此副本不受冻结闸门约束，可正常编辑/保存/发布。
+   */
+  async copy(userId: string, id: string) {
+    const src = await this.prisma.project.findFirst({ where: { id, userId } });
+    if (!src) throw new NotFoundException('作品不存在');
+    const effective =
+      src.draftSchema && typeof src.draftSchema === 'object' ? src.draftSchema : src.schema;
+    const baseTitle = (src.title ?? '').trim() || '未命名作品';
+    const title = /副本$/.test(baseTitle) ? baseTitle : `${baseTitle} 副本`;
+    return this.prisma.project.create({
+      data: {
+        userId,
+        title,
+        cover: src.cover,
+        templateId: src.templateId,
+        schema: sanitizeSchema(effective as unknown as Project) as object,
+      },
+      select: {
+        id: true, title: true, cover: true, status: true, version: true,
+        createdAt: true, updatedAt: true, publishCode: true, schema: true,
+      },
+    });
+  }
+
   async findAll(userId: string) {
     const rows = await this.prisma.project.findMany({
       where: { userId },
@@ -53,12 +88,27 @@ export class ProjectService {
         draftSchema: true,
       },
     });
+    // 冻结标记（批量生成期）：任一批量任务（state !== 'DRAFT'以 templateId 引用本作品即是。
+    // 一次批量查询覆盖整页，避免 N+1。前端作品列表据此在「编辑」时先弹编辑提示对话框，
+    // 而不是等保存/退出时才被 409 挡住。
+    const frozenIds = await this.frozenTemplateIds(rows.map((r) => r.id));
     // 方案 A draft/live：列表/缩略图须与编辑器一致——优先展示草稿（若有）。
     // 否则编辑器保存后缩略图仍显示旧版 live schema，用户看到"修改没生效"。
     return rows.map((p) => ({
       ...p,
       schema: effectiveSchema(p.draftSchema, p.schema) as unknown as Project,
+      frozen: frozenIds.has(p.id),
     }));
+  }
+
+  /** 批量判定作品是否已进入批量生成期（被非 DRAFT 批量任务引用） */
+  private async frozenTemplateIds(projectIds: string[]): Promise<Set<string>> {
+    if (projectIds.length === 0) return new Set();
+    const refs = await this.prisma.batchRenderProject.findMany({
+      where: { templateId: { in: projectIds }, state: { not: 'DRAFT' } },
+      select: { templateId: true },
+    });
+    return new Set(refs.map((r) => r.templateId));
   }
 
   async findOne(id: string, userId: string) {
@@ -72,16 +122,29 @@ export class ProjectService {
       project.draftSchema && typeof project.draftSchema === 'object'
         ? project.draftSchema
         : project.schema;
+    // 冻结标记（批量生成期）：信息性字段。作品编辑已按产品决策放行（列表页
+    // 「编辑提示」对话框警示后由用户自担风险），此处保留供前端展示/排障。
+    const frozen = !!(await this.prisma.batchRenderProject.findFirst({
+      where: { templateId: id, state: { not: 'DRAFT' } },
+      select: { id: true },
+    }));
     return {
       ...project,
       schema: effective as unknown as Project,
       hasDraft: !!project.draftSchema,
+      frozen,
     };
   }
 
   /**
    * 保存草稿（方案 A draft/live）—— 仅写 draftSchema，不动线上 schema。
    * snapshot=true 时额外写入一份版本快照（与历史手动保存行为一致）。
+   *
+   * 冻结期作品**允许保存**（产品决策）：批量渲染在每次 job 开始时实时读
+   * draftSchema ?? schema，RenderSnapshot 只存 recordIds/variableMapping 不存 schema——
+   * 只要不改变占位符 key 名称，既有映射与后续重渲/续渲仍有效；改 key 才会让
+   * variableMapping 落空（即前端编辑提示对话框警告的「部分自动化内容可能会失效」）。
+   * 已进入批量生成期的作品在列表/详情页带 frozen 标记，前端弹窗警示后由用户自担风险。
    */
   async saveDraft(
     id: string,
@@ -89,8 +152,6 @@ export class ProjectService {
     dto: { schema?: Project; title?: string; snapshot?: boolean },
   ) {
     await this.findOne(id, userId);
-    // 冻结闸门：draftSchema 即渲染源，批量生成期内一律禁写草稿
-    await this.assertTemplateNotFrozen(id);
     const data: { draftSchema?: object; title?: string } = {};
     // 草稿闸口（双闸口之一）：写入草稿前统一消毒，防御 web 内核未消毒或越权直写。
     if (dto.schema !== undefined) data.draftSchema = sanitizeSchema(dto.schema as unknown as Project) as object;

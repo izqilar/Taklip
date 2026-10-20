@@ -18,7 +18,7 @@ import {
   isWholeElementVariable,
   diffBindingKeys,
 } from './personalize';
-import { inferTitle, normalizeGuestData, validateGuestData } from './guest-fields';
+import { GUEST_FIELD_DEFS, inferTitle, normalizeGuestData, validateGuestData } from './guest-fields';
 
 /** 构造最小模板：两页，含「变量姓名」「变量称谓」「混合文案」「静态文案」四类文本 */
 function makeTemplate(): Project {
@@ -159,10 +159,14 @@ test('字段校验：必填/超长/枚举/手机号正则（B15）', () => {
 });
 
 test('归一化：空串→null、去空格、未登记列被忽略', () => {
-  const d = normalizeGuestData({ guest_name: '  张三  ', unit: '', 未登记列: 'x' });
+  const d = normalizeGuestData({ guest_name: '  张三  ', work_unit: '', 未登记列: 'x' });
   assert.equal(d.guest_name, '张三');
-  assert.equal(d.unit, null);
-  assert.equal(Object.keys(d).length, 8, '输出恒为已登记字段集合');
+  assert.equal(d.work_unit, null);
+  assert.equal(
+    Object.keys(d).length,
+    GUEST_FIELD_DEFS.length,
+    '输出恒为已登记字段集合（数量随 GUEST_FIELD_DEFS 派生，勿硬编码）',
+  );
 });
 
 /* ───────── 2026-10-17 婚礼新人姓名旧键 → husband_name / wife_name 读时兼容 ───────── */
@@ -389,4 +393,55 @@ test('applyTokens 多令牌各自取 fallback', () => {
   (elOf(tpl, 'el_mixed') as { binding: unknown }).binding = { key: 'guest_name', fallback: '贵宾' };
   const out = personalizeSchema(tpl, { data: { guest_title: '先生' } as never });
   assert.equal(textOf(out, 'el_mixed'), '尊敬的 贵宾 先生：');
+});
+
+/* ───────── 2026-10-19 名称字段三层约定：按活动 type 校验与汇总 ───────── */
+
+import {
+  displayGuestName,
+  isWeddingActivity,
+  validateGuestNameByType,
+} from './guest-fields';
+
+test('isWeddingActivity：大小写不敏感，缺省按非婚礼', () => {
+  assert.equal(isWeddingActivity('WEDDING'), true);
+  assert.equal(isWeddingActivity('wedding'), true);
+  assert.equal(isWeddingActivity('BIRTHDAY'), false);
+  assert.equal(isWeddingActivity(undefined), false);
+  assert.equal(isWeddingActivity(''), false);
+});
+
+test('validateGuestNameByType：非婚礼强制 guest_name', () => {
+  assert.deepEqual(validateGuestNameByType({ guest_name: '张三' }, 'BIRTHDAY'), []);
+  const errs = validateGuestNameByType({ guest_name: '  ' }, 'PARTY');
+  assert.equal(errs.length, 1);
+  assert.equal(errs[0].field, 'guest_name');
+  // 婚礼活动下仅有 guest_name 而夫妻皆空 → 仍判不合法（婚礼以 husband/wife 为必需）
+  const weddingErrs = validateGuestNameByType({ guest_name: '张三' }, 'WEDDING');
+  assert.equal(weddingErrs.length, 1);
+  assert.equal(weddingErrs[0].field, 'husband_name');
+});
+
+test('validateGuestNameByType：婚礼要求 husband/wife 至少其一，guest_name 可空', () => {
+  assert.deepEqual(validateGuestNameByType({ husband_name: '张伟', wife_name: '李娜' }, 'WEDDING'), []);
+  assert.deepEqual(validateGuestNameByType({ wife_name: '李娜' }, 'WEDDING'), []);
+  assert.deepEqual(validateGuestNameByType({ husband_name: '张伟' }, 'WEDDING'), []);
+  // 两者皆空 → 报丈夫名字段（引导填夫妻/伴侣）
+  const errs = validateGuestNameByType({ guest_title: '先生' }, 'WEDDING');
+  assert.equal(errs.length, 1);
+  assert.equal(errs[0].field, 'husband_name');
+});
+
+test('displayGuestName：非婚礼取 guest_name，婚礼取夫妻拼接', () => {
+  assert.equal(displayGuestName({ guest_name: '张三' }, 'BIRTHDAY'), '张三');
+  assert.equal(displayGuestName({ husband_name: '张伟', wife_name: '李娜' }, 'WEDDING'), '张伟 李娜');
+  assert.equal(displayGuestName({ wife_name: '李娜' }, 'WEDDING'), '李娜');
+  // 婚礼但夫妻皆空 → 回落 guest_name
+  assert.equal(displayGuestName({ guest_name: '张三' }, 'WEDDING'), '张三');
+  // 婚礼填了 guest_name 又填了夫妻 → 以夫妻为准
+  assert.equal(
+    displayGuestName({ guest_name: '张三', husband_name: '张伟', wife_name: '李娜' }, 'WEDDING'),
+    '张伟 李娜',
+  );
+  assert.equal(displayGuestName(null, 'WEDDING'), '');
 });

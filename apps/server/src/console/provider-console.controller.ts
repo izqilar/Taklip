@@ -307,6 +307,16 @@ export class ProviderConsoleController {
         },
         orderBy: { createdAt: 'desc' },
       });
+      // 冻结标记（批量生成期）：一次批量查询覆盖本页全部作品，避免 N+1。
+      // 前端作品卡片「编辑」时据此先弹编辑提示对话框（编辑 / 创建副本 / 取消）。
+      const frozenIds = new Set(
+        (
+          await this.prisma.batchRenderProject.findMany({
+            where: { templateId: { in: prjs.map((pr) => pr.id) }, state: { not: 'DRAFT' } },
+            select: { templateId: true },
+          })
+        ).map((r) => r.templateId),
+      );
       for (const pr of prjs) {
         rows.push({
           kind: 'work',
@@ -322,6 +332,7 @@ export class ProviderConsoleController {
           isOfficial: false,
           viewCount: pr.viewCount,
           publishCode: pr.publishCode,
+          frozen: frozenIds.has(pr.id),
           createdAt: pr.createdAt,
         });
       }
@@ -359,7 +370,13 @@ export class ProviderConsoleController {
       },
     });
     if (!proj) throw new NotFoundException('作品不存在或无权查看');
-    const row: Record<string, unknown> = { ...proj, schema: effectiveSchema(proj), kind: 'work' };
+    // 冻结标记（批量生成期）：信息性字段。作品编辑已按产品决策放行（列表页
+    // 「编辑提示」对话框警示后由用户自担风险），此处保留供前端展示/排障。
+    const frozen = !!(await this.prisma.batchRenderProject.findFirst({
+      where: { templateId: id, state: { not: 'DRAFT' } },
+      select: { id: true },
+    }));
+    const row: Record<string, unknown> = { ...proj, schema: effectiveSchema(proj), kind: 'work', frozen };
     delete row.draftSchema; // 只读预览页不需要草稿原稿，避免响应里出现两套 schema 造成误用
     return row;
   }
@@ -389,6 +406,44 @@ export class ProviderConsoleController {
         title: body.title ?? (schema as any)?.title ?? '未命名作品',
         // 创建即过消毒闸口（与 web 端同源，防御越权/未消毒直写）
         schema: sanitizeSchema(schema) as object,
+      },
+    });
+  }
+
+  /**
+   * 创建副本（「创建副本」按钮）：基于源作品当前有效内容（draftSchema ?? schema）
+   * 生成一件全新、独立的作品。冻结期作品的标准替代路径。
+   * 归属按 subjectId 解析（与 createWork/GET works/:id 同口径）。
+   * 副本不继承批量绑定（无 BatchRenderProject 指向它）→ 不受冻结约束。
+   */
+  @Post('works/:id/copy')
+  @Roles('SERVICE_PROVIDER', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async copyWork(
+    @Req() req: ReqUser,
+    @Param('id') id: string,
+    @Query('subject') subject?: string,
+  ) {
+    const uid = subjectId(req, subject);
+    const src = await this.prisma.project.findFirst({ where: { id, userId: uid } });
+    if (!src) throw new NotFoundException('作品不存在或无权操作');
+    const effective =
+      src.draftSchema && typeof src.draftSchema === 'object' ? src.draftSchema : src.schema;
+    const baseTitle = (src.title ?? '').trim() || '未命名作品';
+    const title = /副本$/.test(baseTitle) ? baseTitle : `${baseTitle} 副本`;
+    return this.prisma.project.create({
+      data: {
+        userId: uid,
+        title,
+        cover: src.cover,
+        // 沿袭来源模板：保留字体授权溯源（付费模板字体使用权不因复制丢失）
+        templateId: src.templateId,
+        // 创建即过消毒闸口（与 createWork 同源）
+        schema: sanitizeSchema(effective as any) as object,
+      },
+      select: {
+        id: true, title: true, cover: true, status: true, version: true,
+        createdAt: true, updatedAt: true, publishCode: true, schema: true,
       },
     });
   }
@@ -707,16 +762,10 @@ export class ProviderConsoleController {
     const uid = subjectId(req, subject);
     const cur = await this.prisma.project.findFirst({ where: { id, userId: uid } });
     if (!cur) throw new NotFoundException('作品不存在或无权操作');
-    // 冻结闸门：draftSchema 即渲染源，批量生成期内一律禁写草稿
-    const frozen = await this.prisma.batchRenderProject.findFirst({
-      where: { templateId: id, state: { not: 'DRAFT' } },
-    });
-    if (frozen) {
-      throw new HttpException(
-        { code: 'PROJECT_FROZEN', message: '该作品已进入批量生成期，不可修改（如需调整请新建批量任务）' },
-        409,
-      );
-    }
+    // 冻结期作品**允许保存草稿**（产品决策，与 web 端 saveDraft 同口径）：
+    // 批量渲染在 job 开始时实时读 draftSchema ?? schema，RenderSnapshot 不存 schema——
+    // 不改占位符 key 名称则既有映射/续渲不受影响；改 key 才会让映射落空，
+    // 该风险由前端「编辑提示」对话框警示后交由用户自担。
     if (!body || !body.schema || typeof body.schema !== 'object') {
       throw new BadRequestException('草稿 schema 必填');
     }

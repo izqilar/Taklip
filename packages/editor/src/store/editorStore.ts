@@ -1012,6 +1012,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const safePages: any[] = rawPages.length > 0 ? rawPages : [{ elements: [] as any[] }];
       const normalized: Project = {
         ...project,
+        // title 兜底：早期作品/模板的 schema 里没有 title 字段（title 只存在于
+        // Project/Template 列），缺它会让 SettingsPanel 的 title.length 抛
+        // TypeError → 整个编辑器白屏、保存无从谈起。这里统一补齐，
+        // 真实标题由宿主在 loadProject 前用 detail.title 预填（见 web Editor.tsx）。
+        title: project.title ?? '',
         width: project.width ?? CANVAS_DEFAULT.width,
         height: project.height ?? CANVAS_DEFAULT.height,
         settings: { ...createDefaultSettings(), ...(project.settings ?? {}) },

@@ -19,6 +19,8 @@ export type WorkDetailItem = {
   publishCode?: string | null;
   schema: unknown;
   viewCount: number;
+  /** 批量生成期冻结标记 —— 「编辑」时先弹编辑提示对话框 */
+  frozen?: boolean;
 };
 
 export function WorkDetailModal({

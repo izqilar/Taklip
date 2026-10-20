@@ -403,15 +403,22 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastSaveAt = useRef(0);
+  // 「已保存」成功反馈：手动保存/快捷键保存成功后顶栏显示 2s（失败走 alert）
+  const [saveFlash, setSaveFlash] = useState(false);
+  const saveFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 退出编辑进行中：连点「退出编辑」不应触发两次保存/两次跳转
   const exitingRef = useRef(false);
   // 正在飞行的保存：并发触发（自动保存 / 退出 / 导出前）复用同一个 promise，
   // 使调用方 await 到的永远是「这次落库的真实结果」，而不是「已有保存进行中」的空返回。
   const saveInFlight = useRef<Promise<boolean> | null>(null);
+  // 最近一次保存失败的服务端原因（透传给用户，避免只看到「请检查后端服务」这类无信息文案）
+  const lastSaveErrorRef = useRef<string>('');
 
-  /** 保存失败提示：交互型保存（手动保存 / 退出 / 导出前）必须明确告知用户 */
+  /** 保存失败提示：交互型保存（手动保存 / 退出 / 导出前）必须明确告知用户。
+   *  带上服务端返回的真实原因（如「该作品已进入批量生成期」），用户才知道该怎么办。 */
   const notifySaveFailed = useCallback(() => {
-    alert(t('errors:error.saveFailed'));
+    const reason = lastSaveErrorRef.current ? `\n\n${lastSaveErrorRef.current}` : '';
+    alert(`${t('errors:error.saveFailed')}${reason}`);
   }, [t]);
 
   /**
@@ -446,6 +453,10 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
           return true;
         } catch (err) {
           console.error('Save failed:', err);
+          // 记录真实原因：admin 宿主 authedFetch 抛的 Error.message 即服务端 message；
+          // web 宿主 request()  likewise。取不到就退回状态码/原始串。
+          lastSaveErrorRef.current =
+            (err as Error)?.message || (typeof err === 'string' ? err : '') || '';
           return false;
         } finally {
           setSaving(false);
@@ -464,6 +475,45 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
       if (!ok) console.error('[autosave] 草稿保存失败，改动尚未落库');
     });
   }, [saveProject]);
+
+  /**
+   * 手动保存（画布「保存」按钮与 Ctrl/Cmd+S 快捷键共用同一实现）。
+   * 必须等真实落库结果再反馈：成功显示 2s「已保存」，失败明确弹窗提示。
+   * 保存中直接忽略，避免连点/连按造成重复触发（并发保存由 saveInFlight 复用）。
+   */
+  const handleManualSave = useCallback(async () => {
+    if (isSaving) return;
+    const saved = await saveProject(true);
+    if (saved) {
+      setSaveFlash(true);
+      if (saveFlashTimer.current) clearTimeout(saveFlashTimer.current);
+      saveFlashTimer.current = setTimeout(() => setSaveFlash(false), 3000);
+    } else {
+      notifySaveFailed();
+    }
+  }, [isSaving, saveProject, notifySaveFailed]);
+
+  // 快捷键：Ctrl+S / Cmd+S 触发手动保存（与点击「保存」按钮同一逻辑）。
+  // preventDefault 阻止浏览器默认的「保存网页」对话框；
+  // 不劫持带 Alt/Shift 的组合（留给浏览器自身），key 用小写/大写双判兼容各种键盘布局。
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (e.key !== 's' && e.key !== 'S') return;
+      e.preventDefault();
+      void handleManualSave();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleManualSave]);
+
+  // 卸载时清掉「已保存」提示的定时器，避免离开后 setState 打到已卸载组件
+  useEffect(
+    () => () => {
+      if (saveFlashTimer.current) clearTimeout(saveFlashTimer.current);
+    },
+    [],
+  );
 
   /* ── 自动保存 ── */
   const autoSaveTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -549,6 +599,14 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
         if (!useEditorStore.getState().isDirty) break;
         if (!(await saveProject())) {
           notifySaveFailed();
+          // 保存失败不能把用户困死在编辑器里（无改动可保存时反复重试也出不去）。
+          // 给一次明确的「放弃未保存改动并退出」选择：确认即走，取消则留下继续改。
+          const giveUp = confirm(
+            t('errors:error.saveFailedExitPrompt', {
+              defaultValue: '保存失败，当前改动尚未保存。\n\n放弃未保存的改动并退出编辑器吗？',
+            }),
+          );
+          if (giveUp) navigate(exitPath);
           return;
         }
       }
@@ -1172,6 +1230,9 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
           {isSaving && (
             <span className="text-xs text-blue-500">{t('common:status.saving')}</span>
           )}
+          {saveFlash && !isSaving && (
+            <span className="text-xs text-green-600">✓ {t('common:status.saved')}</span>
+          )}
           {/* 主题切换：浅色显示 sun、深色显示 moon，实时跟随当前主题 */}
           <button
             onClick={toggleTheme}
@@ -1219,11 +1280,7 @@ export default function EditorApp({ exportOnly = false, exitPath = '/dashboard' 
             <EditorCanvas
               onPreview={() => setPreviewOpen(true)}
               onSettings={() => setSettingsOpen(true)}
-              onSave={async () => {
-                // 手动保存：必须等真实结果再反馈，失败要明确提示（点了 ≠ 保存成功）
-                const saved = await saveProject(true);
-                if (!saved) notifySaveFailed();
-              }}
+              onSave={handleManualSave}
               isSaving={isSaving}
             />
           </ErrorBoundary>

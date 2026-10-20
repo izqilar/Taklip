@@ -151,6 +151,16 @@ model User {
   tierScore     Int      @default(0) @map("tier_score")    // 最近一次贡献评分（明细位，用于展示/诊断）
   tierUpdatedAt DateTime? @map("tier_updated_at")          // 最近定档时间
 
+  // —— 社交圈体系（2026-10-19）：会员态与社交资料 ——
+  // memberLevel 不复用 status（UserStatus）：后者是账户启停闸门（禁言/待复核），
+  // 混用会把"禁用账户"误读为"非会员"。
+  unionid        String?      @unique @map("unionid")        // 微信开放平台 UnionID，打通 H5 与小程序身份
+  memberLevel    MemberLevel  @default(PROVISIONAL) @map("member_level") // PROVISIONAL 预备会员 / FORMAL 正式会员
+  gender         String?      @map("gender")                 // M / F / U，与 GuestRecord.data.gender 同枚举
+  contactAddress String?      @map("contact_address")        // 通讯地址（邮寄喜糖/伴手礼）；不等于活动场地 venue_address
+  birthday       DateTime?    @map("birthday")
+  formalizedAt   DateTime?    @map("formalized_at")          // 升级正式会员时刻；不用 phone != null 推导
+
   // —— 评价与反馈 / 消息（P3/P4）回向关系 ——
   ticketsReporter Ticket[] @relation("TicketReporter")
   ticketsTarget   Ticket[] @relation("TicketTarget")
@@ -1064,10 +1074,12 @@ model PlaceholderRegistry {
   id          String   @id @default(cuid())
   key         String   @unique                  // ASCII 稳定 key：groom / bride / weddingImg1 / weddingDate / weddingAddr
   type        String                              // 'text' | 'image' | 'datetime' | 'address'
+  sortOrder   Int      @default(0) @unique @map("sort_order") // 展示序号：运营端可改，1..N 唯一连续（插入式重排）
   label       String   @default("") @map("label")        // 单语言标签（管理员按当前语言录入）
   hint        String   @default("") @map("hint")         // 单语言编辑提示
   defaultValue String  @default("") @map("default_value") // 单语言默认值（datetime/address 存格式化串或原始值）
   scope       String   @default("batch") @map("scope")     // 'record' | 'batch'
+  source      String   @default("SYSTEM") @map("source")   // 'SYSTEM' | 'CUSTOM' | 'AUTO'（规范 §3.4 字段来源分类）
   requiredDef Boolean  @default(false)  @map("required_def") // 注册表级默认必填；可被绑定实例覆盖
   status      String   @default("visible") @map("status")   // 'visible' | 'hidden'
   legacy      Boolean  @default(false)  @map("legacy")       // 老 GUEST_FIELD_DEFS / ext_ 迁移标记
@@ -1120,3 +1132,172 @@ model MarketingGroupMember {
   @@index([memberType, memberId])
 }
 
+
+// ============================================================================
+// 社交圈体系（2026-10-19）
+// 依据《电子请柬+社交圈体系 字段架构重构报告.md》与
+// 《字段架构重构-标准化落地开发规范.md》§4。与 MarketingGroup（SP 投放对象包）
+// 严格区分：本组实体归属终端用户，服务"关系沉淀"，不得混为 MarketingGroupMember
+// 的第四种成员类型。
+// ============================================================================
+
+enum MemberLevel {
+  PROVISIONAL // 预备会员（微信授权建档，未完善注册）
+  FORMAL      // 正式会员（完成注册/绑手机号/邮箱）
+}
+
+/// 社交圈：关系沉淀载体，可复用于多场活动
+model SocialCircle {
+  id          String    @id @default(cuid())
+  ownerId     String    @map("owner_id")     // 发起人（USER=本人；SP 代客=委托人）
+  ownerType   String    @default("SELF") @map("owner_type") // SELF | ORG | CLIENT
+  orgId       String?   @map("org_id")
+  clientId    String?   @map("client_id")
+  name        String
+  type        String    @default("OTHER")    // WEDDING | CLASSMATE | COLLEAGUE | FAMILY | OTHER
+  description String?
+  tags        String[]
+  visibility  String    @default("PRIVATE") @map("visibility") // PRIVATE 仅本人可见 | SHARED 共享给他人
+  // 采集字段设计快照（「活动设计」区勾选结果）：CollectFieldDef[]，key/label/kind/required 设计期固化。
+  // 快照而非引用注册表：占位符管理后续改标签/下架条目，不应 retroactive 改变已建成社交圈的采集口径。
+  collectFieldDefs Json   @default("[]") @map("collect_field_defs")
+  archivedAt  DateTime? @map("archived_at")  // 归档停用（可恢复；不用 is_active 布尔）
+  deletedAt   DateTime? @map("deleted_at")   // 软删 / 回收站
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  members    CircleMember[]
+  activities InvitationActivity[]
+
+  @@index([ownerId, ownerType])
+  @@index([ownerType, orgId, clientId])
+  @@index([visibility])
+  @@index([ownerId, deletedAt])
+}
+
+/// 社交圈成员：一人可归属多圈（多对多），圈内身份属性相互独立
+model CircleMember {
+  id          String    @id @default(cuid())
+  circleId    String    @map("circle_id")
+  userId      String?   @map("user_id")     // 平台用户；预备用户（未建档）为 null
+  identity    String?   @map("identity")    // 预备用户锚点（邀请时留存的 openid/手机号），与 userId 互补去重
+  memberName  String    @map("member_name") // 圈内姓名（默认回填 User.realName）
+  memberTitle String?   @map("member_title")// 圈内称谓覆盖值；渲染口径统一汇入 guest_title
+  relation    String?                       // KIN | COLLEAGUE | CLASSMATE | FRIEND | OTHER
+  // —— 圈内联系资料（名单页展示；新增于 2026-10-19，对齐规范 §7.3 名单页字段）——
+  gender      String?                       // M | F | U
+  phoneEnc    String?   @map("phone_enc")   // 手机号密文；对外一律脱敏展示，仅发送瞬间解密
+  unit        String?                       // 单位
+  wechat      String?                       // 微信号（敏，仅圈主可见）
+  qq          String?                       // QQ 号（敏，仅圈主可见）
+  address     String?                       // 家庭住址（复用既有 address 键语义，极敏，仅圈主可见）
+  extra       Json      @default("{}") @map("extra") // 无专属列的采集字段（桌号/丈夫姓名/夫人姓名/运营端自定义占位符），key→value
+  isCreator   Boolean   @default(false) @map("is_creator")
+  joinSource  String    @map("join_source") // INVITE_LINK | MANUAL | RECOMMEND
+  remark      String?                       // 发起人内部备注（成员端响应须滤除）
+  status      String    @default("PENDING") @map("status") // PENDING | JOINED | LEFT | REJECTED
+  joinedAt    DateTime? @map("joined_at")
+  leftAt      DateTime? @map("left_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  circle SocialCircle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@unique([circleId, userId])
+  @@unique([circleId, identity])
+  @@index([userId, status])
+  @@index([circleId, status])
+}
+
+/// 活动：单场活动的公共常量，是请柬渲染的 batch 常量来源
+model InvitationActivity {
+  id              String   @id @default(cuid())
+  ownerId         String   @map("owner_id")
+  ownerType       String   @default("SELF") @map("owner_type")
+  orgId           String?  @map("org_id")
+  clientId        String?  @map("client_id")
+  circleId        String?  @map("circle_id")        // 所属社交圈（N:1 可选）
+  listId          String?  @map("list_id")          // → GuestList.id，组织者导入字段真值源
+  templateId      String?  @map("template_id")      // 请柬模板 work id
+  renderProjectId String?  @map("render_project_id")// → BatchRenderProject.id；批次语义在此，活动不存批次号
+  title           String
+  type            String   @default("OTHER")        // WEDDING | BIRTHDAY | FULLMOON | PARTY | OTHER
+  // —— 新人（结婚当事人）名义常量：batch 作用域，仅 WEDDING 活动出现 ——
+  groomName       String?  @map("groom_name")
+  brideName       String?  @map("bride_name")
+  activityDate    DateTime @map("activity_date")
+  ceremonyAt      DateTime? @map("ceremony_at")
+  banquetAt       DateTime? @map("banquet_at")
+  venueName       String?  @map("venue_name")
+  venueAddress    String?  @map("venue_address")
+  venueLat        Float?   @map("venue_lat")        // Prisma 无 GIS 类型，拆两列
+  venueLng        Float?   @map("venue_lng")
+  hostName        String?  @map("host_name")        // 主办方署名
+  collectFieldDefs Json    @default("[]") @map("collect_field_defs") // 采集字段列定义快照 GuestFieldDef[]
+  status          String   @default("DRAFT") @map("status") // DRAFT→COLLECTING→RENDERING→READY→PUSHING→DONE
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  circle SocialCircle?  @relation(fields: [circleId], references: [id], onDelete: SetNull)
+  guests ActivityGuest[]
+  interactions ActivityInteraction[]
+
+  @@index([ownerId, ownerType])
+  @@index([circleId])
+  @@index([status])
+}
+
+/// 活动宾客：活动维度的专属信息与状态；基础身份从 User/CircleMember/GuestRecord 复用
+model ActivityGuest {
+  id                 String    @id @default(cuid())
+  activityId         String    @map("activity_id")
+  recordId           String?   @map("record_id")     // → GuestRecord.id，组织者导入字段真值
+  circleMemberId     String?   @map("circle_member_id") // → CircleMember.id，复用圈内称谓/关系
+  userId             String?   @map("user_id")       // 命中的平台账户；预备用户为 null
+  inviteCode         String    @unique @map("invite_code") // 专属请柬唯一凭证
+  guestName          String    @map("guest_name")    // 冗余姓名（按 type 从记录级名称汇总）
+  phoneEnc           String?   @map("phone_enc")     // 手机号密文，不明文落库
+  wxOpenid           String?   @map("wx_openid")     // 小程序 AppID 下 OpenID（与 User.wxOpenid 不同源）
+  unionid            String?   @map("unionid")       // 开放平台关联键
+  provisionalProfile Json?     @map("provisional_profile") // 预备用户采集信息快照
+  subscribeAuth      Boolean   @default(false) @map("subscribe_auth")
+  subscribeTplId     String?   @map("subscribe_tpl_id")
+  subscribeGrantedAt DateTime? @map("subscribe_granted_at")
+  pushStatus         String    @default("PENDING") @map("push_status") // PENDING | SENT | FAILED | SKIPPED
+  pushedAt           DateTime? @map("pushed_at")
+  firstViewedAt      DateTime? @map("first_viewed_at") // 空即未查看；写入幂等
+  rsvpSubmitted      Boolean   @default(false) @map("rsvp_submitted")
+  rsvpAt             DateTime? @map("rsvp_at")
+  rsvpData           Json?     @map("rsvp_data")            // {attend, companions, note, ext_*}
+  joinedCircleAt     DateTime? @map("joined_circle_at")
+  tableNo            String?   @map("table_no")        // 桌席号，活动专属
+  remark             String?  @map("remark")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  activity InvitationActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+  @@index([userId])
+  @@index([pushStatus])
+}
+
+/// 互动行为：祝福 / 礼金 / 签到（Phase 3 上线，模型先就位避免后续迁移）
+model ActivityInteraction {
+  id          String   @id @default(cuid())
+  activityId  String   @map("activity_id")
+  guestId     String?  @map("guest_id")  // → ActivityGuest.id，互动优先挂宾客
+  userId      String?  @map("user_id")
+  type        String                       // BLESSING | GIFT | CHECKIN
+  content     String?
+  amountCents Int?     @map("amount_cents") // 金额一律以分存整数
+  isAnonymous Boolean  @default(false) @map("is_anonymous")
+  replyRemark String?  @map("reply_remark")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  activity InvitationActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+  @@index([guestId])
+}

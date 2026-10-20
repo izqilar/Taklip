@@ -34,6 +34,7 @@ import { useLayer } from '../providers/layerContext';
 import { DesignGalleryCard, type DesignActionCaps } from '@h5design/ui';
 import { WorkPreviewModal, type WorkPreviewWork } from '../components/user/WorkPreviewModal';
 import { WorkShareLinks } from '../components/user/WorkShareLinks';
+import { FrozenEditPromptDialog } from '../components/FrozenEditPromptDialog';
 import type { WorkExportTarget } from '../components/user/WorkExportDialog';
 
 // 导出对话框：与编辑器顶栏「导出」同一个内核弹窗（内含 Konva/GSAP，必须懒加载）
@@ -370,6 +371,45 @@ export const WorksList = () => {
   const [tick, setTick] = useState(0);
   // 预览 / 发布后分享弹窗（提升到此级，便于发布成功后自动弹出含二维码的预览）
   const [previewFor, setPreviewFor] = useState<WorkPreviewWork | null>(null);
+  // 批量生成期作品「编辑提示」对话框（编辑 / 创建副本 / 取消）
+  const [frozenEditFor, setFrozenEditFor] = useState<{ id: string; name: string } | null>(null);
+  const [copying, setCopying] = useState(false);
+
+  /**
+   * 点击「编辑」：冻结期作品**不跳转**，先弹编辑提示对话框；
+   * 普通作品维持原行为直接进入画布编辑器。
+   */
+  const handleEditWork = useCallback(
+    (r: any) => {
+      if (r?.frozen) {
+        setFrozenEditFor({ id: r.id, name: r.name ?? '' });
+        return;
+      }
+      nav(`/sp/works/${r.id}/editor`);
+    },
+    [nav],
+  );
+
+  /** 对话框「创建副本」：POST provider/works/:id/copy（subject 自动注入）→ 进入新副本编辑器 */
+  const handleCreateCopy = useCallback(async () => {
+    if (!frozenEditFor || copying) return;
+    setCopying(true);
+    try {
+      const res: any = await dataProvider.custom!({
+        url: `provider/works/${frozenEditFor.id}/copy`,
+        method: 'post',
+      });
+      const created = res?.data?.data ?? res?.data;
+      const newId = created?.id;
+      if (!newId) throw new Error('创建副本未返回 id');
+      setFrozenEditFor(null);
+      nav(`/sp/works/${newId}/editor`);
+    } catch (e: any) {
+      message.error(e?.response?.data?.message || e?.message || '创建副本失败');
+    } finally {
+      setCopying(false);
+    }
+  }, [frozenEditFor, copying, nav]);
 
   // 新建空白作品：复用 web 端项目创建端点（同一后端、同一 JWT），归属当前服务商
   const handleCreateWork = useCallback(async () => {
@@ -448,7 +488,7 @@ export const WorksList = () => {
           <TemplateCard
             r={r}
             onDetail={() => nav(`/sp/works/${r.id}`)}
-            onEdit={() => nav(`/sp/works/${r.id}/editor`)}
+            onEdit={() => handleEditWork(r)}
             onDelete={() => handleDeleteWork(r.id)}
             onUpgrade={() => nav(`/sp/works/${r.id}/upgrade`)}
             onPublish={() => handlePublishWork(r)}
@@ -457,6 +497,21 @@ export const WorksList = () => {
         )}
       />
       {previewFor && <WorkPreviewModal work={previewFor} onClose={() => setPreviewFor(null)} />}
+      {/* 批量生成期作品「编辑提示」对话框：编辑 / 创建副本 / 取消（固定文案） */}
+      {frozenEditFor && (
+        <FrozenEditPromptDialog
+          open
+          title={frozenEditFor.name}
+          copying={copying}
+          onEdit={() => {
+            const id = frozenEditFor.id;
+            setFrozenEditFor(null);
+            nav(`/sp/works/${id}/editor`);
+          }}
+          onCreateCopy={() => void handleCreateCopy()}
+          onCancel={() => setFrozenEditFor(null)}
+        />
+      )}
     </>
   );
 };

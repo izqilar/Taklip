@@ -155,7 +155,7 @@ export type VariableFitMode = 'clip' | 'shrink' | 'wrap';
  * 取值链（严格有序）：映射后字段值 → `fallback` → 称谓性别推断(仅 guest_title) → 空（→ D2 隐藏）。
  */
 export interface ElementBinding {
-  /** 稳定变量 key（如 guest_name / guest_title / unit / table_no / ext_session） */
+  /** 稳定变量 key（如 guest_name / guest_title / work_unit / table_no / ext_session） */
   key: string;
   /**
    * 设计态样例值（编辑器画布 / 模板选择预览 / 缩略图用）。

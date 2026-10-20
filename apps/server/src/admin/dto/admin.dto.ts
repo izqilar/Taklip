@@ -134,6 +134,10 @@ export class CreatePlaceholderDto {
   @IsOptional()
   @IsIn(['visible', 'hidden'])
   status?: PlaceholderStatus;
+  /** 序号：不传则追加到末尾；传入则按「插入式」重排（原位置及之后依次后移） */
+  @IsOptional()
+  @IsInt()
+  sortOrder?: number;
 }
 
 /** 编辑占位符（全部字段可选，前端只传变化项；key 不可改）。 */
@@ -159,4 +163,8 @@ export class UpdatePlaceholderDto {
   @IsOptional()
   @IsIn(['visible', 'hidden'])
   status?: PlaceholderStatus;
+  /** 序号：改动即触发「插入式」重排（B 改为 3 → B 落第 3 位，原第 3 位及其后依次后移） */
+  @IsOptional()
+  @IsInt()
+  sortOrder?: number;
 }

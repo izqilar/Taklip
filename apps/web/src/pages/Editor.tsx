@@ -38,8 +38,18 @@ export default function Editor() {
         const detail = await api.getProject(projectId);
         if (cancelled) return;
 
+        // 冻结期作品**允许直接进入编辑**（产品决策）：批量生成期的编辑风险
+        // （不改占位符 key 则重渲映射仍有效）已由作品列表「编辑提示」对话框警示，
+        // 用户经「编辑」确认后才到达本页；保存/发布闸门已同步放宽。
         if (detail.schema) {
-          loadProject(detail.schema as Project, String(detail.id));
+          // title 保真：早期作品 schema 内无 title 字段（title 只在 Project 列）。
+          // 直接用 schema 会让 project.title 为 undefined，保存时 PUT title:undefined
+          // 会先把库里的真实标题冲掉。这里用列值预填，编辑器保存时原样写回。
+          const schemaWithTitle = {
+            ...(detail.schema as Project),
+            title: (detail.schema as Project).title ?? detail.title ?? '',
+          };
+          loadProject(schemaWithTitle, String(detail.id));
         } else {
           newProject();
         }

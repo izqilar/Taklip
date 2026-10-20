@@ -4,6 +4,8 @@
  */
 
 import type { BackgroundMusic, GuestFieldDef } from '@h5design/core';
+/** 社交圈视图类型（回收站 helper 的返回类型；纯类型依赖，运行时零引用） */
+import type { CircleView, RecycleCircleItem } from '../user/socialCircleParts';
 
 /**
  * 身份漂移守卫（静态引入安全：它对 client 只有「类型依赖」，运行时不反向引用，
@@ -118,6 +120,9 @@ export interface ProjectListItem {
   publishCode?: string | null;
   /** 完整作品 Schema（用于仪表盘缩略图渲染第一页） */
   schema: unknown;
+  /** 批量生成期冻结标记：已被非 DRAFT 批量任务绑定为模板。
+   *  列表据此在「编辑」时先弹编辑提示对话框（编辑 / 创建副本 / 取消）。 */
+  frozen?: boolean;
 }
 
 export interface ProjectDetail extends ProjectListItem {
@@ -838,6 +843,14 @@ export const api = {
       body: JSON.stringify({ title, templateId }),
     }),
 
+  /**
+   * 创建副本：基于源作品当前有效内容（草稿优先）生成一件全新独立作品。
+   * 冻结期作品「创建副本」按钮走此接口；返回的新作品未绑定任何批量任务，
+   * 可正常编辑/保存/发布。标题由服务端加「副本」后缀。
+   */
+  copyProject: (id: string) =>
+    request<ProjectDetail>(`/api/projects/${id}/copy`, { method: 'POST' }),
+
   updateProject: (
     id: string,
     data: { title?: string; schema?: unknown; status?: string; snapshot?: boolean },
@@ -1292,6 +1305,24 @@ export const api = {
     regionPath?: string;
   }) => request<MessageRow>('/api/messages', { method: 'POST', body: JSON.stringify(payload) }),
 };
+
+// ── 社交圈回收站（用户端「回收站」页，2026-10-20；与管理总台同规则：软删入站 / 站内恢复 / 站内彻底删除）──
+
+/**
+ * 回收站列表（圈主视角）：软删的社交圈连同圈内成员名单（phone 已脱敏）一并下发。
+ * 注意：软删圈在 GET /api/social-circles/:id 会 404，详情接口不可用，
+ * 回收站页只能依赖本端点拿全部数据（含成员名单）。
+ */
+export const listRecycleCircles = () =>
+  request<{ items: RecycleCircleItem[] }>('/api/social-circles/recycle-bin');
+
+/** 恢复软删社交圈（deletedAt 清空，成员名单随之回归可见） */
+export const restoreCircle = (id: string) =>
+  request<{ circle: CircleView }>(`/api/social-circles/${id}/restore`, { method: 'POST' });
+
+/** 彻底删除（物理删除，不可恢复；连同全部成员名单一并清除） */
+export const purgeCircle = (id: string) =>
+  request<{ id: string; purged: true }>(`/api/social-circles/${id}/permanent`, { method: 'DELETE' });
 
 /** 服务商看板（/api/provider/dashboard 响应） */
 export interface ProviderDashboard {

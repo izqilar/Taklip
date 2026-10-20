@@ -67,6 +67,14 @@ const UserGuestListEditor = lazy(() => import('./user/GuestListEditor'));
 const UserInvitationJobs = lazy(() => import('./user/InvitationJobs'));
 // 模板字段设计（§16.4 入口 A：批量请柬分组，与 admin 共用 @h5design/ui 组件）
 const WebTemplateFieldDesign = lazy(() => import('./user/TemplateFieldDesignPage'));
+// 社交圈体系（2026-10-19）：我的社交圈 / 创建社交圈 / 圈详情名单页 / 发起活动 / 活动详情
+const UserSocialCircles = lazy(() => import('./user/SocialCircles'));
+const UserNewSocialCircle = lazy(() => import('./user/NewSocialCircle'));
+const UserSocialCircleDetail = lazy(() => import('./user/SocialCircleDetail'));
+const UserNewSocialActivity = lazy(() => import('./user/NewSocialActivity'));
+const UserSocialActivityDetail = lazy(() => import('./user/SocialActivityDetail'));
+// 回收站（2026-10-20）：查看/恢复已删除社交圈、查看隐藏成员名单、彻底删除
+const UserRecycle = lazy(() => import('./user/Recycle'));
 const UserUpgrade = lazy(() => import('./user/Upgrade'));
 const NoticeDetailPage = lazy(() => import('./user/NoticeDetailPage'));
 const NoticeFillPage = lazy(() => import('./user/NoticeFillPage'));
@@ -145,6 +153,13 @@ export default function App() {
             <Route path="invitations/lists/:listId" element={<UserGuestListEditor />} />
             <Route path="invitations/jobs" element={<UserInvitationJobs />} />
             <Route path="invitations/fields" element={<WebTemplateFieldDesign />} />
+            {/* 社交圈体系：列表 / 创建 / 详情名单页 / 发起活动 / 活动详情 */}
+            <Route path="social-circles" element={<UserSocialCircles />} />
+            <Route path="social-circles/new" element={<UserNewSocialCircle />} />
+            <Route path="social-circles/:circleId" element={<UserSocialCircleDetail />} />
+            <Route path="social-circles/:circleId/activities/new" element={<UserNewSocialActivity />} />
+            <Route path="social-activities/:activityId" element={<UserSocialActivityDetail />} />
+            <Route path="recycle" element={<UserRecycle />} />
             <Route path="upgrade" element={<UserUpgrade />} />
             {/* 入驻申请：加入团队 / 资格升级双隧道入口 */}
             <Route path="apply" element={<UserApply />} />

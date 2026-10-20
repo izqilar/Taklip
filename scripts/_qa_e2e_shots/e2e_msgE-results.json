@@ -1,0 +1,20 @@
+[
+  {
+    "id": "E-web",
+    "name": "视图1 脚本异常",
+    "pass": false,
+    "detail": "locator.check: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('label:has(input[name=\"invitation-pair-record\"]):has-text(\"cmv20261012002343\") input')\u001b[22m\n"
+  },
+  {
+    "id": "E-admin",
+    "name": "视图2 脚本异常",
+    "pass": false,
+    "detail": "locator.click: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('div[data-menu]').filter({ hasText: '请柬批量生成' }).first()\u001b[22m\n"
+  },
+  {
+    "id": "E-sp",
+    "name": "视图3 脚本异常",
+    "pass": false,
+    "detail": "locator.click: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('div[data-menu]').filter({ hasText: '请柬批量生成' }).first()\u001b[22m\n"
+  }
+]

@@ -48,7 +48,8 @@ export const GUEST_FIELD_DEFS: readonly GuestFieldDef[] = [
     example: '',
   },
   { key: 'gender', label: '性别', type: 'enum', required: false, values: ['M', 'F', 'U'], example: 'M' },
-  { key: 'unit', label: '单位', type: 'string', required: false, maxLen: 50, example: '新疆大学' },
+  // 2026-10-20 语义清晰化：unit → work_unit（工作单位）；address key 不变、展示名改「家庭住址」
+  { key: 'work_unit', label: '工作单位', type: 'string', required: false, maxLen: 50, example: '新疆大学' },
   { key: 'table_no', label: '桌号', type: 'string', required: false, maxLen: 10, example: '8' },
   {
     key: 'phone',
@@ -58,8 +59,11 @@ export const GUEST_FIELD_DEFS: readonly GuestFieldDef[] = [
     pattern: '^1[3-9]\\d{9}$',
     example: '13900001001',
   },
-  { key: 'address', label: '地址', type: 'string', required: false, maxLen: 100, example: '' },
+  { key: 'address', label: '家庭住址', type: 'string', required: false, maxLen: 100, example: '' },
   { key: 'remark', label: '备注', type: 'string', required: false, maxLen: 100, example: '' },
+  // —— 扩展联系方式（2026-10-19 社交圈体系）：可选列，默认在名单页关闭 ——
+  { key: 'wechat', label: '微信号', type: 'string', required: false, maxLen: 40, example: '' },
+  { key: 'qq', label: 'QQ 号', type: 'string', required: false, maxLen: 20, example: '' },
 ] as const;
 
 /** key → 定义 的索引 */
@@ -265,4 +269,82 @@ export function inferTitle(data: GuestData | null | undefined): string {
   if (g === 'M') return '先生';
   if (g === 'F') return '女士';
   return '';
+}
+
+/* ───────────────────────────────────────────────────────────────
+ * 名称字段三层约定（2026-10-19，按活动 type 分层）
+ *
+ *   活动级（batch 常量）      groom_name / bride_name   新人（结婚当事人）名义，仅婚礼活动
+ *   记录级（GuestRecord.data）guest_name                非婚礼嘉宾姓名，必填
+ *   记录级（GuestRecord.data）husband_name / wife_name  婚礼嘉宾夫妻/伴侣，婚礼专用
+ *
+ * 婚礼模板的 columnDefs 首列可以是 husband_name / wife_name
+ * （`toColumnDefs` / `deriveColumnsFromRecords` 已支持「首列非 guest_name」）。
+ * ─────────────────────────────────────────────────────────────── */
+
+/** 非婚礼嘉宾（记录级）标准键 */
+export const GUEST_NAME_KEY = 'guest_name';
+/** 婚礼嘉宾（记录级）夫妻/伴侣标准键 */
+export const HUSBAND_NAME_KEY = 'husband_name';
+export const WIFE_NAME_KEY = 'wife_name';
+/** 新人（活动级 batch 常量）键，仅婚礼活动出现 */
+export const GROOM_NAME_KEY = 'groom_name';
+export const BRIDE_NAME_KEY = 'bride_name';
+
+/** 是否为婚礼活动（大小写不敏感；缺省按非婚礼处理） */
+export function isWeddingActivity(type: string | null | undefined): boolean {
+  return (type ?? '').toUpperCase() === 'WEDDING';
+}
+
+const nonEmptyField = (data: GuestData | null | undefined, key: string): boolean =>
+  typeof data?.[key] === 'string' && (data[key] as string).trim() !== '';
+
+/**
+ * 按活动类型校验「记录级嘉宾姓名」。
+ * - 非婚礼：`guest_name` 必须非空（姓名必填）；
+ * - 婚礼：`guest_name` 可空，但 `husband_name` / `wife_name` 至少其一非空。
+ *
+ * 放 `packages/core` 供服务端导入校验 / 在线编辑保存 / 前端表单三端共用，
+ * 避免各写一版导致口径漂移。
+ */
+export function validateGuestNameByType(
+  data: GuestData | null | undefined,
+  activityType: string | null | undefined,
+): GuestFieldError[] {
+  if (isWeddingActivity(activityType)) {
+    if (!nonEmptyField(data, HUSBAND_NAME_KEY) && !nonEmptyField(data, WIFE_NAME_KEY)) {
+      return [
+        { field: HUSBAND_NAME_KEY, message: '婚礼请柬须填写丈夫或夫人姓名至少一项（husband_name / wife_name）' },
+      ];
+    }
+    return [];
+  }
+  if (!nonEmptyField(data, GUEST_NAME_KEY)) {
+    return [{ field: GUEST_NAME_KEY, message: '姓名必填' }];
+  }
+  return [];
+}
+
+/**
+ * 汇总展示用宾客姓名（无 record 时的冗余展示 / 检索）：
+ * - 非婚礼取 `guest_name`；
+ * - 婚礼取 `husband_name` / `wife_name` 拼接（单填一方取该方，两者皆空回落 `guest_name`）。
+ */
+export function displayGuestName(
+  data: GuestData | null | undefined,
+  activityType: string | null | undefined,
+): string {
+  if (!data) return '';
+  const v = (k: string): string => {
+    const raw = data[k];
+    return typeof raw === 'string' ? raw.trim() : '';
+  };
+  if (isWeddingActivity(activityType)) {
+    const h = v(HUSBAND_NAME_KEY);
+    const w = v(WIFE_NAME_KEY);
+    if (h && w) return `${h} ${w}`;
+    if (h || w) return h || w;
+    return v(GUEST_NAME_KEY);
+  }
+  return v(GUEST_NAME_KEY);
 }

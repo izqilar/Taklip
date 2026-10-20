@@ -12,6 +12,7 @@ export * from './money';
 export * from './staff-roles';
 // 批量请柬：名单字段定义（前后端单一真值）+ 个性化引擎（纯函数，服务端/浏览器共用）
 export * from './guest-fields';
+export * from './collect-fields';
 export * from './personalize';
 export * from './textFit';
 

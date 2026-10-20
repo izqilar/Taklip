@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EditorApp, useEditorStore } from '@h5design/editor';
+import type { Project } from '@h5design/core';
 import { registerEditorServices } from '../../editorServices';
 import { withSubject } from '../../providers/dataProvider';
 import { API_URL, authHeaders } from '../../utility';
@@ -68,9 +69,11 @@ export const SPTemplateEditor = () => {
       // 竞态守卫：A→B 快速切换时，若 A 的响应晚于 B 返回，必须丢弃，
       // 否则会把 A 的内容写进画布（而 projectId 已是 B）→ 跨记录串号。
       if (loadedIdRef.current !== id) return;
-      const initial =
-        tpl.draftSchema && typeof tpl.draftSchema === 'object' ? tpl.draftSchema : tpl.schema;
-      loadProject(initial, String(id));
+      const initial = tpl.draftSchema && typeof tpl.draftSchema === 'object' ? tpl.draftSchema : tpl.schema;
+      // title 保真：模板 schema 内可能无 title 字段（名称只在 Template.name 列）。
+      // 用模板名预填，避免 project.title 为 undefined 时 SettingsPanel 白屏，
+      // 也避免保存草稿时把空 title 写回（2026-10-18 修复）。
+      loadProject({ ...(initial as object), title: (initial as { title?: string })?.title ?? tpl.name ?? '' } as Project, String(id));
       const newMeta: TplMeta = {
         name: tpl.name,
         liveVersion: tpl.liveVersion ?? 1,

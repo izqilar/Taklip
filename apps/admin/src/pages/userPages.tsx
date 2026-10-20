@@ -13,6 +13,7 @@ import { HomeSkeleton } from '../components/ui/HomeSkeleton';
 import { StatusTag } from '../components/common/StatusTag';
 import { EvalModal, type EvalTarget } from '../components/user/EvalModal';
 import { WorkPreviewModal } from '../components/user/WorkPreviewModal';
+import { FrozenEditPromptDialog } from '../components/FrozenEditPromptDialog';
 import { AdjustUserModal, TIERS, TIER_PERKS, tierKeyOf, vipLevelOf } from '../components/user/AdjustUserModal';
 import { useLayer } from '../providers/layerContext';
 import { t } from '../i18n/t';
@@ -1300,6 +1301,44 @@ export const UserWorks = () => {
   );
   // 作品详情抽屉：复用 S1 抽取的 WorkDetailPanel（元数据 + 审计留痕）
   const [detailId, setDetailId] = useState<string | null>(null);
+  // 批量生成期作品「编辑提示」对话框（编辑 / 创建副本 / 取消）
+  const [frozenEditFor, setFrozenEditFor] = useState<{ id: string; title: string } | null>(null);
+  const [copying, setCopying] = useState(false);
+
+  /** 点击「编辑」：冻结期作品**不跳转**，先弹编辑提示对话框；普通作品直接进编辑器 */
+  const handleEditWork = (w: any) => {
+    if (w?.frozen) {
+      setFrozenEditFor({ id: w.id, title: w.title ?? '' });
+      return;
+    }
+    navigate(`/sp/works/${w.id}/editor`);
+  };
+
+  /**
+   * 对话框「创建副本」：监督镜像（ADMIN/AGENT 选定对象）经 ?subject=uid 代该用户复制，
+   * 自助视角（uid 为空）复制本人作品。副本归属源作品所有者，不继承批量绑定。
+   */
+  const handleCreateCopy = async () => {
+    if (!frozenEditFor || copying) return;
+    setCopying(true);
+    try {
+      const res = await fetch(
+        `${API_URL}/provider/works/${frozenEditFor.id}/copy${uid ? `?subject=${uid}` : ''}`,
+        { method: 'POST', headers: authHeaders() },
+      );
+      if (!res.ok) throw new Error('创建副本失败');
+      const body = await res.json();
+      const created = body?.data ?? body;
+      const newId = created?.id;
+      if (!newId) throw new Error('创建副本未返回 id');
+      setFrozenEditFor(null);
+      navigate(`/sp/works/${newId}/editor`);
+    } catch (e: any) {
+      message.error(e?.message || '创建副本失败');
+    } finally {
+      setCopying(false);
+    }
+  };
 
   // 取消发布：与 web 端「我的作品」行为对齐（方案 A draft/live）。
   // 监督镜像（admin 选定对象）通过 subject=uid 代该用户操作；自助视角 uid 为空则操作本人。
@@ -1392,7 +1431,7 @@ export const UserWorks = () => {
               w={w}
               readonly={readonly}
               onPreview={() => setPreviewWork(w)}
-              onEdit={() => navigate(`/sp/works/${w.id}/editor`)}
+              onEdit={() => handleEditWork(w)}
               onExport={() =>
                 setExportFor({ id: w.id, title: w.title || '未命名作品', schema: w.schema })
               }
@@ -1402,6 +1441,22 @@ export const UserWorks = () => {
             />
           ))}
         </div>
+      )}
+
+      {/* 批量生成期作品「编辑提示」对话框：编辑 / 创建副本 / 取消（固定文案） */}
+      {frozenEditFor && (
+        <FrozenEditPromptDialog
+          open
+          title={frozenEditFor.title}
+          copying={copying}
+          onEdit={() => {
+            const id = frozenEditFor.id;
+            setFrozenEditFor(null);
+            navigate(`/sp/works/${id}/editor`);
+          }}
+          onCreateCopy={() => void handleCreateCopy()}
+          onCancel={() => setFrozenEditFor(null)}
+        />
       )}
 
       {/* 作品预览弹窗：对标 web 端模板库预览（多页渲染 + 动画重播） */}

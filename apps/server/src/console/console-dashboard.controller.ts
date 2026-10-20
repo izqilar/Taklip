@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Query, Param, Body, Req, UseGuards, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Query, Param, Body, Req, UseGuards, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -574,6 +574,10 @@ export class ConsoleDashboardController {
    * 编辑器「只绑定、不创建」。任何已登录角色都可读注册表，可按 scope/type 预过滤，
    * 仅返回 status=visible 的条目（hidden 不向编辑器提供，避免绑定已下架占位符）。
    * 底层仍映射 binding.key，渲染内核零改动。
+   *
+   * ⚠️ scope/type 非法值一律 400，不静默返回空列表：曾因前端把 `?scope=record?subject=x`
+   *    的双问号整体当作 scope 值，服务端返回 200 + items:[]，表现为误导性的「暂无字段」空态，
+   *    极难自查（2026-10-20 事故）。宁可显式报错，不要静默空数据。
    */
   @Get('placeholders')
   @Roles('ADMIN', 'AGENT', 'SERVICE_PROVIDER', 'USER')
@@ -583,11 +587,18 @@ export class ConsoleDashboardController {
     @Query('type') type?: string,
   ) {
     const where: Record<string, unknown> = { status: 'visible' };
+    if (scope !== undefined && !['record', 'batch'].includes(scope)) {
+      throw new BadRequestException({ code: 'INVALID_PARAMS', message: `scope 必须是 record 或 batch，收到：${scope.slice(0, 40)}` });
+    }
     if (scope) where.scope = scope;
+    if (type !== undefined && !['text', 'image', 'datetime', 'address'].includes(type)) {
+      throw new BadRequestException({ code: 'INVALID_PARAMS', message: `type 必须是 text/image/datetime/address，收到：${type.slice(0, 40)}` });
+    }
     if (type) where.type = type;
     const items = await this.prisma.placeholderRegistry.findMany({
       where: where as any,
-      orderBy: { createdAt: 'asc' },
+      // 与运营端列表同源：按运营端维护的序号展示（编辑器绑定下拉的顺序即此序）
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
     return { items, total: items.length };
   }

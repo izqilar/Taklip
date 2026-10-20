@@ -74,33 +74,77 @@ async function main() {
     },
   });
 
-  // ── 占位符注册表种子（v2 占位符管理 §8）：把标准名单字段登记为 legacy 项。
-  // 真值源仍是 packages/core/src/guest-fields.ts 的 GUEST_FIELD_DEFS；此处仅做展示/回落登记，
-  // key 不变（guest_name…），scope=record（名单字段型），type=text，legacy=true（不可删）。
-  const guestFieldDefs: { key: string; label: string; required: boolean }[] = [
-    { key: 'guest_name', label: '姓名', required: true },
-    { key: 'guest_title', label: '称谓', required: false },
-    { key: 'gender', label: '性别', required: false },
-    { key: 'unit', label: '单位', required: false },
-    { key: 'table_no', label: '桌号', required: false },
-    { key: 'phone', label: '手机号', required: false },
-    { key: 'address', label: '地址', required: false },
-    { key: 'remark', label: '备注', required: false },
+  // ── 占位符注册表种子（字段架构重构 · 附录 A 权威字段全量表）──
+  // 唯一权威来源：docs/字段架构重构-标准化落地开发规范.md §附录 A（2026-10-20 已把运营端补录的
+  // activity_photo / relationship 一并固化，全库 23 条均为系统默认）。
+  // 两类（A1 record 名单字段型 / A2 batch 活动常量型）；ext_* 为自定义字段通配前缀，不登记为具体行。
+  // 全部固化为系统默认（legacy=true, source=SYSTEM，不可删）。
+  // 旧合并字段 couple_names（由 groom_bride 改名）已被 附录 A 的 groom_name/bride_name 取代，移出系统默认集。
+  // 序号（sortOrder）：仅在新库 create 时按下列顺序授予 1..N；已存在的记录**不覆盖**运营端调整过的序号。
+  const AUTHORITATIVE_PLACEHOLDERS: {
+    key: string;
+    label: string;
+    scope: 'record' | 'batch';
+    type: string;
+    required: boolean;
+  }[] = [
+    // —— A1 record 型（记录行字段，GuestRecord.data 映射键）——
+    { key: 'guest_name', label: '姓名', scope: 'record', type: 'text', required: true },
+    { key: 'guest_title', label: '称谓', scope: 'record', type: 'text', required: false },
+    { key: 'gender', label: '性别', scope: 'record', type: 'text', required: false },
+    // 2026-10-20 语义清晰化：unit → work_unit；address 仅展示名改「家庭住址」，key 不变
+    { key: 'work_unit', label: '工作单位', scope: 'record', type: 'text', required: false },
+    { key: 'table_no', label: '桌号', scope: 'record', type: 'text', required: false },
+    { key: 'phone', label: '手机号', scope: 'record', type: 'text', required: false },
+    { key: 'address', label: '家庭住址', scope: 'record', type: 'address', required: false },
+    { key: 'remark', label: '备注', scope: 'record', type: 'text', required: false },
+    { key: 'husband_name', label: '丈夫姓名', scope: 'record', type: 'text', required: false },
+    { key: 'wife_name', label: '夫人姓名', scope: 'record', type: 'text', required: false },
+    { key: 'wechat', label: '微信号', scope: 'record', type: 'text', required: false },
+    { key: 'qq', label: 'QQ号', scope: 'record', type: 'text', required: false },
+    // —— A2 batch 型（常量行字段，活动级常量，生成期合并进 record.data）——
+    { key: 'bride_name', label: '新娘姓名', scope: 'batch', type: 'text', required: false },
+    { key: 'groom_name', label: '新郎姓名', scope: 'batch', type: 'text', required: false },
+    { key: 'activity_title', label: '活动标题', scope: 'batch', type: 'text', required: false },
+    { key: 'venue_name', label: '场地名称', scope: 'batch', type: 'text', required: false },
+    { key: 'venue_address', label: '场地详址', scope: 'batch', type: 'address', required: false },
+    { key: 'activity_date', label: '活动日期', scope: 'batch', type: 'datetime', required: false },
+    { key: 'banquet_at', label: '宴席时间', scope: 'batch', type: 'datetime', required: false },
+    { key: 'ceremony_at', label: '仪式时间', scope: 'batch', type: 'datetime', required: false },
+    { key: 'host_name', label: '主办方署名', scope: 'batch', type: 'text', required: false },
+    { key: 'activity_photo', label: '活动图片', scope: 'batch', type: 'image', required: false },
+    { key: 'relationship', label: '关系', scope: 'batch', type: 'text', required: false },
   ];
-  for (const f of guestFieldDefs) {
+
+  // 旧合并字段 couple_names（groom_bride 改名而来）已被 附录 A 的 groom_name/bride_name 取代。
+  // wedding_date 为旧版设计残留（附录 A 不含，未被任何代码引用），一并移除以完成"完整替换"。
+  await prisma.placeholderRegistry.deleteMany({ where: { key: { in: ['couple_names', 'wedding_date'] } } });
+
+  for (const [idx, f] of AUTHORITATIVE_PLACEHOLDERS.entries()) {
     await prisma.placeholderRegistry.upsert({
       where: { key: f.key },
-      update: {},
-      create: {
-        key: f.key,
-        type: 'text',
+      update: {
         label: f.label,
-        hint: '',
-        defaultValue: '',
-        scope: 'record',
+        type: f.type,
+        scope: f.scope,
         requiredDef: f.required,
         status: 'visible',
         legacy: true,
+        source: 'SYSTEM',
+        // 注意：不覆盖 sortOrder —— 序号是运营端可维护的展示序，重跑 seed 不应打乱
+      },
+      create: {
+        key: f.key,
+        type: f.type,
+        label: f.label,
+        hint: '',
+        defaultValue: '',
+        scope: f.scope,
+        requiredDef: f.required,
+        status: 'visible',
+        legacy: true,
+        source: 'SYSTEM',
+        sortOrder: idx + 1,
       },
     });
   }
@@ -108,7 +152,7 @@ async function main() {
   // 系统默认诚邀名单模板（婚礼 / 通用），幂等 upsert by id（ownerType=SYSTEM, isSystem=true）
   await seedGuestTemplates(prisma);
 
-  console.log('✅ Seed 完成：dev_user_001 / dev_provider_001 / dev_admin_001 / dev_user_004 已就绪；占位符注册表 legacy 字段已登记；系统默认模板已播种');
+  console.log('✅ Seed 完成：dev_user_001 / dev_provider_001 / dev_admin_001 / dev_user_004 已就绪；占位符注册表已按附录 A 固化 23 个系统默认字段（记录行 12 + 常量行 11，含 activity_photo / relationship；unit 已更名为 work_unit，couple_names 已移除）；系统默认模板已播种');
 }
 
 main()

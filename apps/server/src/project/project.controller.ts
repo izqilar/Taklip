@@ -63,6 +63,15 @@ export class ProjectController {
     return this.projectService.saveDraft(id, req.user.id, dto);
   }
 
+  /**
+   * 创建副本（「创建副本」按钮）：基于源作品当前有效内容生成一件全新独立作品。
+   * 冻结期作品的标准替代路径——原稿与其批量任务绑定不动，副本可随意编辑/发布。
+   */
+  @Post(':id/copy')
+  copy(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.projectService.copy(req.user.id, id);
+  }
+
   @Get(':id/versions')
   listVersions(@Param('id') id: string, @Req() req: AuthedRequest) {
     return this.projectService.listVersions(id, req.user.id);

@@ -122,6 +122,24 @@ const UserGuestLists = lazy(() =>
 const UserGuestListEditor = lazy(() =>
   import('./pages/user/UserGuestListEditor').then((m) => ({ default: m.default })),
 );
+// 用户视角 · 社交圈体系（2026-10-19）：我的社交圈 / 创建 / 详情名单页 / 发起活动 / 活动详情
+const UserSocialCircles = lazy(() =>
+  import('./pages/user/UserSocialCircles').then((m) => ({ default: m.default })),
+);
+const UserNewSocialCircle = lazy(() =>
+  import('./pages/user/UserNewSocialCircle').then((m) => ({ default: m.default })),
+);
+const UserSocialCircleDetail = lazy(() =>
+  import('./pages/user/UserSocialCircleDetail').then((m) => ({ default: m.default })),
+);
+const UserNewSocialActivity = lazy(() =>
+  import('./pages/user/UserNewSocialActivity').then((m) => ({ default: m.default })),
+);
+const UserSocialActivityDetail = lazy(() =>
+  import('./pages/user/UserSocialActivityDetail').then((m) => ({ default: m.default })),
+);
+// 用户视角 · 回收站（软删社交圈入站 / 恢复 / 彻底删除，与 web 端 Recycle.tsx 同规格）
+const UserRecycle = lazy(() => import('./pages/user/UserRecycle').then((m) => ({ default: m.default })));
 const ScheduleList = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.ScheduleList })));
 const TemplatesList = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.TemplatesList })));
 const WorksList = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.WorksList })));
@@ -132,6 +150,8 @@ const SPGuestListEditor = lazy(() => import('./pages/user/UserGuestListEditor').
 const SPInvitationBatch = lazy(() => import('./pages/spInvitationBatch').then((m) => ({ default: m.SPInvitationBatch })));
 const SPInvitationGroups = lazy(() => import('./pages/spInvitationGroups').then((m) => ({ default: m.SPInvitationGroups })));
 const SPInvitationGroupDetail = lazy(() => import('./pages/spInvitationGroups').then((m) => ({ default: m.SPInvitationGroupDetail })));
+// 服务商视角 · 回收站（UserRecycle 薄壳，作用域由 useLayer()/subject 决定）
+const SPRecycle = lazy(() => import('./pages/spRecycle').then((m) => ({ default: m.SPRecycle })));
 const SPTemplateFieldDesign = lazy(() => import('./pages/TemplateFieldDesignPage'));
 const UpgradePage = lazy(() => import('./pages/upgrade/UpgradePage').then((m) => ({ default: m.UpgradePage })));
 const SPContract = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPContract })));
@@ -427,6 +447,7 @@ export const App = () => (
                 <Route path="/sp/invitations/fields" element={<SPTemplateFieldDesign />} />
                 <Route path="/sp/invitations/groups" element={<SPInvitationGroups />} />
                 <Route path="/sp/invitations/groups/:id" element={<SPInvitationGroupDetail />} />
+                <Route path="/sp/recycle" element={<SPRecycle />} />
                 <Route path="/sp/upgrade" element={<UpgradePage kind="provider" />} />
                 <Route path="/sp/templates" element={<TemplatesList />} />
                 <Route path="/sp/templates/new" element={<SPTemplateDetail />} />
@@ -511,6 +532,13 @@ export const App = () => (
                 <Route path="/user/invitations/lists" element={<UserGuestLists />} />
                 <Route path="/user/invitations/lists/:id" element={<UserGuestListEditor />} />
                 <Route path="/user/invitations/jobs" element={<UserInvitationCenter />} />
+                {/* 社交圈体系：路由路径与 web 端逐一对齐 */}
+                <Route path="/user/social-circles" element={<UserSocialCircles />} />
+                <Route path="/user/social-circles/new" element={<UserNewSocialCircle />} />
+                <Route path="/user/social-circles/:id" element={<UserSocialCircleDetail />} />
+                <Route path="/user/social-circles/:id/activities/new" element={<UserNewSocialActivity />} />
+                <Route path="/user/social-activities/:activityId" element={<UserSocialActivityDetail />} />
+                <Route path="/user/recycle" element={<UserRecycle />} />
 
                 <Route path="*" element={<ErrorComponent />} />
               </Route>

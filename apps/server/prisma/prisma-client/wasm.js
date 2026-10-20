@@ -172,7 +172,13 @@ exports.Prisma.UserScalarFieldEnum = {
   agentTier: 'agentTier',
   providerTier: 'providerTier',
   tierScore: 'tierScore',
-  tierUpdatedAt: 'tierUpdatedAt'
+  tierUpdatedAt: 'tierUpdatedAt',
+  unionid: 'unionid',
+  memberLevel: 'memberLevel',
+  gender: 'gender',
+  contactAddress: 'contactAddress',
+  birthday: 'birthday',
+  formalizedAt: 'formalizedAt'
 };
 
 exports.Prisma.ProjectScalarFieldEnum = {
@@ -720,10 +726,12 @@ exports.Prisma.PlaceholderRegistryScalarFieldEnum = {
   id: 'id',
   key: 'key',
   type: 'type',
+  sortOrder: 'sortOrder',
   label: 'label',
   hint: 'hint',
   defaultValue: 'defaultValue',
   scope: 'scope',
+  source: 'source',
   requiredDef: 'requiredDef',
   status: 'status',
   legacy: 'legacy',
@@ -751,6 +759,119 @@ exports.Prisma.MarketingGroupMemberScalarFieldEnum = {
   label: 'label',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt'
+};
+
+exports.Prisma.SocialCircleScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  ownerType: 'ownerType',
+  orgId: 'orgId',
+  clientId: 'clientId',
+  name: 'name',
+  type: 'type',
+  description: 'description',
+  tags: 'tags',
+  visibility: 'visibility',
+  collectFieldDefs: 'collectFieldDefs',
+  archivedAt: 'archivedAt',
+  deletedAt: 'deletedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.CircleMemberScalarFieldEnum = {
+  id: 'id',
+  circleId: 'circleId',
+  userId: 'userId',
+  identity: 'identity',
+  memberName: 'memberName',
+  memberTitle: 'memberTitle',
+  relation: 'relation',
+  gender: 'gender',
+  phoneEnc: 'phoneEnc',
+  unit: 'unit',
+  wechat: 'wechat',
+  qq: 'qq',
+  address: 'address',
+  extra: 'extra',
+  isCreator: 'isCreator',
+  joinSource: 'joinSource',
+  remark: 'remark',
+  status: 'status',
+  joinedAt: 'joinedAt',
+  leftAt: 'leftAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.InvitationActivityScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  ownerType: 'ownerType',
+  orgId: 'orgId',
+  clientId: 'clientId',
+  circleId: 'circleId',
+  listId: 'listId',
+  templateId: 'templateId',
+  renderProjectId: 'renderProjectId',
+  title: 'title',
+  type: 'type',
+  groomName: 'groomName',
+  brideName: 'brideName',
+  activityDate: 'activityDate',
+  ceremonyAt: 'ceremonyAt',
+  banquetAt: 'banquetAt',
+  venueName: 'venueName',
+  venueAddress: 'venueAddress',
+  venueLat: 'venueLat',
+  venueLng: 'venueLng',
+  hostName: 'hostName',
+  collectFieldDefs: 'collectFieldDefs',
+  status: 'status',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ActivityGuestScalarFieldEnum = {
+  id: 'id',
+  activityId: 'activityId',
+  recordId: 'recordId',
+  circleMemberId: 'circleMemberId',
+  userId: 'userId',
+  inviteCode: 'inviteCode',
+  guestName: 'guestName',
+  phoneEnc: 'phoneEnc',
+  wxOpenid: 'wxOpenid',
+  unionid: 'unionid',
+  provisionalProfile: 'provisionalProfile',
+  subscribeAuth: 'subscribeAuth',
+  subscribeTplId: 'subscribeTplId',
+  subscribeGrantedAt: 'subscribeGrantedAt',
+  pushStatus: 'pushStatus',
+  pushedAt: 'pushedAt',
+  firstViewedAt: 'firstViewedAt',
+  rsvpSubmitted: 'rsvpSubmitted',
+  rsvpAt: 'rsvpAt',
+  rsvpData: 'rsvpData',
+  joinedCircleAt: 'joinedCircleAt',
+  tableNo: 'tableNo',
+  remark: 'remark',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ActivityInteractionScalarFieldEnum = {
+  id: 'id',
+  activityId: 'activityId',
+  guestId: 'guestId',
+  userId: 'userId',
+  type: 'type',
+  content: 'content',
+  amountCents: 'amountCents',
+  isAnonymous: 'isAnonymous',
+  replyRemark: 'replyRemark',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 };
 
 exports.Prisma.SortOrder = {
@@ -806,6 +927,11 @@ exports.UserStatus = exports.$Enums.UserStatus = {
   ACTIVE: 'ACTIVE',
   PENDING_RECHECK: 'PENDING_RECHECK',
   DISABLED: 'DISABLED'
+};
+
+exports.MemberLevel = exports.$Enums.MemberLevel = {
+  PROVISIONAL: 'PROVISIONAL',
+  FORMAL: 'FORMAL'
 };
 
 exports.ServiceRole = exports.$Enums.ServiceRole = {
@@ -905,7 +1031,12 @@ exports.Prisma.ModelName = {
   GuestTemplate: 'GuestTemplate',
   PlaceholderRegistry: 'PlaceholderRegistry',
   MarketingGroup: 'MarketingGroup',
-  MarketingGroupMember: 'MarketingGroupMember'
+  MarketingGroupMember: 'MarketingGroupMember',
+  SocialCircle: 'SocialCircle',
+  CircleMember: 'CircleMember',
+  InvitationActivity: 'InvitationActivity',
+  ActivityGuest: 'ActivityGuest',
+  ActivityInteraction: 'ActivityInteraction'
 };
 
 /**

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EditorApp, useEditorStore } from '@h5design/editor';
+import type { Project } from '@h5design/core';
 import { registerEditorServices } from '../../editorServices';
 import { withSubject } from '../../providers/dataProvider';
 import { API_URL, authHeaders } from '../../utility';
@@ -47,8 +48,14 @@ export const SPWorkEditor = () => {
       // 竞态守卫：A→B 快速切换时，若 A 的响应晚于 B 返回，必须丢弃，
       // 否则会把 A 的内容写进画布（而 projectId 已是 B）→ 又一次跨记录串号。
       if (loadedIdRef.current !== id) return;
+      // 冻结期作品**允许进入编辑**（产品决策）：列表页「编辑」已弹编辑提示对话框
+      // （编辑 / 创建副本 / 取消）警示「部分自动化内容可能会失效」，用户确认后才来此。
+      // 保存/发布同样放行（见服务端 saveWorkDraft / PublishService.publish 注释）。
       const schema = work.draftSchema && typeof work.draftSchema === 'object' ? work.draftSchema : work.schema;
-      loadProject(schema, String(id));
+      // title 保真：作品 schema 内可能无 title 字段（名称只在 Project.title 列）。
+      // 用作品名预填，避免 project.title 为 undefined 时 SettingsPanel 白屏，
+      // 也避免保存草稿时把空 title 写回（2026-10-18 修复）。
+      loadProject({ ...(schema as object), title: (schema as { title?: string })?.title ?? work.title ?? '' } as Project, String(id));
       const title = work.title || '';
       setWorkTitle(title);
       // 注入编辑器顶栏右侧
