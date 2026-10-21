@@ -239,9 +239,10 @@ export class SocialActivityService {
       include: { guests: { orderBy: { createdAt: 'asc' } }, _count: { select: { guests: true } } },
     });
     if (!a) throw err404();
+    const recordData = await this.recordDataMap(a.guests.map((g) => g.recordId));
     return {
       activity: this.toView(a),
-      guests: a.guests.map((g) => this.toGuestView(g)),
+      guests: a.guests.map((g) => this.toGuestView(g, a.type, recordData)),
     };
   }
 
@@ -577,7 +578,8 @@ export class SocialActivityService {
     const guests = await this.prisma.activityGuest.findMany({
       where: { activityId: id }, orderBy: { createdAt: 'asc' },
     });
-    return guests.map((g) => this.toGuestView(g));
+    const recordData = await this.recordDataMap(guests.map((g) => g.recordId));
+    return guests.map((g) => this.toGuestView(g, a.type, recordData));
   }
 
   /* ────────────────── P6 互动层（祝福墙 / 随礼记账） ────────────────── */
@@ -732,14 +734,44 @@ export class SocialActivityService {
     };
   }
 
-  private toGuestView(g: {
-    id: string; guestName: string; inviteCode: string; pushStatus: string; tableNo: string | null;
-    recordId: string | null; circleMemberId: string | null; userId: string | null;
-    firstViewedAt: Date | null; rsvpSubmitted: boolean;
-  }): GuestView {
+  /**
+   * 批量取名单行数据（recordId → GuestRecord.data）。
+   * ActivityGuest 与 GuestRecord 间无 Prisma 关系（仅标量 recordId），故按 id 集合一次查回，
+   * 供 toGuestView 做婚礼夫妇名权威重构，避免 N+1。
+   */
+  private async recordDataMap(recordIds: Array<string | null>): Promise<Map<string, unknown>> {
+    const ids = [...new Set(recordIds.filter((v): v is string => !!v))];
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.guestRecord.findMany({
+      where: { id: { in: ids } }, select: { id: true, data: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.data]));
+  }
+
+  /**
+   * 宾客视图。婚礼活动的夫妇姓名按来源数据权威重构（名单 record.data →
+   * 自定义导入 provisionalProfile），使历史空间拼接存量与 ❤️ 拼接新建数据在
+   * 展示层统一（免数据迁移）；无来源数据或重构为空时回落存库 guestName。
+   */
+  private toGuestView(
+    g: {
+      id: string; guestName: string; inviteCode: string; pushStatus: string; tableNo: string | null;
+      recordId: string | null; circleMemberId: string | null; userId: string | null;
+      firstViewedAt: Date | null; rsvpSubmitted: boolean;
+      provisionalProfile?: unknown;
+    },
+    activityType?: string | null,
+    recordData?: Map<string, unknown>,
+  ): GuestView {
+    let guestName = g.guestName;
+    if (activityType && isWeddingActivity(activityType)) {
+      const fromRecord = g.recordId ? recordData?.get(g.recordId) : undefined;
+      const src = (fromRecord ?? g.provisionalProfile ?? null) as GuestData | null;
+      if (src) guestName = displayGuestName(src, activityType) || g.guestName;
+    }
     return {
       id: g.id,
-      guestName: g.guestName,
+      guestName,
       inviteCode: g.inviteCode,
       pushStatus: g.pushStatus,
       tableNo: g.tableNo,

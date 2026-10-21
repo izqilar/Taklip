@@ -432,16 +432,16 @@ test('validateGuestNameByType：婚礼要求 husband/wife 至少其一，guest_n
   assert.equal(errs[0].field, 'husband_name');
 });
 
-test('displayGuestName：非婚礼取 guest_name，婚礼取夫妻拼接', () => {
+test('displayGuestName：非婚礼取 guest_name，婚礼取夫妻 ❤️ 拼接', () => {
   assert.equal(displayGuestName({ guest_name: '张三' }, 'BIRTHDAY'), '张三');
-  assert.equal(displayGuestName({ husband_name: '张伟', wife_name: '李娜' }, 'WEDDING'), '张伟 李娜');
+  assert.equal(displayGuestName({ husband_name: '张伟', wife_name: '李娜' }, 'WEDDING'), '张伟 ❤️ 李娜');
   assert.equal(displayGuestName({ wife_name: '李娜' }, 'WEDDING'), '李娜');
   // 婚礼但夫妻皆空 → 回落 guest_name
   assert.equal(displayGuestName({ guest_name: '张三' }, 'WEDDING'), '张三');
   // 婚礼填了 guest_name 又填了夫妻 → 以夫妻为准
   assert.equal(
     displayGuestName({ guest_name: '张三', husband_name: '张伟', wife_name: '李娜' }, 'WEDDING'),
-    '张伟 李娜',
+    '张伟 ❤️ 李娜',
   );
   assert.equal(displayGuestName(null, 'WEDDING'), '');
 });

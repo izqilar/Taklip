@@ -247,16 +247,21 @@ export default function UserSocialActivityDetail() {
       {notice && <FeedbackBar tone="ok">{notice}</FeedbackBar>}
 
       <SectionCard title={tt('activity.infoTitle', '活动信息')}>
-        <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 32px', margin: 0, fontSize: 13 }}>
-          <Row label={tt('activity.col.activityDate', '活动日期')} value={fmtDateTime(a.activityDate)} />
-          {isWedding && <Row label={tt('activity.col.groomName', '新郎姓名')} value={a.groomName || '—'} />}
-          {isWedding && <Row label={tt('activity.col.brideName', '新娘姓名')} value={a.brideName || '—'} />}
-          <Row label={tt('activity.col.ceremonyAt', '仪式时间')} value={fmtDateTime(a.ceremonyAt)} />
-          <Row label={tt('activity.col.banquetAt', '宴席时间')} value={fmtDateTime(a.banquetAt)} />
-          <Row label={tt('activity.col.venueName', '场地名称')} value={a.venueName || '—'} />
-          <Row label={tt('activity.col.venueAddress', '场地地址')} value={a.venueAddress || '—'} />
-          <Row label={tt('activity.col.hostName', '主办方署名')} value={a.hostName || '—'} />
-        </dl>
+        {/* 两栏布局（产品定稿）：左栏婚礼双方 + 场地；右栏时间线 + 主办方 */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 32px', fontSize: 13 }}>
+          <dl style={{ margin: 0, display: 'grid', gap: 8 }}>
+            {isWedding && <Row label={tt('activity.col.groomName', '新郎姓名')} value={a.groomName || '—'} />}
+            {isWedding && <Row label={tt('activity.col.brideName', '新娘姓名')} value={a.brideName || '—'} />}
+            <Row label={tt('activity.col.venueName', '场地名称')} value={a.venueName || '—'} />
+            <Row label={tt('activity.col.venueAddress', '场地地址')} value={a.venueAddress || '—'} />
+          </dl>
+          <dl style={{ margin: 0, display: 'grid', gap: 8 }}>
+            <Row label={tt('activity.col.activityDate', '活动日期')} value={fmtDateTime(a.activityDate)} />
+            <Row label={tt('activity.col.ceremonyAt', '仪式时间')} value={fmtDateTime(a.ceremonyAt)} />
+            <Row label={tt('activity.col.banquetAt', '宴席时间')} value={fmtDateTime(a.banquetAt)} />
+            <Row label={tt('activity.col.hostName', '主办方署名')} value={a.hostName || '—'} />
+          </dl>
+        </div>
         {isWedding && (
           <p style={{ marginTop: 12, background: C.infoBg, color: C.info, borderRadius: 4, padding: '8px 12px', fontSize: 12 }}>
             {tt('activity.weddingNotice', '新郎 / 新娘为活动级名义常量；宾客的夫妻 / 伴侣姓名在名单行填写。')}
@@ -280,7 +285,6 @@ export default function UserSocialActivityDetail() {
             <tr>
               <Th style={{ width: 32 }}>#</Th>
               <Th>{tt('activity.col.guestName', '宾客姓名')}</Th>
-              <Th>{tt('activity.col.tableNo', '桌席号')}</Th>
               <Th>{tt('activity.col.pushStatus', '推送状态')}</Th>
               <Th>{tt('activity.col.rsvp', '回执')}</Th>
               <Th>{tt('activity.col.firstViewedAt', '首次查看')}</Th>
@@ -289,7 +293,7 @@ export default function UserSocialActivityDetail() {
           }
         >
           {data.guests.length === 0 ? (
-            <EmptyRow colSpan={7} text={tt('activity.emptyGuests', '还没有宾客，先从社交圈或宾客名单导入')} />
+            <EmptyRow colSpan={6} text={tt('activity.emptyGuests', '还没有宾客，先从社交圈或宾客名单导入')} />
           ) : (
             data.guests.map((g, i) => (
               <tr key={g.id}>
@@ -298,7 +302,6 @@ export default function UserSocialActivityDetail() {
                   {g.guestName}
                   {g.fromCircle && <span style={{ marginLeft: 4, fontSize: 12, color: C.ink4 }}>{tt('activity.fromCircle', '来自社交圈')}</span>}
                 </Td>
-                <Td>{g.tableNo || '—'}</Td>
                 <Td>
                   <span style={{ background: (PUSH_TONE[g.pushStatus] ?? PUSH_TONE.PENDING).bg, color: (PUSH_TONE[g.pushStatus] ?? PUSH_TONE.PENDING).fg, borderRadius: 4, padding: '1px 8px', fontSize: 12 }}>
                     {tt(`activity.push.${g.pushStatus}`, PUSH_FALLBACK[g.pushStatus] ?? g.pushStatus)}

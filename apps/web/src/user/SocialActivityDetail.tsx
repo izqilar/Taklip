@@ -248,20 +248,25 @@ export default function SocialActivityDetail() {
       {notice && <FeedbackBar tone="ok">{notice}</FeedbackBar>}
 
       <SectionCard title={t('common:userCenter.activity.infoTitle', { defaultValue: '活动信息' })}>
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-          <Row label={t('common:userCenter.activity.col.activityDate', { defaultValue: '活动日期' })} value={fmtDateTime(a.activityDate)} />
-          {isWedding && (
-            <>
+        {/* 两栏布局（产品定稿）：左栏婚礼双方 + 场地；右栏时间线 + 主办方 */}
+        <div className="grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
+          <dl className="grid gap-y-2">
+            {isWedding && (
               <Row label={t('common:userCenter.activity.col.groomName', { defaultValue: '新郎姓名' })} value={a.groomName || '—'} />
+            )}
+            {isWedding && (
               <Row label={t('common:userCenter.activity.col.brideName', { defaultValue: '新娘姓名' })} value={a.brideName || '—'} />
-            </>
-          )}
-          <Row label={t('common:userCenter.activity.col.ceremonyAt', { defaultValue: '仪式时间' })} value={fmtDateTime(a.ceremonyAt)} />
-          <Row label={t('common:userCenter.activity.col.banquetAt', { defaultValue: '宴席时间' })} value={fmtDateTime(a.banquetAt)} />
-          <Row label={t('common:userCenter.activity.col.venueName', { defaultValue: '场地名称' })} value={a.venueName || '—'} />
-          <Row label={t('common:userCenter.activity.col.venueAddress', { defaultValue: '场地地址' })} value={a.venueAddress || '—'} />
-          <Row label={t('common:userCenter.activity.col.hostName', { defaultValue: '主办方署名' })} value={a.hostName || '—'} />
-        </dl>
+            )}
+            <Row label={t('common:userCenter.activity.col.venueName', { defaultValue: '场地名称' })} value={a.venueName || '—'} />
+            <Row label={t('common:userCenter.activity.col.venueAddress', { defaultValue: '场地地址' })} value={a.venueAddress || '—'} />
+          </dl>
+          <dl className="grid gap-y-2">
+            <Row label={t('common:userCenter.activity.col.activityDate', { defaultValue: '活动日期' })} value={fmtDateTime(a.activityDate)} />
+            <Row label={t('common:userCenter.activity.col.ceremonyAt', { defaultValue: '仪式时间' })} value={fmtDateTime(a.ceremonyAt)} />
+            <Row label={t('common:userCenter.activity.col.banquetAt', { defaultValue: '宴席时间' })} value={fmtDateTime(a.banquetAt)} />
+            <Row label={t('common:userCenter.activity.col.hostName', { defaultValue: '主办方署名' })} value={a.hostName || '—'} />
+          </dl>
+        </div>
         {isWedding && (
           <p className="mt-3 rounded bg-blue-50 px-3 py-2 text-xs text-blue-700">{t('common:userCenter.activity.weddingNotice', { defaultValue: '新郎 / 新娘为活动级名义常量（仅此活动生效）；宾客的夫妻 / 伴侣姓名在名单行填写。' })}</p>
         )}
@@ -283,7 +288,6 @@ export default function SocialActivityDetail() {
             <tr>
               <Th className="w-10">#</Th>
               <Th>{t('common:userCenter.activity.col.guestName', { defaultValue: '宾客姓名' })}</Th>
-              <Th>{t('common:userCenter.activity.col.tableNo', { defaultValue: '桌席号' })}</Th>
               <Th>{t('common:userCenter.activity.col.pushStatus', { defaultValue: '推送状态' })}</Th>
               <Th>{t('common:userCenter.activity.col.rsvp', { defaultValue: '回执' })}</Th>
               <Th>{t('common:userCenter.activity.col.firstViewedAt', { defaultValue: '首次查看' })}</Th>
@@ -292,7 +296,7 @@ export default function SocialActivityDetail() {
           }
         >
           {data.guests.length === 0 ? (
-            <EmptyRow colSpan={7} text={t('common:userCenter.activity.emptyGuests', { defaultValue: '还没有宾客，先从社交圈或宾客名单导入' })} />
+            <EmptyRow colSpan={6} text={t('common:userCenter.activity.emptyGuests', { defaultValue: '还没有宾客，先从社交圈或宾客名单导入' })} />
           ) : (
             data.guests.map((g, i) => (
               <tr key={g.id} className="hover:bg-gray-50">
@@ -301,7 +305,6 @@ export default function SocialActivityDetail() {
                   {g.guestName}
                   {g.fromCircle && <span className="ml-1 text-xs text-gray-400">{t('common:userCenter.activity.fromCircle', { defaultValue: '来自社交圈' })}</span>}
                 </Td>
-                <Td>{g.tableNo || '—'}</Td>
                 <Td>
                   <span className={`inline-block rounded px-2 py-0.5 text-xs ${PUSH_TONE[g.pushStatus] ?? 'bg-gray-100 text-gray-600'}`}>
                     {t(`common:userCenter.activity.push.${g.pushStatus}`)}

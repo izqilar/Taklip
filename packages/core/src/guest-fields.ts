@@ -328,7 +328,7 @@ export function validateGuestNameByType(
 /**
  * 汇总展示用宾客姓名（无 record 时的冗余展示 / 检索）：
  * - 非婚礼取 `guest_name`；
- * - 婚礼取 `husband_name` / `wife_name` 拼接（单填一方取该方，两者皆空回落 `guest_name`）。
+ * - 婚礼取 `husband_name` / `wife_name` 以 ❤️ 拼接（单填一方取该方，两者皆空回落 `guest_name`）。
  */
 export function displayGuestName(
   data: GuestData | null | undefined,
@@ -342,7 +342,7 @@ export function displayGuestName(
   if (isWeddingActivity(activityType)) {
     const h = v(HUSBAND_NAME_KEY);
     const w = v(WIFE_NAME_KEY);
-    if (h && w) return `${h} ${w}`;
+    if (h && w) return `${h} ❤️ ${w}`;
     if (h || w) return h || w;
     return v(GUEST_NAME_KEY);
   }
