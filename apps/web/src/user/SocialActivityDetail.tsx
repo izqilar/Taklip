@@ -4,8 +4,8 @@
  * 内容区：
  *  ① 活动信息卡：标题 / 类型 / 日期 / 场地 / 署名；婚礼活动额外展示新郎/新娘名义常量；
  *  ② 状态机步进条：DRAFT → COLLECTING → RENDERING → READY → PUSHING → DONE；
- *  ③ 宾客表：姓名 / 桌号 / 推送状态 / 回执 / 首次查看；行内「复制专属链接」；
- *  ④ 操作区：导入宾客（社交圈 / 宾客名单两个来源）→ 发布（事务内生成邀请码）。
+ *  ③ 宾客表：姓名 / 推送状态 / 回执 / 首次查看；行内「复制专属链接」与「移除」（仅草稿/征集态）；
+ *  ④ 操作区：导入宾客（社交圈 / 宾客名单两个来源，服务端跨源去重）→ 发布（事务内生成邀请码）。
  *
  * 状态跃迁由服务端把关（非法跃迁 409），本页只对可达动作渲染按钮。
  */
@@ -148,9 +148,16 @@ export default function SocialActivityDetail() {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`, undefined, payload);
       const errs: Array<{ name: string; message: string }> = Array.isArray(payload?.errors) ? payload.errors : [];
+      const dups: Array<{ name: string }> = Array.isArray(payload?.duplicates) ? payload.duplicates : [];
       setNotice(
         `${t('common:userCenter.activity.imported', { added: payload?.added ?? 0, skipped: payload?.skipped ?? 0 })}` +
-          (errs.length ? ` ${t('common:userCenter.activity.importPartial', { count: errs.length })}：${errs.map((e) => `${e.name}（${e.message}）`).join('；')}` : ''),
+          (errs.length ? ` ${t('common:userCenter.activity.importPartial', { count: errs.length })}：${errs.map((e) => `${e.name}（${e.message}）`).join('；')}` : '') +
+          (dups.length
+            ? ` ${t('common:userCenter.activity.importDuplicated', {
+                count: dups.length,
+                names: dups.map((d) => d.name).join('、'),
+              })}`
+            : ''),
       );
       setImportOpen(false);
       await load();
@@ -189,6 +196,32 @@ export default function SocialActivityDetail() {
       }
     },
     [t],
+  );
+
+  /** 移除单个宾客（仅草稿/征集态由 canImport 门控；确认后删除并刷新，不影响其他宾客） */
+  const removeGuest = useCallback(
+    async (guestId: string, guestName: string) => {
+      const msg = t('common:userCenter.activity.confirmRemoveGuest', {
+        name: guestName,
+        defaultValue: '确定移除宾客「{{name}}」？移除后其专属邀请链接将立即失效，此操作不可恢复。',
+      });
+      if (typeof window === 'undefined' || typeof window.confirm !== 'function' || !window.confirm(msg)) return;
+      setBusy(true);
+      setError('');
+      setNotice('');
+      try {
+        const res = await authFetch(`/api/social-activities/${activityId}/guests/${guestId}`, { method: 'DELETE' });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`, undefined, payload);
+        setNotice(t('common:userCenter.activity.guestRemoved', { name: payload?.guestName ?? guestName, defaultValue: '已移除宾客「{{name}}」' }));
+        await load();
+      } catch (e) {
+        setError(errText(e, t('common:userCenter.activity.actionFailed', { defaultValue: '操作失败，请稍后重试' })));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activityId, load, t],
   );
 
   if (loading) return <div className="py-16 text-center text-sm text-gray-400">{t('common:status.loading', { defaultValue: '加载中...' })}</div>;
@@ -319,7 +352,14 @@ export default function SocialActivityDetail() {
                 </Td>
                 <Td className="text-gray-500">{fmtDateTime(g.firstViewedAt)}</Td>
                 <Td>
-                  <GhostButton onClick={() => void copyInvite(g.id)}>{t('common:userCenter.activity.action.copyLink', { defaultValue: '复制专属链接' })}</GhostButton>
+                  <div className="flex items-center gap-2">
+                    <GhostButton onClick={() => void copyInvite(g.id)}>{t('common:userCenter.activity.action.copyLink', { defaultValue: '复制专属链接' })}</GhostButton>
+                    {canImport && (
+                      <GhostButton tone="danger" disabled={busy} onClick={() => void removeGuest(g.id, g.guestName)}>
+                        {t('common:userCenter.activity.action.removeGuest', { defaultValue: '移除' })}
+                      </GhostButton>
+                    )}
+                  </div>
                 </Td>
               </tr>
             ))

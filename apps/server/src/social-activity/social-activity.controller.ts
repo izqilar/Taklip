@@ -146,6 +146,18 @@ export class SocialActivityController {
     return this.svc.importGuests(this.svc.resolveScope(eff), id, body);
   }
 
+  /** 移除单个宾客（仅草稿/征集状态；不影响其他宾客） */
+  @Delete(':id/guests/:guestId')
+  removeGuest(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Param('guestId') guestId: string,
+    @Query('subject') subject?: string,
+  ) {
+    const eff = this.svc.effectiveUser(req.user, subject);
+    return this.svc.removeGuest(this.svc.resolveScope(eff), id, guestId);
+  }
+
   /** P6 互动列表 + 汇总（祝福墙 / 随礼记账）；?type=BLESSING|GIFT|CHECKIN 可选过滤 */
   @Get(':id/interactions')
   listInteractions(

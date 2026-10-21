@@ -13,6 +13,7 @@ import {
   TableShell,
   Td,
   Th,
+  btnDanger,
   btnGhost,
   btnPrimary,
   errText,
@@ -141,9 +142,16 @@ export default function UserSocialActivityDetail() {
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { body: payload });
       const errs: Array<{ name: string; message: string }> = Array.isArray(payload?.errors) ? payload.errors : [];
+      const dups: Array<{ name: string }> = Array.isArray(payload?.duplicates) ? payload.duplicates : [];
       setNotice(
         `${tt('activity.imported', '已导入 {{added}} 人', { added: payload?.added ?? 0 })}` +
-          (errs.length ? ` ${tt('activity.importPartial', '{{count}} 人被跳过', { count: errs.length })}：${errs.map((e) => `${e.name}（${e.message}）`).join('；')}` : ''),
+          (errs.length ? ` ${tt('activity.importPartial', '{{count}} 人被跳过', { count: errs.length })}：${errs.map((e) => `${e.name}（${e.message}）`).join('；')}` : '') +
+          (dups.length
+            ? ` ${tt('activity.importDuplicated', '{{count}} 位重复宾客已跳过：{{names}}', {
+                count: dups.length,
+                names: dups.map((d) => d.name).join('、'),
+              })}`
+            : ''),
       );
       setImportOpen(false);
       await load();
@@ -182,6 +190,32 @@ export default function UserSocialActivityDetail() {
       }
     },
     [tt],
+  );
+
+  /** 移除单个宾客（仅草稿/征集态由 canImport 门控；只读监督态不渲染按钮） */
+  const removeGuest = useCallback(
+    async (guestId: string, guestName: string) => {
+      const msg = tt('activity.confirmRemoveGuest', '确定移除宾客「{{name}}」？移除后其专属邀请链接将立即失效，此操作不可恢复。', { name: guestName });
+      if (typeof window === 'undefined' || typeof window.confirm !== 'function' || !window.confirm(msg)) return;
+      setBusy(true);
+      setError('');
+      setNotice('');
+      try {
+        const res = await fetch(`${API_URL}/social-activities/${activityId}/guests/${guestId}${q}`, {
+          method: 'DELETE',
+          headers: authHeaders(),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { body: payload });
+        setNotice(tt('activity.guestRemoved', '已移除宾客「{{name}}」', { name: payload?.guestName ?? guestName }));
+        await load();
+      } catch (e) {
+        setError(errText(e, tt('activity.actionFailed', '操作失败，请稍后重试')));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [activityId, q, load, tt],
   );
 
   if (loading) return <div style={{ padding: '64px 0', textAlign: 'center', color: C.ink4, fontSize: 13 }}>{tt('common.loading', '加载中...')}</div>;
@@ -312,7 +346,14 @@ export default function UserSocialActivityDetail() {
                 </Td>
                 <Td style={{ color: C.ink4 }}>{fmtDateTime(g.firstViewedAt)}</Td>
                 <Td>
-                  <button type="button" style={btnGhost} onClick={() => void copyInvite(g.id)}>{tt('activity.action.copyLink', '复制专属链接')}</button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button type="button" style={btnGhost} onClick={() => void copyInvite(g.id)}>{tt('activity.action.copyLink', '复制专属链接')}</button>
+                    {canImport && canWrite && (
+                      <button type="button" style={{ ...btnDanger, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void removeGuest(g.id, g.guestName)}>
+                        {tt('activity.action.removeGuest', '移除')}
+                      </button>
+                    )}
+                  </div>
                 </Td>
               </tr>
             ))

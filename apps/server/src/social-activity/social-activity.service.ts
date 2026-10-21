@@ -93,6 +93,13 @@ const err422 = (body: { code: string; message: string }) => new BadRequestExcept
 const err404 = () => new NotFoundException({ code: 'NOT_FOUND', message: '活动不存在或已无权访问' });
 const err409 = (code: string, message: string) => new ConflictException({ code, message });
 
+/**
+ * 去重姓名键：忽略空白与 ❤️ 分隔符（\u2764\uFE0F）。
+ * 婚礼夫妇名存在「张三 李娜」（历史空间拼接存量）与「张三 ❤️ 李娜」（现行拼接）
+ * 两种形态，直接字符串比较会漏判；归一后按「同一人」去重。
+ */
+const guestNameKey = (s: string): string => s.replace(/[\s\u2764\uFE0F]+/g, '');
+
 /** 生成唯一邀请码（唯一冲突重试） */
 function genInviteCode(): string {
   return randomBytes(9).toString('base64url'); // ~12 字符，URL 安全
@@ -380,7 +387,13 @@ export class SocialActivityService {
         address?: string | null;
       }>;
     },
-  ): Promise<{ added: number; skipped: number; errors: Array<{ name: string; message: string }> }> {
+  ): Promise<{
+    added: number;
+    skipped: number;
+    errors: Array<{ name: string; message: string }>;
+    /** 去重跳过的宾客（同一人重复导入），供前端明确提示，避免与「名称不完整」混淆 */
+    duplicates: Array<{ name: string }>;
+  }> {
     const a = await this.prisma.invitationActivity.findFirst({
       where: { id, ...this.isolationWhere(scope) },
     });
@@ -396,16 +409,19 @@ export class SocialActivityService {
 
     const source = dto.source ?? 'CIRCLE';
     const errors: Array<{ name: string; message: string }> = [];
+    const duplicates: Array<{ name: string }> = [];
     let added = 0;
     let skipped = 0;
 
     const existing = await this.prisma.activityGuest.findMany({
       where: { activityId: id },
-      select: { recordId: true, circleMemberId: true, userId: true },
+      select: { recordId: true, circleMemberId: true, userId: true, guestName: true },
     });
     const seenRecord = new Set(existing.map((e) => e.recordId).filter(Boolean) as string[]);
     const seenMember = new Set(existing.map((e) => e.circleMemberId).filter(Boolean) as string[]);
     const seenUser = new Set(existing.map((e) => e.userId).filter(Boolean) as string[]);
+    // 姓名键兜底：跨源（圈/名单/选择器）同一人与无 id 的预备成员都靠它去重
+    const seenName = new Set(existing.map((e) => guestNameKey(e.guestName)).filter(Boolean));
 
     if (source === 'CIRCLE') {
       const circleId = dto.circleId ?? a.circleId;
@@ -413,7 +429,13 @@ export class SocialActivityService {
       const detail = await this.circles.detail(scope, circleId);
       for (const m of detail.members) {
         if (m.status !== 'JOINED' && m.status !== 'PENDING') continue;
-        if (m.userId && seenUser.has(m.userId)) { skipped += 1; continue; }
+        const nameKey = guestNameKey(m.memberName);
+        // 去重三键：userId（平台账户）/ 圈成员 id / 姓名（归一化）
+        if ((m.userId && seenUser.has(m.userId)) || seenMember.has(m.id) || (nameKey && seenName.has(nameKey))) {
+          skipped += 1;
+          duplicates.push({ name: m.memberName });
+          continue;
+        }
         // 圈成员无结构化记录数据：婚礼按夫妻/伴侣语义、非婚礼按姓名校验
         const data: GuestData = { guest_name: m.memberName };
         const nameErrors = validateGuestNameByType(data, a.type);
@@ -432,6 +454,8 @@ export class SocialActivityService {
           tableNo: dto.tableNo ?? null,
         });
         if (m.userId) seenUser.add(m.userId);
+        seenMember.add(m.id);
+        if (nameKey) seenName.add(nameKey);
         added += 1;
       }
     } else {
@@ -443,12 +467,22 @@ export class SocialActivityService {
         take: 5000,
       });
       for (const r of records) {
-        if (seenRecord.has(r.id)) { skipped += 1; continue; }
         const data = (r.data ?? {}) as GuestData;
+        if (seenRecord.has(r.id)) {
+          skipped += 1;
+          duplicates.push({ name: displayGuestName(data, a.type) || '(未命名)' });
+          continue;
+        }
         const nameErrors = validateGuestNameByType(data, a.type);
         if (nameErrors.length) {
           errors.push({ name: displayGuestName(data, a.type) || '(未命名)', message: nameErrors[0].message });
           skipped += 1;
+          continue;
+        }
+        const nameKey = guestNameKey(displayGuestName(data, a.type));
+        if (nameKey && seenName.has(nameKey)) {
+          skipped += 1;
+          duplicates.push({ name: displayGuestName(data, a.type) });
           continue;
         }
         await this.createGuest({
@@ -458,10 +492,11 @@ export class SocialActivityService {
           tableNo: (data.table_no as string | undefined) ?? dto.tableNo ?? null,
         });
         seenRecord.add(r.id);
+        if (nameKey) seenName.add(nameKey);
         added += 1;
       }
     }
-    return { added, skipped, errors };
+    return { added, skipped, errors, duplicates };
   }
 
   /**
@@ -486,8 +521,14 @@ export class SocialActivityService {
       qq?: string | null;
       address?: string | null;
     }>,
-  ): Promise<{ added: number; skipped: number; errors: Array<{ name: string; message: string }> }> {
+  ): Promise<{
+    added: number;
+    skipped: number;
+    errors: Array<{ name: string; message: string }>;
+    duplicates: Array<{ name: string }>;
+  }> {
     const errors: Array<{ name: string; message: string }> = [];
+    const duplicates: Array<{ name: string }> = [];
     let added = 0;
     let skipped = 0;
 
@@ -496,7 +537,7 @@ export class SocialActivityService {
       select: { userId: true, guestName: true },
     });
     const seenUser = new Set(existing.map((e) => e.userId).filter(Boolean) as string[]);
-    const seenName = new Set(existing.map((e) => e.guestName).filter(Boolean) as string[]);
+    const seenName = new Set(existing.map((e) => guestNameKey(e.guestName)).filter(Boolean));
 
     for (const m of members) {
       const name = (m.name ?? '').trim();
@@ -506,6 +547,7 @@ export class SocialActivityService {
       }
       if (m.userId && seenUser.has(m.userId)) {
         skipped += 1;
+        duplicates.push({ name });
         continue;
       }
       // 名单行来源保留结构化姓名（husband/wife）；圈成员单行姓名仅 guest_name
@@ -520,8 +562,10 @@ export class SocialActivityService {
         continue;
       }
       const guestName = displayGuestName(data, a.type) || name;
-      if (seenName.has(guestName)) {
+      const nameKey = guestNameKey(guestName);
+      if (nameKey && seenName.has(nameKey)) {
         skipped += 1;
+        duplicates.push({ name: guestName });
         continue;
       }
       // 持久化宾客结构化数据（P5 占位符贯通）：自定义宾客的 unit/memberTitle/guest_title 等
@@ -540,10 +584,10 @@ export class SocialActivityService {
         provisionalProfile: Object.keys(profile).length ? profile : null,
       });
       if (m.userId) seenUser.add(m.userId);
-      seenName.add(guestName);
+      if (nameKey) seenName.add(nameKey);
       added += 1;
     }
-    return { added, skipped, errors };
+    return { added, skipped, errors, duplicates };
   }
 
   private async createGuest(data: {
@@ -580,6 +624,27 @@ export class SocialActivityService {
     });
     const recordData = await this.recordDataMap(guests.map((g) => g.recordId));
     return guests.map((g) => this.toGuestView(g, a.type, recordData));
+  }
+
+  /**
+   * 移除单个宾客（P4）。
+   * - 状态闸门与导入同口径：仅 DRAFT / COLLECTING 可移除（发布后邀请码已生成、
+   *   进入渲染期后宾客集合不可变，防止链接失效/渲染串档）；
+   * - 物理删除（ActivityGuest 无 deletedAt 列）；互动记录保留（guestId 悬空，
+   *   互动层按匿名兜底展示，不丢随礼/祝福账）。
+   */
+  async removeGuest(scope: OwnerScope, activityId: string, guestId: string) {
+    const a = await this.prisma.invitationActivity.findFirst({
+      where: { id: activityId, ...this.isolationWhere(scope) },
+    });
+    if (!a) throw err404();
+    if (a.status !== 'DRAFT' && a.status !== 'COLLECTING') {
+      throw err409('ACTIVITY_STATUS_INVALID', '仅草稿或征集状态可移除宾客');
+    }
+    const g = await this.prisma.activityGuest.findFirst({ where: { id: guestId, activityId } });
+    if (!g) throw err404();
+    await this.prisma.activityGuest.delete({ where: { id: guestId } });
+    return { id: guestId, deleted: true, guestName: g.guestName };
   }
 
   /* ────────────────── P6 互动层（祝福墙 / 随礼记账） ────────────────── */

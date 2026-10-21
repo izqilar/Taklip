@@ -1381,12 +1381,16 @@
         "create": "创建活动",
         "importGuests": "导入宾客",
         "publish": "发布并生成邀请码",
-        "copyLink": "复制专属链接"
+        "copyLink": "复制专属链接",
+        "removeGuest": "移除"
       },
       "importSource": "导入来源",
       "importNotice": "婚礼活动要求宾客提供夫妻 / 伴侣双方姓名；仅填单人姓名的成员会被跳过并提示。",
       "imported": "已导入 {{added}} 人",
       "importPartial": "{{count}} 人被跳过",
+      "confirmRemoveGuest": "确定移除宾客「{{name}}」？移除后其专属邀请链接将立即失效，此操作不可恢复。",
+      "guestRemoved": "已移除宾客「{{name}}」",
+      "importDuplicated": "{{count}} 位重复宾客已跳过：{{names}}",
       "publishedOk": "已发布，共生成 {{count}} 个专属邀请码",
       "linkCopied": "专属链接已复制",
       "groomHint": "婚礼请柬的新郎名义，如：张伟",

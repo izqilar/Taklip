@@ -1149,12 +1149,16 @@
         "create": "Create",
         "importGuests": "Import guests",
         "publish": "Publish",
-        "copyLink": "Copy link"
+        "copyLink": "Copy link",
+        "removeGuest": "Remove"
       },
       "importSource": "Import source",
       "importNotice": "Wedding activities need both names of a couple; single-name members are skipped with a note.",
       "imported": "Imported {{added}}",
       "importPartial": "{{count}} skipped",
+      "confirmRemoveGuest": "Remove guest \"{{name}}\"? Their invite link will stop working immediately, and this cannot be undone.",
+      "guestRemoved": "Removed guest \"{{name}}\"",
+      "importDuplicated": "{{count}} duplicate guest(s) skipped: {{names}}",
       "publishedOk": "Published — {{count}} invite codes generated",
       "linkCopied": "Invite link copied",
       "groomHint": "Groom name shown on the wedding invitation, e.g. John",

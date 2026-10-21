@@ -111,6 +111,16 @@ export const btnGhost: React.CSSProperties = {
   cursor: 'pointer',
   color: C.ink2,
 };
+/** 危险语义按钮（移除宾客等不可逆操作），与 web 端 GhostButton tone="danger" 对齐 */
+export const btnDanger: React.CSSProperties = {
+  borderRadius: 4,
+  border: `1px solid ${C.err}`,
+  background: '#fff',
+  padding: '6px 14px',
+  fontSize: 14,
+  cursor: 'pointer',
+  color: C.err,
+};
 export const btnPrimary: React.CSSProperties = {
   borderRadius: 4,
   border: 'none',
