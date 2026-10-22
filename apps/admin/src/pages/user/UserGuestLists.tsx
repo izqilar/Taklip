@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL, authHeaders } from '../../utility';
 import { useLayer } from '../../providers/layerContext';
+import UserCreateListFromCircleDialog from './UserCreateListFromCircleDialog';
 
 /**
  * 运营端（用户视角）· 诚邀名单制作（§16.4 入口 A）
@@ -90,6 +91,28 @@ export default function UserGuestLists() {
   const [templateId, setTemplateId] = useState('');
   const [dlFormat, setDlFormat] = useState<'xlsx' | 'csv'>('xlsx');
 
+  /**
+   * 「从社交圈创建名单」入口（2026-10-22，与 web 端 GuestLists.tsx 对齐）：
+   * 只有存在**已加入**的社交圈 + 可写（非只读监督）时可点击。
+   */
+  const [joinedCircles, setJoinedCircles] = useState<Array<{ id: string; name: string }>>([]);
+  const [fromCircleOpen, setFromCircleOpen] = useState(false);
+  /** 运营端为内联样式（无 CSS hover），用状态驱动「从社交圈创建名单」绿色按钮的 hover 态 */
+  const [hoverFromCircle, setHoverFromCircle] = useState(false);
+
+  const loadJoinedCircles = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/social-circles${q}`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const d = await res.json();
+      setJoinedCircles(
+        Array.isArray(d?.joined) ? d.joined.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name })) : [],
+      );
+    } catch {
+      /* 圈子拉取失败不阻断名单主列表，仅入口按钮保持禁用 */
+    }
+  }, [q]);
+
   const loadTemplates = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/guest-lists/templates${q}`, { headers: authHeaders() });
@@ -105,7 +128,8 @@ export default function UserGuestLists() {
 
   useEffect(() => {
     void loadTemplates();
-  }, [loadTemplates]);
+    void loadJoinedCircles();
+  }, [loadTemplates, loadJoinedCircles]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -293,6 +317,30 @@ export default function UserGuestLists() {
         >
           新建名单
         </button>
+        {/* 从社交圈创建名单：紧邻「新建名单」右侧；无已加入社交圈（或只读监督）时禁用 */}
+        <button
+          onClick={() => setFromCircleOpen(true)}
+          disabled={!canWrite || joinedCircles.length === 0}
+          title={
+            joinedCircles.length === 0 ? '还没有已加入的社交圈，请先加入或创建社交圈' : undefined
+          }
+          data-testid="from-circle-entry"
+          onMouseEnter={() => setHoverFromCircle(true)}
+          onMouseLeave={() => setHoverFromCircle(false)}
+          onFocus={() => setHoverFromCircle(true)}
+          onBlur={() => setHoverFromCircle(false)}
+          style={{
+            ...btnGhost,
+            flexShrink: 0,
+            border: 'none',
+            background: hoverFromCircle && canWrite && joinedCircles.length > 0 ? '#15803d' : '#16a34a',
+            color: '#fff',
+            cursor: canWrite && joinedCircles.length > 0 ? 'pointer' : 'not-allowed',
+            opacity: canWrite && joinedCircles.length > 0 ? 1 : 0.5,
+          }}
+        >
+          从社交圈创建名单
+        </button>
       </div>
 
       {/* 导入 */}
@@ -344,6 +392,20 @@ export default function UserGuestLists() {
         >
           {error}
         </div>
+      )}
+
+      {/* 从社交圈创建名单弹窗（与「新建名单」并列的第二建单入口） */}
+      {fromCircleOpen && (
+        <UserCreateListFromCircleDialog
+          circles={joinedCircles}
+          q={q}
+          canWrite={canWrite}
+          onClose={() => setFromCircleOpen(false)}
+          onCreated={(list) => {
+            setFromCircleOpen(false);
+            navigate(`/user/invitations/lists/${list.id}`);
+          }}
+        />
       )}
 
       {loading ? (

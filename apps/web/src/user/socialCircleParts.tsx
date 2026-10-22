@@ -209,11 +209,14 @@ export function GhostButton({
   onClick,
   disabled,
   tone = 'default',
+  testId,
 }: {
   children: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   tone?: 'default' | 'danger';
+  /** 可选测试锚点（E2E/UI 脚本用；不传不渲染该属性） */
+  testId?: string;
 }) {
   const cls =
     tone === 'danger'
@@ -224,6 +227,7 @@ export function GhostButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      data-testid={testId}
       className={`rounded px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${cls}`}
     >
       {children}

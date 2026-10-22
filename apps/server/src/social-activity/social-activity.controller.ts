@@ -99,12 +99,16 @@ export class SocialActivityController {
     return this.svc.remove(this.svc.resolveScope(eff), id);
   }
 
-  /** 发布：DRAFT → COLLECTING，事务内生成唯一邀请码 */
-  @Post(':id/publish')
+  /**
+   * 分享邀请码（2026-10-22 取代旧「发布并生成邀请码」）：
+   * 生成（或复用）**活动级**邀请码 —— 一次生成、全场通用，不再按宾客逐人下发；
+   * 幂等：已生成直接返回，重复点击不会再触发「COLLECTING → COLLECTING」非法跃迁。
+   */
+  @Post(':id/share-code')
   @HttpCode(200)
-  publish(@Req() req: AuthedRequest, @Param('id') id: string, @Query('subject') subject?: string) {
+  shareCode(@Req() req: AuthedRequest, @Param('id') id: string, @Query('subject') subject?: string) {
     const eff = this.svc.effectiveUser(req.user, subject);
-    return this.svc.publish(this.svc.resolveScope(eff), id);
+    return this.svc.ensureShareCode(this.svc.resolveScope(eff), id);
   }
 
   /** 宾客列表 */
@@ -144,6 +148,18 @@ export class SocialActivityController {
   ) {
     const eff = this.svc.effectiveUser(req.user, body.subject);
     return this.svc.importGuests(this.svc.resolveScope(eff), id, body);
+  }
+
+  /** 批量移除宾客（仅草稿/征集状态；subject 双通道：body.subject ?? ?subject，同 importGuests 范式） */
+  @Delete(':id/guests')
+  removeGuests(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { guestIds?: string[]; subject?: string },
+    @Query('subject') subject?: string,
+  ) {
+    const eff = this.svc.effectiveUser(req.user, body.subject ?? subject);
+    return this.svc.removeGuests(this.svc.resolveScope(eff), id, body.guestIds ?? []);
   }
 
   /** 移除单个宾客（仅草稿/征集状态；不影响其他宾客） */

@@ -238,7 +238,15 @@ export default function Dashboard() {
 
   const handleDelete = useCallback(
     async (id: string) => {
-      if (!confirm(t('errors:dashboard.deleteConfirm'))) return;
+      // 软删即入回收站（2026-10-23 通用回收站）：确认文案说明「可恢复、可彻底删除」
+      if (
+        !confirm(
+          t('common:userCenter.recycle.projectDeleteConfirm', {
+            defaultValue: '确认删除该作品？删除后移入回收站，可随时恢复或彻底删除。',
+          }),
+        )
+      )
+        return;
       try {
         await api.deleteProject(id);
         setProjects((prev) => prev.filter((p) => p.id !== id));

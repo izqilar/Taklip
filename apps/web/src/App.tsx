@@ -89,6 +89,12 @@ const Onboarding = lazy(() => import('./pages/Onboarding'));
 const PublishedPage = lazy(() => import('./pages/PublishedPage'));
 
 /**
+ * 公开 H5 邀请落地页（/i/:activityId/:inviteCode）：浏览器可直接访问、无登录。
+ * 与发布页同理做路由级 code-split；数据源走无鉴权的 /api/i/:activityId/:inviteCode/preview。
+ */
+const GuestInvitePage = lazy(() => import('./user/GuestInvitePage'));
+
+/**
  * 服务端导出渲染页（/export-render）—— 无登录态、无导航壳。
  * 只在服务端导出模块以无头浏览器打开时使用，普通用户不会访问到。
  */
@@ -204,6 +210,16 @@ export default function App() {
           element={
             <Suspense fallback={<RouteFallback />}>
               <PublishedPage />
+            </Suspense>
+          }
+        />
+
+        {/* 公开 H5 邀请落地页：无登录（宾客专属链接浏览器直达） */}
+        <Route
+          path="/i/:activityId/:inviteCode"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <GuestInvitePage />
             </Suspense>
           }
         />

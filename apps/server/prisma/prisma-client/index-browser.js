@@ -199,6 +199,7 @@ exports.Prisma.ProjectScalarFieldEnum = {
   version: 'version',
   viewCount: 'viewCount',
   templateId: 'templateId',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -662,6 +663,7 @@ exports.Prisma.BatchRenderProjectScalarFieldEnum = {
   editedRecordIds: 'editedRecordIds',
   renderCounts: 'renderCounts',
   purchasedRerender: 'purchasedRerender',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -827,6 +829,7 @@ exports.Prisma.InvitationActivityScalarFieldEnum = {
   venueLng: 'venueLng',
   hostName: 'hostName',
   collectFieldDefs: 'collectFieldDefs',
+  shareCode: 'shareCode',
   status: 'status',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -855,6 +858,7 @@ exports.Prisma.ActivityGuestScalarFieldEnum = {
   rsvpData: 'rsvpData',
   joinedCircleAt: 'joinedCircleAt',
   tableNo: 'tableNo',
+  shareSubmittedAt: 'shareSubmittedAt',
   remark: 'remark',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -872,6 +876,20 @@ exports.Prisma.ActivityInteractionScalarFieldEnum = {
   replyRemark: 'replyRemark',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.RecycleItemScalarFieldEnum = {
+  id: 'id',
+  contentType: 'contentType',
+  contentId: 'contentId',
+  contentName: 'contentName',
+  ownerId: 'ownerId',
+  ownerType: 'ownerType',
+  orgId: 'orgId',
+  clientId: 'clientId',
+  deletedAt: 'deletedAt',
+  meta: 'meta',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.SortOrder = {
@@ -1036,7 +1054,8 @@ exports.Prisma.ModelName = {
   CircleMember: 'CircleMember',
   InvitationActivity: 'InvitationActivity',
   ActivityGuest: 'ActivityGuest',
-  ActivityInteraction: 'ActivityInteraction'
+  ActivityInteraction: 'ActivityInteraction',
+  RecycleItem: 'RecycleItem'
 };
 
 /**

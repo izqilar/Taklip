@@ -1220,6 +1220,17 @@ export const api = {
       body: JSON.stringify({ recordIds: payload.recordIds }),
     }),
 
+  /**
+   * 删除配对记录（2026-10-23）。
+   * 草稿态（DRAFT）→ 物理彻底删除，不可恢复；已锁定/已付费态（LOCKED/PAID）→ 软删入通用回收站。
+   * 响应 mode 供前端给不同成功提示。
+   */
+  deleteInvitationProject: (projectId: string) =>
+    request<{ id: string; mode: 'purged' | 'recycled' }>(
+      `/api/invitations/projects/${projectId}`,
+      { method: 'DELETE' },
+    ),
+
   /** 单条生成图鉴权下载（逐人预览，§18.3） */
   downloadJobFile: (jobId: string, recordId: string) =>
     requestBlobGet(`/api/invitations/jobs/${jobId}/files/${recordId}`),
@@ -1323,6 +1334,33 @@ export const restoreCircle = (id: string) =>
 /** 彻底删除（物理删除，不可恢复；连同全部成员名单一并清除） */
 export const purgeCircle = (id: string) =>
   request<{ id: string; purged: true }>(`/api/social-circles/${id}/permanent`, { method: 'DELETE' });
+
+// ── 通用回收站（2026-10-23：社交圈 / 宾客名单 / 配对记录 / 请柬作品统一入站）──
+
+/** 回收站条目内容类型（与服务端注册表 RECYCLE_CONTENT_TYPES 一致） */
+export type RecycleContentType = 'CIRCLE' | 'GUEST_LIST' | 'PAIR_RECORD' | 'PROJECT';
+
+/** 通用回收站条目；meta 为类型特有快照（成员数 / 记录数 / 已购人次 / 重渲额度 / 配对数等） */
+export interface RecycleItemView {
+  id: string;
+  contentType: RecycleContentType;
+  contentId: string;
+  contentName: string;
+  deletedAt: string;
+  meta: Record<string, unknown>;
+}
+
+/** 通用回收站列表（本作用域全部内容类型，入站时间倒序） */
+export const listRecycleItems = () =>
+  request<{ items: RecycleItemView[] }>('/api/recycle');
+
+/** 恢复：源内容重新出现在对应列表（配对记录回到「配对记录」区） */
+export const restoreRecycleItem = (id: string) =>
+  request<{ id: string; restored?: boolean }>(`/api/recycle/${id}/restore`, { method: 'POST' });
+
+/** 彻底删除（仅回收站内）：物理删除源内容及全部关联数据，不可恢复 */
+export const purgeRecycleItem = (id: string) =>
+  request<{ id: string; purged?: boolean }>(`/api/recycle/${id}/permanent`, { method: 'DELETE' });
 
 /** 服务商看板（/api/provider/dashboard 响应） */
 export interface ProviderDashboard {

@@ -169,6 +169,49 @@ export class SocialCircleController {
     return this.svc.addMembers(this.svc.resolveScope(eff), id, body);
   }
 
+  /**
+   * 导入宾客到「圈内名单」（2026-10-22）：从既有宾客名单批量导入为圈成员。
+   * 入口由「活动详情·宾客」迁移至此 —— 圈内名单同时承载「活动分享采集」与「外部导入」两类人员。
+   */
+  @Post(':id/members/import')
+  @HttpCode(200)
+  importMembers(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { listId?: string; subject?: string },
+  ) {
+    const eff = this.svc.effectiveUser(req.user, body.subject);
+    return this.svc.importMembers(this.svc.resolveScope(eff), id, body);
+  }
+
+  /**
+   * 「从社交圈创建名单」（2026-10-22，importMembers 的反向）：把圈内成员按勾选字段
+   * 导出为新宾客名单（名单名缺省 = 社交圈名称；memberIds 缺省 = 全员）。
+   * 敏字段仅圈主可勾选（服务端白名单同口径校验）；手机号明文映射只在服务端完成。
+   */
+  @Post(':id/create-guest-list')
+  @HttpCode(200)
+  createGuestList(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { fieldKeys?: string[]; memberIds?: string[]; name?: string; subject?: string },
+  ) {
+    const eff = this.svc.effectiveUser(req.user, body.subject);
+    return this.svc.createGuestListFromCircle(this.svc.resolveScope(eff), id, body);
+  }
+
+  /** 批量删除圈成员（发起人不可删；跨圈误删由 circleId 条件兜住） */
+  @Delete(':id/members')
+  removeMembers(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { memberIds?: string[]; subject?: string },
+    @Query('subject') subject?: string,
+  ) {
+    const eff = this.svc.effectiveUser(req.user, body?.subject ?? subject);
+    return this.svc.removeMembers(this.svc.resolveScope(eff), id, body?.memberIds ?? []);
+  }
+
   /** 修改成员（称谓 / 关系 / 状态 / 备注 / 联系资料 / 附加采集字段） */
   @Patch(':id/members/:mid')
   updateMember(

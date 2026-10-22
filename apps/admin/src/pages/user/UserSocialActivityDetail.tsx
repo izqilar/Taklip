@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { API_URL, authHeaders } from '../../utility';
+import QRCode from 'qrcode';
+import { API_URL, authHeaders, resolveReachableWebBase } from '../../utility';
+import { MEMBER_FIELD_BY_COLLECT_KEY, deriveMemberTitle } from '@h5design/core';
 import { useLayer } from '../../providers/layerContext';
 import {
   C,
@@ -13,7 +15,6 @@ import {
   TableShell,
   Td,
   Th,
-  btnDanger,
   btnGhost,
   btnPrimary,
   errText,
@@ -33,6 +34,121 @@ const PUSH_FALLBACK: Record<string, string> = {
   PENDING: '待发送', SENT: '已发送', FAILED: '发送失败', SKIPPED: '已跳过',
 };
 
+interface CollectFieldDefLite {
+  key: string;
+  label: string;
+  kind: string;
+  required?: boolean;
+  values?: string[];
+  hint?: string;
+  maxLen?: number;
+}
+
+const GENDER_LABELS: Record<string, string> = { M: '男', F: '女', U: '保密' };
+
+/** 关系下拉选项（与 web 端「添加成员」弹窗一致） */
+const RELATION_OPTIONS: Array<{ v: string; label: string }> = [
+  { v: 'KIN', label: '亲戚' },
+  { v: 'COLLEAGUE', label: '同事' },
+  { v: 'CLASSMATE', label: '同学' },
+  { v: 'FRIEND', label: '朋友' },
+  { v: 'OTHER', label: '其他' },
+];
+
+/** 与 web「添加成员」弹窗同口径的主要必填键：姓名 + 夫妻姓名 */
+const PRIMARY_REQUIRED_KEYS = ['guest_name', 'husband_name', 'wife_name'];
+
+/**
+ * 分享邀请码对话框左栏：宾客采集字段（控件口径与 web「添加成员」弹窗严格一致，2026-10-22）。
+ *  - gender    → 下拉（男 / 女 / 保密）；
+ *  - relation  → 下拉（亲戚 / 同事 / 同学 / 朋友 / 其他）；
+ *  - auto(称谓)→ 只读输入框（根据性别自动填充）；
+ *  - textarea  → 多行文本框；
+ *  - 其余（单行文本 / 自定义占位符 / 桌号 / 夫妻姓名等）→ 单行文本框；
+ *  - 必填态：def.required ∪ {guest_name, husband_name, wife_name}（标签带 *）；
+ *  - 占位符：手机号 13800138000；主要必填「必填（留空请填一个空格）」；夫妻姓名附加称谓提示；
+ *  - 传 value/onChange 时为**可填写**控件（分享弹窗代填 / 与 web 同源），缺省为只读预览。
+ */
+function renderCollectPreviewField(
+  f: CollectFieldDefLite,
+  value?: string,
+  onChange?: (v: string) => void,
+) {
+  const required = !!f.required || PRIMARY_REQUIRED_KEYS.includes(f.key);
+  const label = `${f.label}${required ? ' *' : ''}`;
+  const memberField = MEMBER_FIELD_BY_COLLECT_KEY[f.key];
+  const isSpouse = f.key === 'husband_name' || f.key === 'wife_name';
+  const reqPlaceholder = '必填（留空请填一个空格）';
+  // 传 value+onChange → 可填写控件；否则只读预览（disabled）
+  const editableMode = value !== undefined && typeof onChange === 'function';
+  const ctrlProps = editableMode
+    ? { value: value ?? '', onChange: (e: any) => onChange?.(e.target.value) }
+    : { disabled: true as const };
+
+  if (memberField === 'gender') {
+    return (
+      <label key={f.key} style={{ display: 'block', minWidth: 0 }}>
+        <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{label}</span>
+        <select style={inputStyle} {...ctrlProps}>
+          <option value="">—</option>
+          {['M', 'F', 'U'].map((g) => (
+            <option key={g} value={g}>{GENDER_LABELS[g] ?? g}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  if (memberField === 'relation') {
+    return (
+      <label key={f.key} style={{ display: 'block', minWidth: 0 }}>
+        <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{label}</span>
+        <select style={inputStyle} {...ctrlProps}>
+          <option value="">—</option>
+          {RELATION_OPTIONS.map((o) => (
+            <option key={o.v} value={o.v}>{o.label}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  if (f.kind === 'auto') {
+    return (
+      <label key={f.key} style={{ display: 'block', minWidth: 0 }}>
+        <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{label}</span>
+        <input style={{ ...inputStyle, background: C.lineSoft, color: C.ink4 }} disabled placeholder="根据性别自动填充，无需宾客填写" />
+      </label>
+    );
+  }
+
+  const spouseTitle = isSpouse ? deriveMemberTitle(null, { [f.key]: value ?? '' }) : '';
+
+  if (f.kind === 'textarea') {
+    // 对齐 web 基准：collectFieldPreview 的多行文本为 `sm:col-span-2`（整行占位），
+    // 运营端此前缺 gridColumn，导致家庭住址/备注只占半列、后续字段整体错位。
+    return (
+      <label key={f.key} style={{ display: 'block', gridColumn: '1 / -1', minWidth: 0 }}>
+        <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{label}</span>
+        <textarea style={inputStyle} rows={2} {...ctrlProps} />
+      </label>
+    );
+  }
+
+  const placeholder = f.key === 'phone' ? '13800138000' : required ? reqPlaceholder : undefined;
+  return (
+    <label key={f.key} style={{ display: 'block' }}>
+      <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{label}</span>
+      <input style={inputStyle} maxLength={f.maxLen ?? 200} placeholder={placeholder} {...ctrlProps} />
+      {isSpouse && (
+        <span style={{ display: 'block', marginTop: 4, fontSize: 11, color: C.ink4 }}>
+          {`称谓自动对接：${spouseTitle || '先生 / 女士'}`}
+        </span>
+      )}
+    </label>
+  );
+}
+
 interface GuestRow {
   id: string;
   guestName: string;
@@ -44,6 +160,11 @@ interface GuestRow {
   userId: string | null;
   firstViewedAt: string | null;
   rsvpSubmitted: boolean;
+  inviteCode: string;
+  /** 经分享链接自助提交采集字段的时间（null = 待处理） */
+  shareSubmittedAt: string | null;
+  /** 处理状态唯一真值（服务端派生） */
+  handled: boolean;
 }
 
 interface ActivityDetail {
@@ -53,6 +174,8 @@ interface ActivityDetail {
     activityDate: string; ceremonyAt: string | null; banquetAt: string | null;
     venueName: string | null; venueAddress: string | null; hostName: string | null;
     circleId: string | null; listId: string | null; status: string;
+    collectFieldDefs: CollectFieldDefLite[] | null;
+    shareCode: string | null;
     guestCount: number; createdAt: string;
   };
   guests: GuestRow[];
@@ -61,6 +184,9 @@ interface ActivityDetail {
 /**
  * 运营端（用户 / 服务商视角）· 请柬活动详情
  * 基准 = web 端 `apps/web/src/user/SocialActivityDetail.tsx`。
+ *
+ * 2026-10-22 与 web 端同步：移除「导入宾客 / 发布并生成邀请码 / 邀请分享 / 移除 / 复选框」，
+ * 改为页头「分享邀请码」（活动级一次生成，幂等）+ 宾客表「操作状态（待处理 / 已处理）」。
  */
 export default function UserSocialActivityDetail() {
   const { activityId = '' } = useParams();
@@ -76,21 +202,22 @@ export default function UserSocialActivityDetail() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [importSource, setImportSource] = useState<'CIRCLE' | 'LIST'>('CIRCLE');
-  const [importCircleId, setImportCircleId] = useState('');
-  const [importListId, setImportListId] = useState('');
-  const [importTableNo, setImportTableNo] = useState('');
-  const [circles, setCircles] = useState<Array<{ id: string; name: string }>>([]);
-  const [lists, setLists] = useState<Array<{ id: string; name: string }>>([]);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareCode, setShareCode] = useState('');
+
+  const loadedRef = useRef(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // 仅首次加载显示整页 loading：刷新（如弹窗代填提交后）不卸载页面，避免分享弹窗丢失态
+    if (!loadedRef.current) setLoading(true);
     setError('');
     try {
       const res = await fetch(`${API_URL}/social-activities/${activityId}${q}`, { headers: authHeaders() });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setData(await res.json());
+      const payload: ActivityDetail = await res.json();
+      setData(payload);
+      if (payload?.activity?.shareCode) setShareCode(payload.activity.shareCode);
+      loadedRef.current = true;
     } catch (e) {
       setError(errText(e, tt('activity.loadFailed', '加载活动失败')));
     } finally {
@@ -102,121 +229,24 @@ export default function UserSocialActivityDetail() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const [rc, rl] = await Promise.all([
-          fetch(`${API_URL}/social-circles${q}`, { headers: authHeaders() }),
-          fetch(`${API_URL}/guest-lists${q}`, { headers: authHeaders() }),
-        ]);
-        if (rc.ok) {
-          const d = await rc.json();
-          setCircles(Array.isArray(d?.joined) ? d.joined.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name })) : []);
-        }
-        if (rl.ok) {
-          const d = await rl.json();
-          setLists(Array.isArray(d) ? d.map((l: { id: string; name: string }) => ({ id: l.id, name: l.name })) : []);
-        }
-      } catch {
-        /* ignore */
-      }
-    })();
-  }, [q]);
-
-  const runImport = useCallback(async () => {
+  /** 分享邀请码：生成（或复用）活动级邀请码 → 先拉全量详情（含读时回落后的采集字段）再开弹窗 */
+  const openSharePanel = useCallback(async () => {
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const res = await fetch(`${API_URL}/social-activities/${activityId}/guests/import${q}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({
-          source: importSource,
-          circleId: importSource === 'CIRCLE' ? importCircleId || undefined : undefined,
-          listId: importSource === 'LIST' ? importListId || undefined : undefined,
-          tableNo: importTableNo.trim() || null,
-          ...(subject ? { subject } : {}),
-        }),
-      });
+      const res = await fetch(`${API_URL}/social-activities/${activityId}/share-code${q}`, { method: 'POST', headers: authHeaders() });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { body: payload });
-      const errs: Array<{ name: string; message: string }> = Array.isArray(payload?.errors) ? payload.errors : [];
-      const dups: Array<{ name: string }> = Array.isArray(payload?.duplicates) ? payload.duplicates : [];
-      setNotice(
-        `${tt('activity.imported', '已导入 {{added}} 人', { added: payload?.added ?? 0 })}` +
-          (errs.length ? ` ${tt('activity.importPartial', '{{count}} 人被跳过', { count: errs.length })}：${errs.map((e) => `${e.name}（${e.message}）`).join('；')}` : '') +
-          (dups.length
-            ? ` ${tt('activity.importDuplicated', '{{count}} 位重复宾客已跳过：{{names}}', {
-                count: dups.length,
-                names: dups.map((d) => d.name).join('、'),
-              })}`
-            : ''),
-      );
-      setImportOpen(false);
+      setShareCode(payload?.shareCode ?? '');
       await load();
-    } catch (e) {
-      setError(errText(e, tt('activity.actionFailed', '操作失败，请稍后重试')));
-    } finally {
-      setBusy(false);
-    }
-  }, [activityId, importSource, importCircleId, importListId, importTableNo, subject, q, load, tt]);
-
-  const publish = useCallback(async () => {
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const res = await fetch(`${API_URL}/social-activities/${activityId}/publish${q}`, { method: 'POST', headers: authHeaders() });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { body: payload });
-      setNotice(tt('activity.publishedOk', '已发布，共生成 {{count}} 个专属邀请码', { count: payload?.count ?? 0 }));
-      await load();
+      setShareOpen(true);
     } catch (e) {
       setError(errText(e, tt('activity.actionFailed', '操作失败，请稍后重试')));
     } finally {
       setBusy(false);
     }
   }, [activityId, q, load, tt]);
-
-  const copyInvite = useCallback(
-    async (code: string) => {
-      const url = `${window.location.origin}/p/invite/${code}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        setNotice(tt('activity.linkCopied', '专属链接已复制'));
-      } catch {
-        setNotice(url);
-      }
-    },
-    [tt],
-  );
-
-  /** 移除单个宾客（仅草稿/征集态由 canImport 门控；只读监督态不渲染按钮） */
-  const removeGuest = useCallback(
-    async (guestId: string, guestName: string) => {
-      const msg = tt('activity.confirmRemoveGuest', '确定移除宾客「{{name}}」？移除后其专属邀请链接将立即失效，此操作不可恢复。', { name: guestName });
-      if (typeof window === 'undefined' || typeof window.confirm !== 'function' || !window.confirm(msg)) return;
-      setBusy(true);
-      setError('');
-      setNotice('');
-      try {
-        const res = await fetch(`${API_URL}/social-activities/${activityId}/guests/${guestId}${q}`, {
-          method: 'DELETE',
-          headers: authHeaders(),
-        });
-        const payload = await res.json().catch(() => ({}));
-        if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { body: payload });
-        setNotice(tt('activity.guestRemoved', '已移除宾客「{{name}}」', { name: payload?.guestName ?? guestName }));
-        await load();
-      } catch (e) {
-        setError(errText(e, tt('activity.actionFailed', '操作失败，请稍后重试')));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [activityId, q, load, tt],
-  );
 
   if (loading) return <div style={{ padding: '64px 0', textAlign: 'center', color: C.ink4, fontSize: 13 }}>{tt('common.loading', '加载中...')}</div>;
   if (error && !data) return <FeedbackBar tone="error">{error}</FeedbackBar>;
@@ -225,8 +255,8 @@ export default function UserSocialActivityDetail() {
   const a = data.activity;
   const isWedding = a.type === 'WEDDING';
   const statusIdx = STATUS_FLOW.indexOf(a.status as (typeof STATUS_FLOW)[number]);
-  const canImport = a.status === 'DRAFT' || a.status === 'COLLECTING';
-  const canPublish = canImport && data.guests.length > 0;
+  const canShare = a.status === 'DRAFT' || a.status === 'COLLECTING';
+  const handledCount = data.guests.filter((g) => g.handled).length;
 
   const Row = ({ label, value }: { label: string; value: string }) => (
     <div style={{ display: 'flex', gap: 8 }}>
@@ -245,14 +275,9 @@ export default function UserSocialActivityDetail() {
             <button type="button" style={btnGhost} onClick={() => navigate(a.circleId ? `/user/social-circles/${a.circleId}` : '/user/social-circles')}>
               {tt('common.back', '返回')}
             </button>
-            {canImport && canWrite && (
-              <button type="button" style={btnGhost} onClick={() => { setImportCircleId(a.circleId ?? ''); setImportOpen(true); }}>
-                {tt('activity.action.importGuests', '导入宾客')}
-              </button>
-            )}
-            {canPublish && canWrite && (
-              <button type="button" style={btnPrimary} disabled={busy} onClick={() => void publish()}>
-                {tt('activity.action.publish', '发布并生成邀请码')}
+            {canShare && canWrite && (
+              <button type="button" style={btnPrimary} disabled={busy} onClick={() => void openSharePanel()}>
+                {tt('activity.action.shareInviteCode', '分享邀请码')}
               </button>
             )}
           </>
@@ -305,29 +330,27 @@ export default function UserSocialActivityDetail() {
 
       <SectionCard
         title={`${tt('activity.guestsTitle', '宾客')}（${data.guests.length}）`}
-        desc={tt('activity.guestsDesc', '发布后系统为每位宾客生成唯一邀请码')}
-        actions={
-          canImport && canWrite ? (
-            <button type="button" style={btnGhost} onClick={() => { setImportCircleId(a.circleId ?? ''); setImportOpen(true); }}>
-              {tt('activity.action.importGuests', '导入宾客')}
-            </button>
-          ) : null
-        }
+        desc={tt(
+          'activity.guestsDescShare',
+          '仅展示宾客对邀请信息的查看与处理状态（已处理 {{handled}} / 共 {{total}}）；宾客填写的具体内容在「圈内名单」查看。',
+        )
+          .replace('{{handled}}', String(handledCount))
+          .replace('{{total}}', String(data.guests.length))}
       >
         <TableShell
           head={
             <tr>
-              <Th style={{ width: 32 }}>#</Th>
+              <Th style={{ width: 56, whiteSpace: 'nowrap' }}>{tt('activity.col.seqNo', '序号')}</Th>
               <Th>{tt('activity.col.guestName', '宾客姓名')}</Th>
               <Th>{tt('activity.col.pushStatus', '推送状态')}</Th>
               <Th>{tt('activity.col.rsvp', '回执')}</Th>
               <Th>{tt('activity.col.firstViewedAt', '首次查看')}</Th>
-              <Th>{tt('activity.col.actions', '操作')}</Th>
+              <Th>{tt('activity.col.actionStatus', '操作状态')}</Th>
             </tr>
           }
         >
           {data.guests.length === 0 ? (
-            <EmptyRow colSpan={6} text={tt('activity.emptyGuests', '还没有宾客，先从社交圈或宾客名单导入')} />
+            <EmptyRow colSpan={6} text={tt('activity.emptyGuestsShare', '还没有宾客提交信息，点击右上角「分享邀请码」把邀请发给宾客')} />
           ) : (
             data.guests.map((g, i) => (
               <tr key={g.id}>
@@ -346,14 +369,16 @@ export default function UserSocialActivityDetail() {
                 </Td>
                 <Td style={{ color: C.ink4 }}>{fmtDateTime(g.firstViewedAt)}</Td>
                 <Td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button type="button" style={btnGhost} onClick={() => void copyInvite(g.id)}>{tt('activity.action.copyLink', '复制专属链接')}</button>
-                    {canImport && canWrite && (
-                      <button type="button" style={{ ...btnDanger, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void removeGuest(g.id, g.guestName)}>
-                        {tt('activity.action.removeGuest', '移除')}
-                      </button>
-                    )}
-                  </div>
+                  {/* 操作状态：仅表达「待处理 / 已处理」，本页不再提供任何行内操作按钮 */}
+                  <span
+                    style={
+                      g.handled
+                        ? { background: '#f0fdf4', color: '#15803d', borderRadius: 4, padding: '1px 8px', fontSize: 12 }
+                        : { background: '#fffbeb', color: '#b45309', borderRadius: 4, padding: '1px 8px', fontSize: 12 }
+                    }
+                  >
+                    {g.handled ? tt('activity.actionState.handled', '已处理') : tt('activity.actionState.pending', '待处理')}
+                  </span>
                 </Td>
               </tr>
             ))
@@ -361,58 +386,239 @@ export default function UserSocialActivityDetail() {
         </TableShell>
       </SectionCard>
 
-      {importOpen && (
-        <Modal title={tt('activity.action.importGuests', '导入宾客')} onClose={() => setImportOpen(false)}>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <label style={{ display: 'block' }}>
-              <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{tt('activity.importSource', '导入来源')}</span>
-              <select style={inputStyle} value={importSource} onChange={(e) => setImportSource(e.target.value as 'CIRCLE' | 'LIST')}>
-                <option value="CIRCLE">{tt('activity.source.CIRCLE', '从社交圈导入')}</option>
-                <option value="LIST">{tt('activity.source.LIST', '从宾客名单导入')}</option>
-              </select>
-            </label>
-            {importSource === 'CIRCLE' ? (
-              <label style={{ display: 'block' }}>
-                <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{tt('activity.col.circle', '所属社交圈')}</span>
-                <select style={inputStyle} value={importCircleId} onChange={(e) => setImportCircleId(e.target.value)}>
-                  <option value="">—</option>
-                  {circles.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <label style={{ display: 'block' }}>
-                <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{tt('activity.col.list', '宾客名单')}</span>
-                <select style={inputStyle} value={importListId} onChange={(e) => setImportListId(e.target.value)}>
-                  <option value="">—</option>
-                  {lists.map((l) => (
-                    <option key={l.id} value={l.id}>{l.name}</option>
-                  ))}
-                </select>
-              </label>
+      {shareOpen && shareCode && (
+        <InviteShareDialog
+          activity={a}
+          shareCode={shareCode}
+          tt={tt}
+          onClose={() => setShareOpen(false)}
+          onSubmitted={load}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * 分享邀请码对话框（运营端版，与 web 端同源，2026-10-22 定稿，布局对齐产品设计稿）：
+ *  - 头部：标题「共建社交名单」+ 副文案「请填写以下信息，便于我们为您安排席位与接待」；
+ *  - 左栏：由「活动设计」collectFieldDefs 动态渲染的**可填写表单**（字段类型 / 校验 / 必填 /
+ *    排列顺序与 web「添加成员」弹窗一致），绿色「确认并提交」直连公开提交接口
+ *    （代填语义：**不带登录态**，宾客信息按手机号 / 姓名归并）；
+ *  - 右栏：顶部「新郎 ❤️ 新娘」婚礼盛宴标题行 + 活动详情 + 二维码；二维码下方依次为
+ *    红底「复制链接」/ 蓝底「下载二维码」/ 白底红框「在浏览器打开 H5」，最下方红底「关闭」；
+ *  - 每次打开弹窗都重新探测可达基址并重生成二维码 / 分享链接（VITE_WEB_BASE 可能是过期
+ *    局域网 IP，复用会让宾客打开死链报「无法访问此网站」）。
+ */
+function InviteShareDialog({
+  activity,
+  shareCode,
+  tt,
+  onClose,
+  onSubmitted,
+}: {
+  activity: ActivityDetail['activity'];
+  shareCode: string;
+  tt: (key: string, fallback: string, opts?: Record<string, unknown>) => string;
+  onClose: () => void;
+  onSubmitted: () => void | Promise<void>;
+}) {
+  const [base, setBase] = useState('');
+  const [qr, setQr] = useState('');
+  const [notice, setNotice] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [lastSubmitted, setLastSubmitted] = useState('');
+  const fields: CollectFieldDefLite[] = Array.isArray(activity.collectFieldDefs) ? activity.collectFieldDefs : [];
+  const isWedding = activity.type === 'WEDDING';
+
+  // 每次打开弹窗：重新解析「当前设备可达」的基址（探测 VITE_WEB_BASE → lan_info → localhost）
+  useEffect(() => {
+    let alive = true;
+    setBase('');
+    setQr('');
+    void resolveReachableWebBase().then((b) => {
+      if (alive) setBase(b);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const h5Url = `${base || 'http://localhost:5173'}/i/${activity.id}/${shareCode}`;
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(h5Url, { width: 220, margin: 2, errorCorrectionLevel: 'M' })
+      .then((url) => alive && setQr(url))
+      .catch(() => alive && setQr(''));
+    return () => {
+      alive = false;
+    };
+  }, [h5Url]);
+
+  /** 右栏标题行：婚礼活动为「新郎 ❤️ 新娘」婚礼盛宴；其他类型用活动标题 */
+  const feastTitle = isWedding
+    ? `「${activity.groomName || '—'} ❤️ ${activity.brideName || '—'}」婚礼盛宴`
+    : `「${activity.title}」`;
+
+  const Row = ({ label, value }: { label: string; value: string }) => (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <dt style={{ width: 96, flexShrink: 0, color: C.ink3 }}>{label}</dt>
+      <dd style={{ margin: 0, color: C.ink1 }}>{value}</dd>
+    </div>
+  );
+
+  const downloadQr = () => {
+    if (!qr) return;
+    const link = document.createElement('a');
+    link.href = qr;
+    link.download = `invite-qr-${shareCode}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  /** 与 web「添加成员」弹窗同口径的主要必填校验：姓名 / 丈夫姓名 / 夫人姓名（留空请填一个空格） */
+  const submitGuest = async () => {
+    const requiredFields = fields.filter((f) => f.required || PRIMARY_REQUIRED_KEYS.includes(f.key));
+    for (const f of requiredFields) {
+      if ((values[f.key] ?? '') === '') {
+        window.alert(
+          `「${f.label}」是主要必填项，不能为空。若确实不需要填写，请在该输入框内输入一个空格，提交时会自动以单空格占位。`,
+        );
+        return;
+      }
+    }
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      // 代填语义：**故意不带登录态** —— 宾客信息按手机号 / 姓名归并，不把操作者账号贴到宾客行上
+      const res = await fetch(`${API_URL}/i/${activity.id}/${shareCode}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload?.message || `HTTP ${res.status}`);
+      setLastSubmitted(payload?.guestName || '');
+      setValues({});
+      await onSubmitted();
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : '提交失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,.4)', padding: 16 }} onClick={onClose}>
+      <div style={{ background: '#fff', borderRadius: 8, width: '100%', maxWidth: 896, maxHeight: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0,0,0,.2)' }} onClick={(e) => e.stopPropagation()}>
+        {/* 头部：标题 + 副文案 */}
+        <div style={{ borderBottom: `1px solid ${C.line}`, padding: '16px 24px' }}>
+          <h3 style={{ margin: 0, fontSize: 19, fontWeight: 600, color: C.ink1 }}>{tt('activity.inviteShareTitle', '共建社交名单')}</h3>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: C.ink3 }}>{tt('activity.h5FillPrompt', '请填写以下信息，便于我们为您安排席位与接待')}</p>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0, overflowY: 'auto', flex: 1 }}>
+          {/* 左栏：宾客将被邀请填写的字段（来自活动设计，可填写并提交）
+              内边距 24 与 web 端 p-6 对齐（此前 20 使字段宽度多 8px） */}
+          <div style={{ borderRight: `1px solid ${C.line}`, padding: 24 }}>
+            {/* 🔴 栅格以 web 为唯一基准：minmax(0,1fr) 防止长内容把列撑破（web 的 grid-cols-2
+                等价于 repeat(2, minmax(0,1fr))）；gap 12 = web gap-3 */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+              {fields.length === 0 ? (
+                <p style={{ gridColumn: '1 / -1', fontSize: 12, color: C.ink4 }}>{tt('activity.emptyCollectFields', '本次活动未设置采集字段，请先在「活动设计」中勾选需要收集的信息。')}</p>
+              ) : (
+                fields.map((f) =>
+                  renderCollectPreviewField(f, values[f.key] ?? '', (v) => setValues((prev) => ({ ...prev, [f.key]: v }))),
+                )
+              )}
+            </div>
+
+            {submitError && <p style={{ marginTop: 12, background: C.errBg, color: C.err, borderRadius: 4, padding: '8px 12px', fontSize: 12 }}>{submitError}</p>}
+            {lastSubmitted && (
+              <p style={{ marginTop: 12, background: C.okBg, color: C.ok, borderRadius: 4, padding: '8px 12px', fontSize: 12 }}>
+                {tt('activity.shareSubmitOk', '已提交「{{name}}」，可继续填写下一位宾客。').replace('{{name}}', lastSubmitted)}
+              </p>
             )}
-            <label style={{ display: 'block' }}>
-              <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{tt('activity.col.tableNo', '桌席号')}</span>
-              <input style={inputStyle} value={importTableNo} onChange={(e) => setImportTableNo(e.target.value)} placeholder={tt('activity.tableNoPlaceholder', '如：A-12（可选）')} />
-            </label>
-            <p style={{ background: C.warnBg, color: C.warn, borderRadius: 4, padding: '8px 12px', fontSize: 12 }}>
-              {tt('activity.importNotice', '婚礼活动要求宾客提供夫妻 / 伴侣双方姓名；仅填单人姓名的成员会被跳过并提示。')}
-            </p>
-          </div>
-          <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" style={btnGhost} onClick={() => setImportOpen(false)}>{tt('common.cancel', '取消')}</button>
+
             <button
               type="button"
-              style={btnPrimary}
-              disabled={busy || (importSource === 'CIRCLE' ? !importCircleId : !importListId)}
-              onClick={() => void runImport()}
+              style={{ marginTop: 16, borderRadius: 4, border: 'none', background: '#16a34a', color: '#fff', padding: '8px 24px', fontSize: 14, cursor: 'pointer', opacity: submitting || fields.length === 0 ? 0.6 : 1 }}
+              disabled={submitting || fields.length === 0}
+              onClick={() => void submitGuest()}
             >
-              {busy ? tt('common.saving', '保存中...') : tt('common.confirm', '确认')}
+              {submitting ? '提交中...' : tt('activity.shareSubmit', '确认并提交')}
             </button>
+
+            <p style={{ marginTop: 12, background: C.infoBg, color: C.info, borderRadius: 4, padding: '8px 12px', fontSize: 12 }}>
+              {tt('activity.shareCodeHint', '该邀请码全场通用，一次生成即可通过微信 / H5 分享；宾客确认填写后，系统按其微信身份或已注册账号自动归档。')}
+            </p>
           </div>
-        </Modal>
-      )}
+
+          {/* 右栏：盛宴标题 + 活动详情 + 二维码 + 分享操作（内边距 24 与 web p-6 对齐） */}
+          <div style={{ padding: 24 }}>
+            <h4 style={{ margin: '0 0 16px', textAlign: 'center', fontSize: 15, fontWeight: 600, color: C.ink1 }}>{feastTitle}</h4>
+            <dl style={{ margin: '0 0 16px', display: 'grid', gap: 8, fontSize: 13 }}>
+              <Row label={tt('activity.col.venueName', '场地名称')} value={activity.venueName || '—'} />
+              <Row label={tt('activity.col.venueAddress', '场地地址')} value={activity.venueAddress || '—'} />
+              <Row label={tt('activity.col.activityDate', '活动日期')} value={fmtDateTime(activity.activityDate)} />
+              <Row label={tt('activity.col.ceremonyAt', '仪式时间')} value={fmtDateTime(activity.ceremonyAt)} />
+              <Row label={tt('activity.col.banquetAt', '宴席时间')} value={fmtDateTime(activity.banquetAt)} />
+              <Row label={tt('activity.col.hostName', '主办方署名')} value={activity.hostName || '—'} />
+            </dl>
+
+            <div style={{ display: 'flex', justifyContent: 'center', border: `1px solid ${C.line}`, borderRadius: 6, padding: 12 }}>
+              {qr ? <img src={qr} alt={tt('activity.qrAlt', '专属链接二维码')} style={{ width: 160, height: 160 }} /> : <div style={{ width: 160, height: 160, background: C.lineSoft }} />}
+            </div>
+
+            {/* 分享操作（二维码下方）：复制链接 / 下载二维码 / 在浏览器打开 H5 */}
+            <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <button
+                type="button"
+                style={{ borderRadius: 4, border: 'none', background: '#c81e42', color: '#fff', padding: '6px 12px', fontSize: 12, cursor: 'pointer' }}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(h5Url);
+                    setNotice(tt('activity.linkCopied', '专属链接已复制'));
+                  } catch {
+                    setNotice(h5Url);
+                  }
+                }}
+              >
+                {tt('activity.action.copyLinkShort', '复制链接')}
+              </button>
+              <button
+                type="button"
+                style={{ borderRadius: 4, border: 'none', background: '#0089e6', color: '#fff', padding: '6px 12px', fontSize: 12, cursor: 'pointer', opacity: qr ? 1 : 0.6 }}
+                onClick={downloadQr}
+              >
+                {tt('activity.action.downloadQr', '下载二维码')}
+              </button>
+              <button
+                type="button"
+                style={{ borderRadius: 4, border: '1px solid #c81e42', background: '#fff', color: '#c81e42', padding: '6px 12px', fontSize: 12, cursor: 'pointer' }}
+                onClick={() => window.open(h5Url, '_blank')}
+              >
+                {tt('activity.openH5', '在浏览器打开 H5')}
+              </button>
+            </div>
+
+            {notice && <p style={{ marginTop: 12, wordBreak: 'break-all', background: C.box, color: C.ink2, borderRadius: 4, padding: '8px 12px', fontSize: 12 }}>{notice}</p>}
+
+            <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
+              <button
+                type="button"
+                style={{ borderRadius: 4, border: 'none', background: '#c81e42', color: '#fff', padding: '8px 32px', fontSize: 14, cursor: 'pointer' }}
+                onClick={onClose}
+              >
+                {tt('common.close', '关闭')}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

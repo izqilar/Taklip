@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, HttpException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Project } from '@h5design/core';
 import { createProject, sanitizeSchema, effectiveSchema } from '@h5design/core';
+import { recordRecycleItem, clearRecycleItem } from '../recycle/recycle-writer';
 
 @Injectable()
 export class ProjectService {
@@ -51,7 +52,7 @@ export class ProjectService {
    *   因此副本不受冻结闸门约束，可正常编辑/保存/发布。
    */
   async copy(userId: string, id: string) {
-    const src = await this.prisma.project.findFirst({ where: { id, userId } });
+    const src = await this.prisma.project.findFirst({ where: { id, userId, deletedAt: null } });
     if (!src) throw new NotFoundException('作品不存在');
     const effective =
       src.draftSchema && typeof src.draftSchema === 'object' ? src.draftSchema : src.schema;
@@ -74,7 +75,7 @@ export class ProjectService {
 
   async findAll(userId: string) {
     const rows = await this.prisma.project.findMany({
-      where: { userId },
+      where: { userId, deletedAt: null },
       orderBy: { updatedAt: 'desc' },
       select: {
         id: true,
@@ -113,7 +114,7 @@ export class ProjectService {
 
   async findOne(id: string, userId: string) {
     const project = await this.prisma.project.findFirst({
-      where: { id, userId },
+      where: { id, userId, deletedAt: null },
     });
     if (!project) throw new NotFoundException('作品不存在');
     // 方案 A draft/live：编辑器以 draftSchema 为工作副本，发布才原子替换线上 schema。
@@ -251,10 +252,61 @@ export class ProjectService {
     };
   }
 
+  /**
+   * 删除作品（2026-10-23 起为软删）：移入通用回收站，可恢复 / 可在站内彻底删除。
+   * 冻结闸门保留：被任一 state !== 'DRAFT' 批量任务引用的作品不可删除
+   * （删了会让进行中的批量任务失去模板真相源），仍 409 PROJECT_FROZEN。
+   */
   async remove(id: string, userId: string) {
     await this.findOne(id, userId);
     // 冻结闸门：删作品会导致批量任务 job FAILED / 健康检查 404
     await this.assertTemplateNotFrozen(id, '该作品已进入批量生成期，不可删除');
-    return this.prisma.project.delete({ where: { id } });
+    const row = await this.prisma.project.findFirstOrThrow({
+      where: { id, userId },
+      select: { title: true, status: true },
+    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.project.update({ where: { id }, data: { deletedAt: new Date() } });
+      await recordRecycleItem(tx, {
+        contentType: 'PROJECT',
+        contentId: id,
+        contentName: row.title || '未命名作品',
+        // 作品归属恒为 userId 维度（ORG/CLIENT 域的作品同样挂在创建者 userId 下）
+        owner: { userId, ownerType: 'SELF' },
+        meta: { status: row.status },
+      });
+    });
+    return { id, recycled: true };
+  }
+
+  /** 回收站恢复：作品重新出现在作品列表（登记行同事务清除） */
+  async restore(id: string, userId: string) {
+    const row = await this.prisma.project.findFirst({
+      where: { id, userId, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('作品不存在');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.project.update({ where: { id }, data: { deletedAt: null } });
+      await clearRecycleItem(tx, 'PROJECT', id);
+    });
+    return { id, restored: true };
+  }
+
+  /**
+   * 回收站彻底删除：物理删除作品（ProjectVersion 有 FK 级联，随行清除）。
+   * 仅回收站内可入口（未软删 → 404）；源行已缺失时幂等清理僵尸登记行。
+   */
+  async purge(id: string, userId: string) {
+    const row = await this.prisma.project.findFirst({
+      where: { id, userId },
+      select: { id: true, deletedAt: true },
+    });
+    if (row && !row.deletedAt) throw new NotFoundException('作品不存在');
+    await this.prisma.$transaction(async (tx) => {
+      if (row) await tx.project.delete({ where: { id } });
+      await clearRecycleItem(tx, 'PROJECT', id);
+    });
+    return { id, purged: true };
   }
 }

@@ -2,7 +2,16 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { PrismaService } from '../prisma/prisma.service';
 import { GuestListService, type OwnerScope } from '../guest-list/guest-list.service';
 import type { JwtUser } from '../common/types/jwt-user';
-import { sanitizeCollectFieldDefs, type CollectFieldDef } from '@h5design/core';
+import {
+  sanitizeCollectFieldDefs,
+  MEMBER_FIELD_BY_COLLECT_KEY,
+  normalizeGuestData,
+  validateGuestData,
+  type CollectFieldDef,
+  type GuestData,
+  type GuestFieldDef,
+} from '@h5design/core';
+import { recordRecycleItem, clearRecycleItem } from '../recycle/recycle-writer';
 
 /** 社交圈类型 */
 export const CIRCLE_TYPES = ['WEDDING', 'CLASSMATE', 'COLLEAGUE', 'FAMILY', 'OTHER'] as const;
@@ -602,10 +611,29 @@ export class SocialCircleService {
     return this.toView(updated, 'CREATOR', 'JOINED');
   }
 
-  /** 软删（回收站语义，可恢复） */
+  /** 软删（回收站语义，可恢复）；同事务写通用回收站登记行（2026-10-23） */
   async remove(scope: OwnerScope, id: string) {
     await this.mustOwn(scope, id);
-    await this.prisma.socialCircle.update({ where: { id }, data: { deletedAt: new Date() } });
+    const memberCount = await this.prisma.circleMember.count({ where: { circleId: id } });
+    const circle = await this.prisma.socialCircle.findFirst({
+      where: { id },
+      select: { name: true, type: true, visibility: true, ownerId: true, ownerType: true, orgId: true, clientId: true },
+    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.socialCircle.update({ where: { id }, data: { deletedAt: new Date() } });
+      await recordRecycleItem(tx, {
+        contentType: 'CIRCLE',
+        contentId: id,
+        contentName: circle?.name ?? '',
+        owner: {
+          userId: circle?.ownerId ?? scope.userId,
+          ownerType: circle?.ownerType ?? scope.ownerType,
+          orgId: circle?.orgId ?? null,
+          clientId: circle?.clientId ?? null,
+        },
+        meta: { memberCount, type: circle?.type ?? 'OTHER', visibility: circle?.visibility ?? 'PRIVATE' },
+      });
+    });
     return { id, deleted: true };
   }
 
@@ -662,15 +690,20 @@ export class SocialCircleService {
     };
   }
 
-  /** 从回收站恢复：仅复位 deletedAt；archivedAt 是正交状态机，不随恢复改动 */
+  /** 从回收站恢复：仅复位 deletedAt；archivedAt 是正交状态机，不随恢复改动。
+   *  通用回收站登记行同事务清除（2026-10-23） */
   async restore(scope: OwnerScope, id: string) {
     const c = await this.prisma.socialCircle.findFirst({
       where: { id, ...this.ownerWhere(scope), deletedAt: { not: null } },
+      select: { id: true },
     });
     if (!c) throw err404();
-    const updated = await this.prisma.socialCircle.update({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.socialCircle.update({ where: { id }, data: { deletedAt: null } });
+      await clearRecycleItem(tx, 'CIRCLE', id);
+    });
+    const updated = await this.prisma.socialCircle.findFirstOrThrow({
       where: { id },
-      data: { deletedAt: null },
       include: { _count: { select: { members: true } } },
     });
     return { circle: this.toView(updated, 'CREATOR', 'JOINED') };
@@ -679,19 +712,24 @@ export class SocialCircleService {
   /**
    * 彻底删除（仅回收站内）：物理级联真删，无保留期自动清理之外的唯一入口。
    * 未软删的圈 / 不属于本 scope → 404（对齐总台「回收站外无物理删除入口」）。
+   * 通用回收站登记行同事务清除；源圈已缺失时幂等清理僵尸登记行。
    */
   async purge(scope: OwnerScope, id: string) {
     const c = await this.prisma.socialCircle.findFirst({
-      where: { id, ...this.ownerWhere(scope), deletedAt: { not: null } },
+      where: { id, ...this.ownerWhere(scope) },
+      select: { id: true, deletedAt: true },
     });
-    if (!c) throw err404();
-    await this.prisma.$transaction([
-      // 对齐 schema 的 InvitationActivity.circle onDelete: SetNull 语义
-      this.prisma.invitationActivity.updateMany({ where: { circleId: id }, data: { circleId: null } }),
-      // DB 无 FK 级联（迁移里没有外键 DDL），必须显式清理成员行
-      this.prisma.circleMember.deleteMany({ where: { circleId: id } }),
-      this.prisma.socialCircle.delete({ where: { id } }),
-    ]);
+    if (c && !c.deletedAt) throw err404();
+    await this.prisma.$transaction(async (tx) => {
+      if (c) {
+        // 对齐 schema 的 InvitationActivity.circle onDelete: SetNull 语义
+        await tx.invitationActivity.updateMany({ where: { circleId: id }, data: { circleId: null } });
+        // DB 无 FK 级联（迁移里没有外键 DDL），必须显式清理成员行
+        await tx.circleMember.deleteMany({ where: { circleId: id } });
+        await tx.socialCircle.delete({ where: { id } });
+      }
+      await clearRecycleItem(tx, 'CIRCLE', id);
+    });
     return { id, purged: true };
   }
 
@@ -773,6 +811,414 @@ export class SocialCircleService {
     }
     await this.prisma.socialCircle.update({ where: { id: circleId }, data: { updatedAt: new Date() } });
     return { added, skipped };
+  }
+
+  /**
+   * 「圈内名单」外部导入（2026-10-22）：从既有宾客名单批量导入为圈成员。
+   *
+   * 背景：圈内名单是**两类人员**的合流处 —— ① 活动分享采集（宾客自助提交，见
+   * SocialActivityService.submitInvite）；② 外部名单导入（本方法）。导入入口已从
+   * 「活动详情·宾客」移至「社交圈详情·圈内名单」（导入宾客按钮）。
+   *
+   * 口径：与创建页 `sourceListId` 分支完全一致（同一套键映射），并用身份三键
+   * （userId / 手机号 identity / 姓名）去重；返回 added / skipped 供前端明确提示。
+   */
+  async importMembers(
+    scope: OwnerScope,
+    circleId: string,
+    dto: { listId?: string },
+  ): Promise<{ added: number; skipped: number }> {
+    await this.mustOwn(scope, circleId);
+    const listId = (dto.listId ?? '').trim();
+    if (!listId) throw err422({ code: 'INVALID_PARAMS', message: '请选择要导入的宾客名单' });
+    const list = await this.prisma.guestList.findFirst({
+      where: { id: listId, ...this.guestListIsolation(scope) },
+      select: { id: true },
+    });
+    if (!list) throw err404();
+
+    const records = await this.prisma.guestRecord.findMany({
+      where: { listId: list.id, deletedAt: null },
+      select: { data: true },
+      orderBy: { seq: 'asc' },
+      take: 5000,
+    });
+
+    const existing = await this.prisma.circleMember.findMany({
+      where: { circleId },
+      select: { userId: true, identity: true, memberName: true },
+    });
+    const seenUser = new Set(existing.map((m) => m.userId).filter(Boolean) as string[]);
+    const seenIdentity = new Set(existing.map((m) => m.identity).filter(Boolean) as string[]);
+    const nameKey = (s: string) => s.replace(/[\s\u2764\uFE0F]+/g, '');
+    const seenName = new Set(existing.map((m) => nameKey(m.memberName)).filter(Boolean));
+
+    let added = 0;
+    let skipped = 0;
+    for (const r of records) {
+      const m = this.memberFromRecord(r.data);
+      if (!m) {
+        skipped += 1;
+        continue;
+      }
+      const nk = nameKey(m.memberName);
+      if ((m.identity && seenIdentity.has(m.identity)) || (nk && seenName.has(nk))) {
+        skipped += 1;
+        continue;
+      }
+      const extraRes = sanitizeMemberExtra(m.extra);
+      if (!extraRes.ok) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        await this.prisma.circleMember.create({
+          data: {
+            circleId,
+            userId: null,
+            identity: m.identity,
+            memberName: m.memberName,
+            memberTitle: m.memberTitle,
+            relation: m.relation,
+            gender: m.gender,
+            phoneEnc: m.phoneEnc,
+            unit: m.unit,
+            wechat: m.wechat,
+            qq: m.qq,
+            address: m.address,
+            extra: extraRes.extra as unknown as object,
+            // 圈主手工导入 ≠ 待审批：直接视为已加入（来源仍是 MANUAL，不参与邀请流）
+            joinSource: 'MANUAL',
+            status: 'JOINED',
+            joinedAt: new Date(),
+          },
+        });
+        if (m.identity) seenIdentity.add(m.identity);
+        if (nk) seenName.add(nk);
+        added += 1;
+      } catch {
+        // 唯一约束冲突（并发导入同一人）→ 计为跳过，不中断整批
+        skipped += 1;
+      }
+    }
+    await this.prisma.socialCircle.update({ where: { id: circleId }, data: { updatedAt: new Date() } });
+    return { added, skipped };
+  }
+
+  /**
+   * 「从社交圈创建名单」（2026-10-22）：把圈内成员按用户勾选的字段导出为**新宾客名单**。
+   *
+   * 与 `importMembers`（名单 → 圈）互为反向，键映射共用同一套真值（`memberFromRecord`
+   * 的逆映射），保证两个方向往返不丢字段、不产生第二套口径。
+   *
+   * 边界（与 detail() 同口径，不新造规则）：
+   *  - 访问权：圈主或已加入（JOINED/PENDING）成员；越权 / 不存在一律 404；
+   *  - 敏字段（微信号 / QQ / 家庭住址 / 备注 / extra）：仅圈主可导出——成员端勾选这些
+   *    字段会在白名单校验处被 422 挡下（服务端不静默丢弃，避免"以为导出了其实没有"）；
+   *  - 手机号：圈内视图恒脱敏下发，但名单 `phone` 字段本身即明文存储，故读库与映射
+   *    **全部在服务端完成**；前端只传 circleId + 勾选字段 + 勾选成员，永不经手明文；
+   *  - 先内存校验后落库：任一行过不了校验即整批不建名单（422），不产生空头名单。
+   */
+  async createGuestListFromCircle(
+    scope: OwnerScope,
+    circleId: string,
+    dto: { fieldKeys?: string[]; memberIds?: string[]; name?: string },
+  ): Promise<{ id: string; name: string; created: number; skipped: number }> {
+    // 1. 读圈 + 成员（owner 走归属隔离；非 owner 但为圈成员也可访问，与 detail() 同一套判定）
+    let circle = await this.prisma.socialCircle.findFirst({
+      where: { id: circleId, ...this.isolationWhere(scope) },
+      include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
+    });
+    if (!circle) {
+      const membership = await this.prisma.circleMember.findFirst({
+        where: { circleId, userId: scope.userId, status: { in: ['JOINED', 'PENDING'] } },
+      });
+      if (!membership) throw err404();
+      circle = await this.prisma.socialCircle.findFirst({
+        where: { id: circleId, deletedAt: null },
+        include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
+      });
+      if (!circle) throw err404();
+    }
+    const isCreator = circle.ownerId === scope.userId;
+    const members = circle.members;
+    if (!members.length) {
+      throw err422({ code: 'EMPTY_MEMBERS', message: '该社交圈暂无成员，无法创建名单' });
+    }
+
+    // 2. 字段白名单：本圈「已使用」的字段（成员字段有真实值 / extra 键非空），非圈主剔除敏字段
+    const universe = this.usedCircleFieldKeys(members, isCreator);
+    const fieldKeys = [
+      ...new Set((dto.fieldKeys ?? []).filter((k): k is string => typeof k === 'string' && k.length > 0)),
+    ];
+    if (!fieldKeys.length) throw err422({ code: 'EMPTY_FIELDS', message: '请至少勾选 1 个字段' });
+    const unknownKeys = fieldKeys.filter((k) => !universe.has(k));
+    if (unknownKeys.length) {
+      throw err422({
+        code: 'INVALID_FIELDS',
+        message: `字段不存在或未在圈内使用：${unknownKeys.join('、')}`,
+      });
+    }
+
+    // 3. 成员勾选：前端传勾选的 memberIds；缺省（undefined）= 全员，空数组 = 一个都没选（422）
+    let picked = members;
+    if (Array.isArray(dto.memberIds)) {
+      const sel = new Set(dto.memberIds.filter((v): v is string => typeof v === 'string' && v.length > 0));
+      picked = members.filter((m) => sel.has(m.id));
+    }
+    if (!picked.length) throw err422({ code: 'EMPTY_SELECTION', message: '请至少勾选 1 位成员' });
+
+    // 4. 列定义 + 记录（成员字段 → 名单键；仅含勾选字段，normalizeGuestData 会剔除其余键）
+    const collectDefs = (circle.collectFieldDefs ?? []) as unknown as CollectFieldDef[];
+    const defs = fieldKeys.map((k) => this.memberFieldToGuestDef(k, collectDefs));
+    const records: GuestData[] = [];
+    let skipped = 0;
+    for (const m of picked) {
+      const data = this.memberToGuestData(m, fieldKeys, defs, isCreator);
+      if (!data) {
+        skipped += 1;
+        continue;
+      }
+      records.push(data);
+    }
+    if (!records.length) {
+      throw err422({ code: 'EMPTY_RECORDS', message: '所选成员按勾选字段均无可用数据，无法创建名单' });
+    }
+
+    // 5. 建名单（列定义快照 = 勾选字段，完全取代默认模板快照）+ 批量写记录。
+    //    记录已在内存过 normalizeGuestData + validateGuestData，batchRecords 不会失败。
+    const listName = (dto.name ?? '').trim() || circle.name;
+    const list = await this.guestLists.createList(scope, listName, undefined, defs);
+    await this.guestLists.batchRecords(scope, list.id, records, 'append', defs);
+    return { id: list.id, name: list.name, created: records.length, skipped };
+  }
+
+  /**
+   * 本圈「已使用」的字段集合（弹窗字段下拉的数据源；服务端同口径校验前端勾选，防篡改）：
+   * 有真实数据的成员字段 + 非空 extra 键。非圈主剔除敏字段（与 toMemberView 下发口径一致）。
+   */
+  private usedCircleFieldKeys(
+    members: Array<{
+      memberName: string;
+      memberTitle: string | null;
+      gender: string | null;
+      relation: string | null;
+      phoneEnc: string | null;
+      unit: string | null;
+      wechat?: string | null;
+      qq?: string | null;
+      address?: string | null;
+      remark?: string | null;
+      extra?: unknown;
+    }>,
+    isCreator: boolean,
+  ): Set<string> {
+    const used = new Set<string>();
+    for (const m of members) {
+      if ((m.memberName ?? '').trim()) used.add('memberName');
+      if ((m.memberTitle ?? '').trim()) used.add('memberTitle');
+      if (m.gender) used.add('gender');
+      if (m.relation) used.add('relation');
+      if ((m.phoneEnc ?? '').trim()) used.add('phone');
+      if ((m.unit ?? '').trim()) used.add('unit');
+      if (isCreator) {
+        if ((m.wechat ?? '').trim()) used.add('wechat');
+        if ((m.qq ?? '').trim()) used.add('qq');
+        if ((m.address ?? '').trim()) used.add('address');
+        if ((m.remark ?? '').trim()) used.add('remark');
+        for (const [k, v] of Object.entries(toExtraRecord(m.extra))) {
+          if (v.trim()) used.add(k);
+        }
+      }
+    }
+    return used;
+  }
+
+  /** 成员字段 → 名单字段 key（memberFromRecord 的逆映射；extra 键原样透传） */
+  private static readonly MEMBER_TO_GUEST_KEY: Record<string, string> = {
+    memberName: 'guest_name',
+    memberTitle: 'guest_title',
+    gender: 'gender',
+    relation: 'relationship',
+    phone: 'phone',
+    unit: 'work_unit',
+    wechat: 'wechat',
+    qq: 'qq',
+    address: 'address',
+    remark: 'remark',
+  };
+
+  /** extra 键中文标签兜底（「活动设计」快照缺失时；与前端弹窗同口径） */
+  private static readonly EXTRA_LABEL_FALLBACK: Record<string, string> = {
+    husband_name: '丈夫姓名',
+    wife_name: '夫人姓名',
+    table_no: '桌号',
+  };
+
+  /** 圈内字段 → 名单列定义（GuestFieldDef）；extra 键标签优先取「活动设计」设计期快照 label */
+  private memberFieldToGuestDef(key: string, collectDefs: CollectFieldDef[]): GuestFieldDef {
+    switch (key) {
+      case 'memberName':
+        return { key: 'guest_name', label: '姓名', type: 'string', required: true, maxLen: 20, example: '张三' };
+      case 'memberTitle':
+        return { key: 'guest_title', label: '称谓', type: 'string', required: false, maxLen: 10, example: '' };
+      case 'gender':
+        return { key: 'gender', label: '性别', type: 'enum', required: false, values: ['M', 'F', 'U'], example: 'M' };
+      case 'relation':
+        return { key: 'relationship', label: '社交关系', type: 'string', required: false, maxLen: 20, example: '' };
+      case 'phone':
+        return {
+          key: 'phone',
+          label: '手机号',
+          type: 'string',
+          required: false,
+          pattern: '^1[3-9]\\d{9}$',
+          example: '13900001001',
+        };
+      case 'unit':
+        return { key: 'work_unit', label: '工作单位', type: 'string', required: false, maxLen: 50, example: '' };
+      case 'wechat':
+        return { key: 'wechat', label: '微信号', type: 'string', required: false, maxLen: 40, example: '' };
+      case 'qq':
+        return { key: 'qq', label: 'QQ 号', type: 'string', required: false, maxLen: 20, example: '' };
+      case 'address':
+        return { key: 'address', label: '家庭住址', type: 'string', required: false, maxLen: 100, example: '' };
+      case 'remark':
+        return { key: 'remark', label: '备注', type: 'string', required: false, maxLen: 100, example: '' };
+      default: {
+        // extra 键（丈夫姓名 / 夫人姓名 / 桌号 / 运营端自定义占位符）
+        const def = (collectDefs ?? []).find((d) => d.key === key);
+        const label = def?.label || SocialCircleService.EXTRA_LABEL_FALLBACK[key] || key;
+        return { key, label, type: 'string', required: false, maxLen: MEMBER_EXTRA_VALUE_MAX, example: '' };
+      }
+    }
+  }
+
+  /**
+   * 圈成员 → 名单行（仅含勾选字段）。
+   * 校验不过时优先把问题字段置空挽救整行（如手机号格式不符 → 该列留空，不影响整行入库）；
+   * 仍不过（如必填姓名为空）或整行全空 → 返回 null（调用方计 skipped）。
+   */
+  private memberToGuestData(
+    m: {
+      memberName: string;
+      memberTitle: string | null;
+      gender: string | null;
+      relation: string | null;
+      phoneEnc: string | null;
+      unit: string | null;
+      wechat?: string | null;
+      qq?: string | null;
+      address?: string | null;
+      remark?: string | null;
+      extra?: unknown;
+    },
+    fieldKeys: string[],
+    defs: GuestFieldDef[],
+    isCreator: boolean,
+  ): GuestData | null {
+    const raw: Record<string, unknown> = {
+      guest_name: m.memberName,
+      guest_title: m.memberTitle,
+      gender: m.gender,
+      relationship: m.relation,
+      phone: m.phoneEnc,
+      work_unit: m.unit,
+      wechat: m.wechat,
+      qq: m.qq,
+      address: m.address,
+      remark: m.remark,
+    };
+    if (isCreator) Object.assign(raw, toExtraRecord(m.extra));
+    const picked: Record<string, unknown> = {};
+    for (const k of fieldKeys) {
+      const gk = SocialCircleService.MEMBER_TO_GUEST_KEY[k] ?? k;
+      picked[gk] = raw[gk];
+    }
+    let data = normalizeGuestData(picked, defs);
+    let errs = validateGuestData(data, defs);
+    if (errs.length) {
+      // 挽救：问题字段置空后重试；仍不过（必填为空等）→ 整行跳过
+      for (const e of errs) data[e.field] = null;
+      errs = validateGuestData(data, defs);
+      if (errs.length) return null;
+    }
+    // 整行全空（勾选字段对该成员均无值）→ 无入库价值
+    if (Object.values(data).every((v) => v == null)) return null;
+    return data;
+  }
+
+  /** 名单行 → 圈成员字段（创建页导入与详情页导入共用同一映射，避免两套口径） */
+  private memberFromRecord(raw: unknown): {
+    memberName: string;
+    identity: string | null;
+    memberTitle: string | null;
+    relation: string | null;
+    gender: string | null;
+    phoneEnc: string | null;
+    unit: string | null;
+    wechat: string | null;
+    qq: string | null;
+    address: string | null;
+    extra: Record<string, string>;
+  } | null {
+    const d = (raw ?? {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+    const guestName = str(d.guest_name);
+    const husband = str(d.husband_name);
+    const wife = str(d.wife_name);
+    const memberName = guestName || [husband, wife].filter(Boolean).join(' ');
+    if (!memberName) return null;
+
+    // 无专属列的键（桌号 / 夫妻姓名 / 自定义占位符）统一进 extra；已映射到专属列的一律不入 extra
+    const extra: Record<string, string> = {};
+    for (const [k, v] of Object.entries(d)) {
+      if (!MEMBER_EXTRA_KEY_RE.test(k)) continue;
+      if (MEMBER_FIELD_BY_COLLECT_KEY[k]) continue;
+      const val = str(v);
+      if (!val) continue;
+      if (Object.keys(extra).length >= MEMBER_EXTRA_KEY_MAX) break;
+      extra[k] = val.slice(0, MEMBER_EXTRA_VALUE_MAX);
+    }
+    const phone = str(d.phone);
+    return {
+      memberName,
+      identity: phone || memberName,
+      memberTitle: str(d.guest_title) || null,
+      // relationship（关系）落 relation 列；旧键 guest_relation 兼容
+      relation: str(d.relationship) || str(d.guest_relation) || null,
+      gender: str(d.gender) || null,
+      phoneEnc: phone || null,
+      unit: str(d.work_unit) || str(d.unit) || null,
+      wechat: str(d.wechat) || null,
+      qq: str(d.qq) || null,
+      address: str(d.address) || null,
+      extra,
+    };
+  }
+
+  /**
+   * 批量删除圈成员（2026-10-22「批量删除」按钮）。
+   * - 发起人不可删除（409 CREATOR_LOCKED，与单条移除同口径）；
+   * - deleteMany 必带 circleId，防跨圈误删；查不到的 id 容忍（与批量移除宾客一致）。
+   */
+  async removeMembers(scope: OwnerScope, circleId: string, memberIds: string[]) {
+    await this.mustOwn(scope, circleId);
+    const ids = [...new Set((memberIds ?? []).filter((v): v is string => typeof v === 'string' && !!v))];
+    if (!ids.length) throw err422({ code: 'EMPTY_SELECTION', message: '请至少勾选 1 位成员' });
+    if (ids.length > 200) throw err422({ code: 'TOO_MANY_SELECTION', message: '单次最多删除 200 位成员' });
+    const creators = await this.prisma.circleMember.findMany({
+      where: { id: { in: ids }, circleId, isCreator: true },
+      select: { id: true, memberName: true },
+    });
+    if (creators.length) {
+      throw err409('CREATOR_LOCKED', `不能删除社交圈发起人：${creators.map((c) => c.memberName).join('、')}`);
+    }
+    const { count } = await this.prisma.circleMember.deleteMany({
+      where: { id: { in: ids }, circleId, isCreator: false },
+    });
+    await this.prisma.socialCircle.update({ where: { id: circleId }, data: { updatedAt: new Date() } });
+    return { deleted: count };
   }
 
   async updateMember(

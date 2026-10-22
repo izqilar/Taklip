@@ -2,15 +2,17 @@
  * SocialCircleDetail — 社交圈详情 / 名单页（规范 §7.3）
  *
  * 圈内名单字段口径（规范结论）：
- *  - 恒显列：序号 / 状态 / 加入时间 / 操作（2026-10-20 优化一：「名称」列已整体移除——
- *    成员姓名不再出现在名单行；「发起人」标记改挂「操作」列行尾、即「编辑资料」之后）；
+ *  - 恒显列：复选框（圈主）/ 序号 / 姓名 / 状态 / 加入时间 / 操作
+ *    （2026-10-22：姓名列恢复——圈内名单已合流「活动分享采集」与「外部名单导入」，
+ *      无姓名列无法辨认记录归属；「发起人」标记仍挂「操作」列行尾）；
  *  - 数据列由「活动设计」collectFieldDefs 严格按字段名与顺序驱动（buildMemberListColumns），剔除称谓/性别与姓名；
- *  - 敏感列（微信号 / QQ 号 / 家庭住址，kind=wechat/qq/address）仅圈主开启「显示微信号 / QQ / 家庭住址」开关时可见（前端显隐，非安全屏障）。
+ *  - 敏感列（微信号 / QQ 号 / 家庭住址，kind=wechat/qq/address）由「列显示」下拉复选框控制，
+ *    仅圈主可勾选（前端显隐 + 服务端对非圈主不下发，双重边界）。
  *
  * 圈主专属能力：添加成员 / 编辑成员资料 / 审批待加入 / 移除成员 / 编辑圈信息 /
  * 归档恢复 / 软删除；普通成员只能看名单与退出。
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { authFetch, ApiError } from '@/api/client';
@@ -92,7 +94,22 @@ export default function SocialCircleDetail() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showSensitive, setShowSensitive] = useState(false);
+
+  /* ── 圈内名单列显隐（2026-10-22 产品定稿）─────────────────────────────────
+   * 「显示微信号 / QQ / 家庭住址」静态开关 → 带复选框的下拉列表框：
+   * 列表框按表格列序收录所有字段列标题（序号 / 姓名 / 动态字段列 / 状态 / 加入时间），
+   * 默认勾选 序号 / 姓名 / 工作单位 / 关系，其余默认收起；勾选状态完全由用户驱动。
+   * 复选框列与「操作」列恒显（操作列承载行内按钮，隐藏会导致无法编辑 / 移除）。 */
+  const COL_DEFAULT_VISIBLE = ['seq', 'name', 'unit', 'relation'];
+  const [visibleColIds, setVisibleColIds] = useState<Set<string>>(new Set());
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const colInitRef = useRef(false);
+
+  /** 圈内名单多选（批量删除）与「导入宾客」（外部名单 → 圈内名单） */
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [importOpen, setImportOpen] = useState(false);
+  const [importListId, setImportListId] = useState('');
+  const [guestLists, setGuestLists] = useState<Array<{ id: string; name: string; recordCount?: number }>>([]);
 
   // 成员资料编辑弹窗
   const [draft, setDraft] = useState<MemberDraft | null>(null);
@@ -150,6 +167,7 @@ export default function SocialCircleDetail() {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setSelected(new Set());
     try {
       const res = await authFetch(`/api/social-circles/${circleId}`);
       if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
@@ -218,6 +236,98 @@ export default function SocialCircleDetail() {
     [circleId, load, t],
   );
 
+  /** 打开「导入宾客」弹窗时拉取可选名单（外部名单 → 圈内名单的导入源） */
+  const openImport = async () => {
+    setImportListId('');
+    setImportOpen(true);
+    if (guestLists.length) return;
+    try {
+      const res = await authFetch('/api/guest-lists');
+      if (!res.ok) return;
+      const d = await res.json();
+      setGuestLists(
+        Array.isArray(d)
+          ? d.map((l: { id: string; name: string; recordCount?: number }) => ({ id: l.id, name: l.name, recordCount: l.recordCount }))
+          : [],
+      );
+    } catch {
+      /* 名单拉取失败不阻断弹窗，用户可重试 */
+    }
+  };
+
+  /** 导入宾客：把名单记录写入圈内名单（joinSource=MANUAL / status=JOINED，服务端去重） */
+  const runImportMembers = async () => {
+    if (!importListId) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await authFetch(`/api/social-circles/${circleId}/members/import`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listId: importListId }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`, undefined, payload);
+      setNotice(
+        t('common:userCenter.circle.imported', {
+          added: payload?.added ?? 0,
+          skipped: payload?.skipped ?? 0,
+          defaultValue: '已导入 {{added}} 人，跳过 {{skipped}} 人（重复或信息不全）',
+        }),
+      );
+      setImportOpen(false);
+      await load();
+    } catch (e) {
+      setError(errText(e, t('common:userCenter.circle.actionFailed', { defaultValue: '操作失败，请稍后重试' })));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 批量删除选中成员（仅作用于勾选项；发起人由服务端 409 兜底，前端禁用其复选框） */
+  const batchRemoveMembers = async () => {
+    if (selected.size === 0) return;
+    const ids = [...selected];
+    const msg = t('common:userCenter.circle.confirmBatchDelete', {
+      count: ids.length,
+      defaultValue: '确定删除所选 {{count}} 位成员？删除后其圈内资料将一并移除，此操作不可恢复。',
+    });
+    if (typeof window === 'undefined' || typeof window.confirm !== 'function' || !window.confirm(msg)) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await authFetch(`/api/social-circles/${circleId}/members`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberIds: ids }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`, undefined, payload);
+      setNotice(
+        t('common:userCenter.circle.batchDeleted', {
+          count: payload?.deleted ?? ids.length,
+          defaultValue: '已删除 {{count}} 位成员',
+        }),
+      );
+      setSelected(new Set());
+      await load();
+    } catch (e) {
+      setError(errText(e, t('common:userCenter.circle.actionFailed', { defaultValue: '操作失败，请稍后重试' })));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleMember = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const openMemberDraft = (m: MemberView) => {
     setDraftIsNew(false);
     setDraft({
@@ -249,11 +359,47 @@ export default function SocialCircleDetail() {
 
   /** 圈内名单表格列：严格按「活动设计」collectFieldDefs 顺序与字段名（优化二），剔除称谓/性别/名称（名称列已整体移除，优化一） */
   const memberCols = useMemo<MemberListColumn[]>(() => buildMemberListColumns(collectDefs), [collectDefs]);
+
+  /** 可切换列（按表格实际列序）：序号 / 姓名 / 动态字段列 / 状态 / 加入时间；敏感列仅圈主可勾选 */
+  const toggleableCols = useMemo<Array<{ id: string; label: string; sensitive?: boolean }>>(() => {
+    const cols: Array<{ id: string; label: string; sensitive?: boolean }> = [
+      { id: 'seq', label: t('common:userCenter.circle.col.seqNo', { defaultValue: '序号' }) },
+      { id: 'name', label: t('common:userCenter.circle.col.memberName', { defaultValue: '姓名' }) },
+      ...memberCols.map((c) => ({
+        id: c.id,
+        label: c.kind === 'relation' ? t('common:userCenter.circle.col.relation', { defaultValue: '关系' }) : c.designLabel,
+        sensitive: !!c.sensitive,
+      })),
+      { id: 'status', label: t('common:userCenter.circle.col.status', { defaultValue: '状态' }) },
+      { id: 'joinedAt', label: t('common:userCenter.circle.col.joinedAt', { defaultValue: '加入时间' }) },
+    ];
+    return cols.filter((c) => !c.sensitive || isCreator);
+  }, [memberCols, isCreator, t]);
+
+  // 列清单就绪（详情加载后，动态字段列已随 collectFieldDefs 落位）按默认勾选项初始化一次；
+  // 之后完全由用户勾选决定。注意不能用「列清单非空」判断——固定列（序号/姓名/状态/加入时间）
+  // 在详情加载前就存在，会把默认集合固化成缺动态列的子集。
+  useEffect(() => {
+    if (colInitRef.current || !detail) return;
+    colInitRef.current = true;
+    setVisibleColIds(new Set(COL_DEFAULT_VISIBLE.filter((id) => toggleableCols.some((c) => c.id === id))));
+  }, [toggleableCols, detail]);
+
+  const colVisible = (id: string) => visibleColIds.has(id);
+  const toggleCol = (id: string) =>
+    setVisibleColIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const visibleCols = useMemo(
-    () => memberCols.filter((c) => !c.sensitive || (showSensitive && isCreator)),
-    [memberCols, showSensitive, isCreator],
+    () => memberCols.filter((c) => visibleColIds.has(c.id) && (!c.sensitive || isCreator)),
+    [memberCols, visibleColIds, isCreator],
   );
-  const listColCount = 4 + visibleCols.length; // # + 动态列 + 状态 + 加入时间 + 操作（「名称」列已移除）
+  const fixedVisibleCount = ['seq', 'name', 'status', 'joinedAt'].filter((id) => visibleColIds.has(id)).length;
+  const listColCount = (isCreator ? 1 : 0) + fixedVisibleCount + visibleCols.length + 1; // [复选框] + 序号/姓名/状态/加入时间 + 动态列 + 操作
 
   /** 圈内名单单元格渲染（按列种类取值；敏感列仅圈主开启开关时可见，已在外层过滤） */
   const renderMemberCell = (m: MemberView, c: MemberListColumn): ReactNode => {
@@ -598,6 +744,11 @@ export default function SocialCircleDetail() {
 
   const members = detail?.members ?? [];
 
+  /** 可勾选成员（发起人锁定不可删）→ 全选判定与「序号」列左侧全选框 */
+  const selectableMembers = members.filter((m) => !m.isCreator);
+  const allMembersChecked = selectableMembers.length > 0 && selectableMembers.every((m) => selected.has(m.id));
+  const toggleAllMembers = () => setSelected(allMembersChecked ? new Set() : new Set(selectableMembers.map((m) => m.id)));
+
   if (loading) return <div className="py-16 text-center text-sm text-gray-400">{t('common:status.loading', { defaultValue: '加载中...' })}</div>;
   if (error && !detail) return <FeedbackBar tone="error">{error}</FeedbackBar>;
   if (!detail) return null;
@@ -707,14 +858,42 @@ export default function SocialCircleDetail() {
 
       <SectionCard
         title={t('common:userCenter.circle.membersTitle', { defaultValue: '圈内名单' })}
-        desc={isCreator ? t('common:userCenter.circle.membersDescOwner', { defaultValue: '你可以在本页添加、编辑、审批与移除成员；敏字段列仅你可见。' }) : t('common:userCenter.circle.membersDescMember', { defaultValue: '仅展示圈内公开信息；微信号、QQ 号与家庭住址等敏字段仅发起人可见。' })}
+        desc={isCreator ? t('common:userCenter.circle.membersDescOwner', { defaultValue: '本名单同时收录「活动分享采集」与「外部名单导入」两类宾客；可添加、编辑、审批、导入与批量删除；敏字段列仅你可见。' }) : t('common:userCenter.circle.membersDescMember', { defaultValue: '仅展示圈内公开信息；微信号、QQ 号与家庭住址等敏字段仅发起人可见。' })}
         actions={
           isCreator && (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-gray-600">
-                <input type="checkbox" checked={showSensitive} onChange={(e) => setShowSensitive(e.target.checked)} />
-                {t('common:userCenter.circle.action.showSensitiveCols', { defaultValue: '显示微信号 / QQ / 家庭住址' })}
-              </label>
+              {/* 列显示下拉：勾选 / 取消勾选动态控制宾客表格列展示（默认：序号 / 姓名 / 工作单位 / 关系） */}
+              <div className="relative">
+                <button
+                  type="button"
+                  className="flex items-center gap-1 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 transition hover:bg-gray-50"
+                  onClick={() => setColMenuOpen((v) => !v)}
+                >
+                  {t('common:userCenter.circle.action.colDisplay', { defaultValue: '列显示' })}
+                  <span className="text-[10px] leading-none text-gray-400">▾</span>
+                </button>
+                {colMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setColMenuOpen(false)} />
+                    <div className="absolute left-0 top-full z-20 mt-1 max-h-72 w-48 overflow-y-auto rounded border border-gray-200 bg-white py-1 shadow-lg">
+                      {toggleableCols.map((c) => (
+                        <label
+                          key={c.id}
+                          className="flex cursor-pointer select-none items-center gap-2 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          <input
+                            type="checkbox"
+                            className="h-3.5 w-3.5 cursor-pointer accent-[#0089e6]"
+                            checked={colVisible(c.id)}
+                            onChange={() => toggleCol(c.id)}
+                          />
+                          {c.label}
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
               <PrimaryButton
                 onClick={() => {
                   setDraftIsNew(true);
@@ -723,6 +902,24 @@ export default function SocialCircleDetail() {
               >
                 {t('common:userCenter.circle.action.addMember', { defaultValue: '添加成员' })}
               </PrimaryButton>
+              {/* 导入宾客（绿色）：外部名单 → 圈内名单；与「活动分享采集」并列为圈内名单的两类人员来源 */}
+              <button
+                type="button"
+                onClick={() => void openImport()}
+                className="rounded bg-[#16a34a] px-3 py-1.5 text-sm text-white transition hover:bg-[#15803d]"
+              >
+                {t('common:userCenter.circle.action.importGuests', { defaultValue: '导入宾客' })}
+              </button>
+              {/* 批量删除（红色实底）：紧邻导入宾客右侧，仅作用于勾选记录 */}
+              <button
+                type="button"
+                disabled={busy || selected.size === 0}
+                onClick={() => void batchRemoveMembers()}
+                className="rounded bg-[#c81e42] px-3 py-1.5 text-sm text-white transition hover:bg-[#a81635] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t('common:userCenter.circle.action.batchDelete', { defaultValue: '批量删除' })}
+                {selected.size > 0 ? `（${selected.size}）` : ''}
+              </button>
             </div>
           )
         }
@@ -730,12 +927,28 @@ export default function SocialCircleDetail() {
         <TableShell
           head={
             <tr>
-              <Th className="w-10">#</Th>
+              {isCreator && (
+                <Th className="w-10">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 cursor-pointer accent-[#0089e6]"
+                    checked={allMembersChecked}
+                    onChange={toggleAllMembers}
+                    aria-label={t('common:userCenter.circle.selectAll', { defaultValue: '全选' })}
+                  />
+                </Th>
+              )}
+              {colVisible('seq') && (
+                <Th className="w-14 whitespace-nowrap">{t('common:userCenter.circle.col.seqNo', { defaultValue: '序号' })}</Th>
+              )}
+              {/* 姓名列（恢复）：圈内名单同时承载「分享采集」与「外部导入」两类人员，
+                  没有姓名列就无法辨认记录归属（对齐规范默认列：序号 / 姓名 / 动态列 / 状态 / 加入时间 / 操作） */}
+              {colVisible('name') && <Th>{t('common:userCenter.circle.col.memberName', { defaultValue: '姓名' })}</Th>}
               {visibleCols.map((c) => (
                 <Th key={c.id}>{c.kind === 'relation' ? t('common:userCenter.circle.col.relation', { defaultValue: '关系' }) : c.designLabel}</Th>
               ))}
-              <Th>{t('common:userCenter.circle.col.status', { defaultValue: '状态' })}</Th>
-              <Th>{t('common:userCenter.circle.col.joinedAt', { defaultValue: '加入时间' })}</Th>
+              {colVisible('status') && <Th>{t('common:userCenter.circle.col.status', { defaultValue: '状态' })}</Th>}
+              {colVisible('joinedAt') && <Th>{t('common:userCenter.circle.col.joinedAt', { defaultValue: '加入时间' })}</Th>}
               <Th>{t('common:userCenter.circle.col.actions', { defaultValue: '操作' })}</Th>
             </tr>
           }
@@ -745,12 +958,26 @@ export default function SocialCircleDetail() {
           ) : (
             members.map((m, i) => (
               <tr key={m.id} className="hover:bg-gray-50">
-                <Td className="text-gray-400">{i + 1}</Td>
+                {isCreator && (
+                  <Td>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-[#0089e6]"
+                      checked={selected.has(m.id)}
+                      onChange={() => toggleMember(m.id)}
+                      disabled={m.isCreator}
+                      title={m.isCreator ? t('common:userCenter.circle.creatorLocked', { defaultValue: '发起人不可删除' }) : undefined}
+                      aria-label={m.memberName}
+                    />
+                  </Td>
+                )}
+                {colVisible('seq') && <Td className="text-gray-400">{i + 1}</Td>}
+                {colVisible('name') && <Td className="font-medium text-gray-800">{m.memberName || '—'}</Td>}
                 {visibleCols.map((c) => (
                   <Td key={c.id}>{renderMemberCell(m, c)}</Td>
                 ))}
-                <Td><MemberStatusBadge status={m.status} /></Td>
-                <Td className="text-gray-500">{fmtDateTime(m.joinedAt)}</Td>
+                {colVisible('status') && <Td><MemberStatusBadge status={m.status} /></Td>}
+                {colVisible('joinedAt') && <Td className="text-gray-500">{fmtDateTime(m.joinedAt)}</Td>}
                 <Td className="whitespace-nowrap">
                   <div className="flex flex-wrap items-center gap-2">
                     {isCreator ? (
@@ -849,6 +1076,41 @@ export default function SocialCircleDetail() {
             <GhostButton onClick={() => setDraft(null)}>{t('common:button.cancel', { defaultValue: '取消' })}</GhostButton>
             <PrimaryButton onClick={() => void submitMemberDraft()} disabled={busy}>
               {t('common:button.confirm', { defaultValue: '确认' })}
+            </PrimaryButton>
+          </div>
+        </Modal>
+      )}
+
+      {/* ─── 导入宾客弹窗（外部名单 → 圈内名单；与活动分享采集同为成员来源） ─── */}
+      {importOpen && (
+        <Modal title={t('common:userCenter.circle.action.importGuests', { defaultValue: '导入宾客' })} onClose={() => setImportOpen(false)}>
+          <div className="grid grid-cols-1 gap-3">
+            <Field
+              label={t('common:userCenter.circle.col.list', { defaultValue: '宾客名单' })}
+              hint={t('common:userCenter.circle.importHint', {
+                defaultValue: '从既有宾客名单批量导入为圈内成员；手机号 / 姓名重复的记录会自动跳过。',
+              })}
+            >
+              <select className={INPUT} value={importListId} onChange={(e) => setImportListId(e.target.value)}>
+                <option value="">—</option>
+                {guestLists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                    {typeof l.recordCount === 'number' ? `（${l.recordCount}）` : ''}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <p className="rounded bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              {t('common:userCenter.circle.importNotice', {
+                defaultValue: '导入的人员直接计入圈内名单（状态：已加入）；分享采集的宾客也会自动汇入本名单。',
+              })}
+            </p>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <GhostButton onClick={() => setImportOpen(false)}>{t('common:button.cancel', { defaultValue: '取消' })}</GhostButton>
+            <PrimaryButton onClick={() => void runImportMembers()} disabled={busy || !importListId}>
+              {busy ? t('common:status.saving', { defaultValue: '保存中...' }) : t('common:button.confirm', { defaultValue: '确认' })}
             </PrimaryButton>
           </div>
         </Modal>

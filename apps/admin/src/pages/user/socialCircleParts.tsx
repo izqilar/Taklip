@@ -101,6 +101,12 @@ export const inputStyle: React.CSSProperties = {
   outline: 'none',
   background: '#fff',
   width: '100%',
+  // 🔴 运营端关闭了 Tailwind preflight（避免覆盖 antd），原生 input/textarea 默认是
+  //   content-box：width:100% + padding + border 会外溢 22px，在 2 列栅格里与相邻列控件
+  //   重叠（2026-10-23「共建社交名单」弹窗错位根因）。这里显式声明 border-box，
+  //   与 web 端 preflight 口径一致。select 由 UA 默认为 border-box，故之前只有 input/
+  //   textarea 错位、select 正常。
+  boxSizing: 'border-box',
 };
 export const btnGhost: React.CSSProperties = {
   borderRadius: 4,

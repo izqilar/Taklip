@@ -1073,6 +1073,38 @@
 
       }
     },
+    "recycle": {
+  "title": "Recycle Bin",
+  "desc": "Deleted social circles, guest lists, pairing records, and invitation works are kept here and can be restored or permanently deleted.",
+  "scope": "Only you (or the client you act for) can see this content; other members will not see deleted items.",
+  "purgeWarn": "Permanently deleting will erase the content and all its related data irreversibly. For paid pairing records, the paid fees and remaining rerender quotas cannot be traced or recovered.",
+  "filterAll": "All",
+  "type": {
+    "CIRCLE": "Social Circle",
+    "GUEST_LIST": "Guest List",
+    "PAIR_RECORD": "Pairing Record",
+    "PROJECT": "Invitation Work"
+  },
+  "col": {
+    "type": "Type"
+  },
+  "sectionTitle": "Deleted Content",
+  "sectionDesc": "Deleted content goes to the recycle bin first and can be restored anytime; permanent deletion is irreversible.",
+  "empty": "The recycle bin is empty",
+  "emptyHint": "Deleted social circles, guest lists, pairing records, and invitation works go to the recycle bin first and can be restored or permanently deleted anytime.",
+  "membersGone": "This social circle is no longer in the recycle bin (it may have been restored or permanently deleted).",
+  "confirmRestore": "Restore \"{{name}}\"? It will reappear in the corresponding list.",
+  "confirmPurge": "Permanently delete \"{{name}}\"? This will erase the content and all related data irreversibly.",
+  "restored": "Restored",
+  "purged": "Permanently deleted",
+  "paidHeadcount": "Paid headcount",
+  "projectDeleteConfirm": "Delete this work? It will move to the recycle bin and can be restored or permanently deleted anytime.",
+  "purgePairTitle": "Permanently delete this paid pairing record?",
+  "purgePairDesc": "Permanently deleting \"{{name}}\" will clear all batch-generated content of this record (including generated invitation images). This action is irreversible.",
+  "purgePairRisk": "⚠️ The paid fees and the remaining 5 rerender quotas per record cannot be traced or recovered. Please confirm carefully.",
+  "purgePairPaidInfo": "This record has purchased {{n}} invitation credits and rendered {{r}} of them.",
+  "purgePairConfirm": "Confirm Permanent Deletion"
+},
     "activity": {
       "title": "New Invitation Activity",
       "subtitle": "Set the shared constants for this activity; guest names come from list rows.",
@@ -1144,13 +1176,16 @@
       "infoTitle": "Activity info",
       "guestsTitle": "Guests",
       "guestsDesc": "Publishing generates a unique invite code for each guest.",
-      "emptyGuests": "No guests yet — import from a circle or guest list",
+      "emptyGuests": "No collect fields configured for this activity. Tick the fields you need in Activity Design first.",
+      "emptyCollectFields": "No collect fields configured for this activity. Tick the fields you need in Activity Design first.",
       "action": {
         "create": "Create",
         "importGuests": "Import guests",
         "publish": "Publish",
         "copyLink": "Copy link",
-        "removeGuest": "Remove"
+        "removeGuest": "Remove",
+        "inviteShare": "Invite to share",
+        "batchRemove": "Batch remove"
       },
       "importSource": "Import source",
       "importNotice": "Wedding activities need both names of a couple; single-name members are skipped with a note.",
@@ -1162,7 +1197,21 @@
       "publishedOk": "Published — {{count}} invite codes generated",
       "linkCopied": "Invite link copied",
       "groomHint": "Groom name shown on the wedding invitation, e.g. John",
-      "brideHint": "Bride name shown on the wedding invitation, e.g. Jane"
+      "brideHint": "Bride name shown on the wedding invitation, e.g. Jane",
+        "seqNo": "No.",
+        "selectAll": "Select all",
+        "confirmBatchRemove": "Remove {{count}} selected guest(s)? Their invite links will stop working immediately, and this cannot be undone.",
+        "batchRemoved": "Removed {{count}} guest(s)",
+        "inviteShareTitle": "Fill in the following to build the social list together",
+        "inviteDetailTitle": "Activity details",
+        "qrAlt": "Exclusive link QR code",
+        "inviteInvalid": "Invite link is invalid or expired",
+        "invitePreviewHint": "Scan the QR code with WeChat or open the mini-program to fill in and submit your information.",
+        "openH5": "Open H5 in browser",
+        "copyLinkShort": "Copy link",
+        "downloadQr": "Download QR",
+        "h5Title": "You are invited to build the social list",
+        "h5FillPrompt": "Please fill in the following so we can arrange your seat and reception"
     }
   },
   "invitationMapping": {

@@ -18,6 +18,7 @@ import {
 import { buildCsv, parseCsv, normalizeCellValue } from '../common/minimal-csv';
 import { buildXlsx, readXlsxFirstSheet } from '../common/minimal-xlsx';
 import type { JwtUser } from '../common/types/jwt-user';
+import { recordRecycleItem, clearRecycleItem } from '../recycle/recycle-writer';
 
 /** 名单归属类型（决策 D1） */
 export type OwnerType = 'SELF' | 'CLIENT' | 'ORG';
@@ -476,7 +477,12 @@ export class GuestListService {
 
   /* ────────────────── §9.2 名单 CRUD ────────────────── */
 
-  async createList(scope: OwnerScope, name: string, templateId?: string) {
+  /**
+   * 新建名单。
+   * @param columnDefs 显式列定义快照（GuestFieldDef[]）。传入时**完全取代模板快照**，
+   *   供「从社交圈创建名单」按用户勾选的圈内字段建列；缺省走既有模板联动逻辑。
+   */
+  async createList(scope: OwnerScope, name: string, templateId?: string, columnDefs?: unknown) {
     const nm = (name ?? '').trim();
     if (!nm) throw err422({ code: 'INVALID_FIELD', field: 'name', message: '名单名称必填' });
     if ([...nm].length > MAX_LIST_NAME) {
@@ -489,17 +495,23 @@ export class GuestListService {
 
     // 模板联动：选中模板则把其字段快照进 columnDefs，使新建名单按模板预设字段生成列。
     // 未显式选择时，自动套用系统默认模板「简易宾客模板」。
-    let columnDefs: unknown = {};
-    const effectiveTemplateId = templateId?.trim() || DEFAULT_TEMPLATE_ID;
-    const tpl = await this.prisma.guestTemplate.findUnique({ where: { id: effectiveTemplateId } });
-    if (!tpl) {
-      // 默认模板不存在（seed 未执行）时才允许空模板兜底；否则未找到即 404
-      if (!templateId?.trim()) columnDefs = {};
-      else throw err404();
+    let defsSnapshot: unknown = {};
+    const explicitDefs = Array.isArray(columnDefs) ? (columnDefs as GuestFieldDef[]) : null;
+    if (explicitDefs && explicitDefs.length) {
+      // 显式列定义（社交圈建名单）：调用方已完成字段清洗，直接快照
+      defsSnapshot = explicitDefs;
     } else {
-      if (tpl.ownerType === 'SELF' && tpl.ownerId !== scope.userId) throw err404();
-      const fields = (tpl.fields as unknown as GuestFieldDef[] | undefined) ?? [];
-      columnDefs = Array.isArray(fields) && fields.length ? fields : {};
+      const effectiveTemplateId = templateId?.trim() || DEFAULT_TEMPLATE_ID;
+      const tpl = await this.prisma.guestTemplate.findUnique({ where: { id: effectiveTemplateId } });
+      if (!tpl) {
+        // 默认模板不存在（seed 未执行）时才允许空模板兜底；否则未找到即 404
+        if (!templateId?.trim()) defsSnapshot = {};
+        else throw err404();
+      } else {
+        if (tpl.ownerType === 'SELF' && tpl.ownerId !== scope.userId) throw err404();
+        const fields = (tpl.fields as unknown as GuestFieldDef[] | undefined) ?? [];
+        defsSnapshot = Array.isArray(fields) && fields.length ? fields : {};
+      }
     }
 
     const list = await this.prisma.guestList.create({
@@ -509,7 +521,7 @@ export class GuestListService {
         orgId: scope.orgId,
         clientId: scope.ownerType === 'CLIENT' ? scope.clientId : null,
         name: nm,
-        columnDefs: columnDefs as never,
+        columnDefs: defsSnapshot as never,
       },
     });
     return { id: list.id, ownerId: list.ownerId, name: list.name, state: 'DRAFT', recordCount: 0, columnDefs: list.columnDefs };
@@ -787,12 +799,64 @@ export class GuestListService {
     return { id: list.id, name: patch.name?.trim() ?? list.name, recordCount: count };
   }
 
-  /** 软删名单；若已被快照锁定引用 → 409 IN_USE（B11） */
+  /**
+   * 软删名单；若已被快照锁定引用 → 409 IN_USE（B11）。
+   * 软删即入通用回收站（2026-10-23）：同事务写登记行，站内可恢复 / 可彻底删除。
+   */
   async deleteList(scope: OwnerScope, listId: string) {
-    await this.mustGetList(scope, listId);
+    const list = await this.mustGetList(scope, listId);
     const snap = await this.prisma.renderSnapshot.findFirst({ where: { listId } });
     if (snap) throw err409('IN_USE', '该名单已生成专属请柬，不可删除');
-    await this.prisma.guestList.update({ where: { id: listId }, data: { deletedAt: new Date() } });
+    const count = await this.prisma.guestRecord.count({ where: { listId, deletedAt: null } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.guestList.update({ where: { id: listId }, data: { deletedAt: new Date() } });
+      await recordRecycleItem(tx, {
+        contentType: 'GUEST_LIST',
+        contentId: listId,
+        contentName: list.name,
+        owner: {
+          userId: list.ownerId,
+          ownerType: list.ownerType,
+          orgId: list.orgId,
+          clientId: list.clientId,
+        },
+        meta: { recordCount: count },
+      });
+    });
+  }
+
+  /* ────────────────── 通用回收站（2026-10-23）：恢复 / 彻底删除 ────────────────── */
+
+  /** 回收站恢复：清除软删标记，名单与记录重新可见（登记行同事务清除） */
+  async restoreList(scope: OwnerScope, listId: string) {
+    const list = await this.prisma.guestList.findFirst({
+      where: { id: listId, ...this.listWhere(scope), deletedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!list) throw err404();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.guestList.update({ where: { id: listId }, data: { deletedAt: null } });
+      await clearRecycleItem(tx, 'GUEST_LIST', listId);
+    });
+    return { id: listId, restored: true };
+  }
+
+  /**
+   * 回收站彻底删除：物理删除名单（GuestRecord 有 FK 级联，随行清除）。
+   * 仅回收站内可入口（未软删 → 404，对齐「回收站外无物理删除入口」纪律）；
+   * 源行已缺失（僵尸登记行）时幂等清理登记行，不阻塞用户清理回收站。
+   */
+  async purgeList(scope: OwnerScope, listId: string) {
+    const list = await this.prisma.guestList.findFirst({
+      where: { id: listId, ...this.listWhere(scope) },
+      select: { id: true, deletedAt: true },
+    });
+    if (list && !list.deletedAt) throw err404();
+    await this.prisma.$transaction(async (tx) => {
+      if (list) await tx.guestList.delete({ where: { id: listId } });
+      await clearRecycleItem(tx, 'GUEST_LIST', listId);
+    });
+    return { id: listId, purged: true };
   }
 
   /* ────────────────── §8.1 文件导入 ────────────────── */

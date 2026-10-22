@@ -20,6 +20,7 @@ import { mkdir, writeFile, readFile, unlink } from 'fs/promises';
 import { join, relative, basename } from 'path';
 import { createHash } from 'crypto';
 import { zipStore } from '../common/minimal-zip';
+import { recordRecycleItem, clearRecycleItem } from '../recycle/recycle-writer';
 
 /**
  * 批量请柬 · 配额/锁定/渲染服务（规范 §5 / §8 / FR-1~FR-5）
@@ -160,10 +161,19 @@ export class InvitationService implements OnModuleInit {
     return this.guestLists.resolveScope(user, ownerType, clientId, subject);
   }
 
-  /** 按作用域构造项目查询条件（隔离唯一入口） */
-  private projectWhere(scope: OwnerScope): Record<string, unknown> {
-    if (scope.ownerType === 'SELF') return { ownerId: scope.userId, ownerType: 'SELF' };
+  /**
+   * 按作用域构造项目查询条件（隔离唯一入口）。
+   * deleted 参数控制软删过滤（2026-10-23 配对记录删除改造）：
+   *  - 'null'（默认）：常规可见面，排除已软删（入回收站）的项目；
+   *  - 'notNull'：回收站恢复专用，只找已软删项目；
+   *  - 'any'：回收站彻底删除专用，软删态判定交给调用方。
+   */
+  private projectWhere(scope: OwnerScope, deleted: 'null' | 'notNull' | 'any' = 'null'): Record<string, unknown> {
+    const base: Record<string, unknown> =
+      deleted === 'null' ? { deletedAt: null } : deleted === 'notNull' ? { deletedAt: { not: null } } : {};
+    if (scope.ownerType === 'SELF') return { ...base, ownerId: scope.userId, ownerType: 'SELF' };
     return {
+      ...base,
       ownerType: scope.ownerType,
       orgId: scope.orgId,
       ...(scope.ownerType === 'CLIENT' ? { clientId: scope.clientId } : { clientId: null }),
@@ -458,6 +468,119 @@ export class InvitationService implements OnModuleInit {
         projectCode: this.formatTaskTs(r.createdAt),
       };
     });
+  }
+
+  /* ────────── 配对记录删除（2026-10-23：草稿硬删 / 已生成软删入回收站） ────────── */
+
+  /**
+   * 删除配对记录（「配对记录」区操作列入口）。
+   *
+   * 状态分流（产品规则）：
+   *  - `DRAFT`（未进入生成期）：**物理彻底删除**（jobs / 快照 / 勾选 / 项目行），
+   *    不可恢复、**不入回收站**——无用草稿不留痕；
+   *  - `LOCKED` / `PAID`（已出图 / 已付费）：**软删入通用回收站**，站内可恢复；
+   *    站内「彻底删除」才清空全部生成内容（见 purgeProject）。
+   *
+   * 归属走 mustGetProject（作用域隔离，越权 404）。
+   */
+  async removeProject(scope: OwnerScope, projectId: string) {
+    const p = await this.mustGetProject(scope, projectId);
+    if (p.state === 'DRAFT') {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.renderJob.deleteMany({ where: { projectId: p.id } });
+        await tx.renderSnapshot.deleteMany({ where: { projectId: p.id } });
+        await tx.guestListSelection.deleteMany({ where: { projectId: p.id } });
+        await tx.batchRenderProject.delete({ where: { id: p.id } });
+        // 防御：若历史数据曾把它登记过（恢复后再次软删的竞态），一并清掉
+        await clearRecycleItem(tx, 'PAIR_RECORD', p.id);
+      });
+      return { id: p.id, mode: 'purged' as const };
+    }
+    // 已生成 / 已付费：软删入站，meta 带计费与配额快照（供回收站展示与不可逆风险警示）
+    const [tpl, list, snap, sel] = await Promise.all([
+      this.prisma.project.findFirst({ where: { id: p.templateId }, select: { title: true } }),
+      this.prisma.guestList.findFirst({ where: { id: p.listId }, select: { name: true } }),
+      this.prisma.renderSnapshot.findUnique({ where: { projectId: p.id }, select: { recordIds: true } }),
+      this.prisma.guestListSelection.findUnique({ where: { projectId: p.id }, select: { selectedRecordIds: true } }),
+    ]);
+    const snapIds = ((snap?.recordIds as unknown as string[]) ?? []).filter(Boolean).map(String);
+    const selIds = ((sel?.selectedRecordIds as unknown as string[]) ?? []).filter(Boolean).map(String);
+    const templateTitle = tpl?.title ?? '';
+    const listName = list?.name ?? '';
+    await this.prisma.$transaction(async (tx) => {
+      await tx.batchRenderProject.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
+      await recordRecycleItem(tx, {
+        contentType: 'PAIR_RECORD',
+        contentId: p.id,
+        contentName: `${templateTitle || '未命名模板'} × ${listName || '未命名名单'}`,
+        owner: { userId: p.ownerId, ownerType: p.ownerType, orgId: p.orgId, clientId: p.clientId },
+        meta: {
+          state: p.state,
+          purchasedHeadcount: p.purchasedHeadcount,
+          paidRendered: p.paidRendered,
+          purchasedRerender: p.purchasedRerender,
+          pairCount: this.mergeLockedRecordIds(snapIds, selIds).length,
+          templateTitle,
+          listName,
+          projectCode: this.formatTaskTs(p.createdAt),
+        },
+      });
+    });
+    return { id: p.id, mode: 'recycled' as const };
+  }
+
+  /** 回收站恢复：配对记录重新出现在「配对记录」区（登记行同事务清除） */
+  async restoreProject(scope: OwnerScope, projectId: string) {
+    const p = await this.prisma.batchRenderProject.findFirst({
+      where: { id: projectId, ...this.projectWhere(scope, 'notNull') },
+      select: { id: true },
+    });
+    if (!p) throw err404();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.batchRenderProject.update({ where: { id: projectId }, data: { deletedAt: null } });
+      await clearRecycleItem(tx, 'PAIR_RECORD', projectId);
+    });
+    return { id: projectId, restored: true };
+  }
+
+  /**
+   * 回收站彻底删除（仅回收站内）：物理删除配对记录及其**全部批量生成内容**
+   * （jobs / 首渲快照 / 勾选子集 / 已落盘产物文件），不可恢复。
+   * 已付费用与剩余重渲染权限随记录一并消灭，无法追溯——前端须弹不可逆风险警示。
+   * 未软删 → 404（回收站外无物理删除入口）；源行已缺失时幂等清理僵尸登记行。
+   */
+  async purgeProject(scope: OwnerScope, projectId: string) {
+    const p = await this.prisma.batchRenderProject.findFirst({
+      where: { id: projectId, ...this.projectWhere(scope, 'any') },
+      select: { id: true, deletedAt: true },
+    });
+    if (p && !p.deletedAt) throw err404();
+    if (p) {
+      // 产物文件尽力删除（对齐 deleteProjectResults 口径；文件缺失/已被清理时忽略）
+      const jobs = await this.prisma.renderJob.findMany({ where: { projectId } });
+      for (const job of jobs) {
+        const list = (job.resultUrls as unknown as { recordId: string; storageKey?: string }[]) ?? [];
+        for (const it of list) {
+          if (it.storageKey) {
+            try {
+              await unlink(join(process.cwd(), it.storageKey));
+            } catch {
+              /* 文件可能已被清理，忽略 */
+            }
+          }
+        }
+      }
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (p) {
+        await tx.renderJob.deleteMany({ where: { projectId } });
+        await tx.renderSnapshot.deleteMany({ where: { projectId } });
+        await tx.guestListSelection.deleteMany({ where: { projectId } });
+        await tx.batchRenderProject.delete({ where: { id: projectId } });
+      }
+      await clearRecycleItem(tx, 'PAIR_RECORD', projectId);
+    });
+    return { id: projectId, purged: true };
   }
 
   /* ────────── §9.3 勾选子集 ────────── */

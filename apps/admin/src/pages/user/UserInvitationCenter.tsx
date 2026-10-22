@@ -173,6 +173,13 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlockRow, setUnlockRow] = useState<PerResult | null>(null);
 
+  // ── 配对记录删除（2026-10-23，对齐 web InvitationJobs）：草稿彻底删除 / 已生成软删入回收站 ──
+  const [pairDeleteOpen, setPairDeleteOpen] = useState(false);
+  const [pairDeleteTarget, setPairDeleteTarget] = useState<BatchProjectView | null>(null);
+  const [pairDeleting, setPairDeleting] = useState(false);
+  /** 删除成功提示（绿色反馈条，与 buyMsg 同式） */
+  const [notice, setNotice] = useState('');
+
   // 配对记录：项目列表 + 当前选中项目（radio 单选，驱动下方任务队列与项目级生成操作）
   const [projects, setProjects] = useState<BatchProjectView[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
@@ -245,6 +252,51 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [q]);
+
+  /**
+   * 配对记录删除（对齐 web 端 InvitationJobs.tsx）：
+   * 草稿态先弹「彻底删除」警告；已锁定/已付费态弹「移入回收站 + 不可逆风险警示」。
+   * 删除的正是当前操作对象时同步清空选中/结果/勾选。
+   */
+  const requestPairDelete = useCallback(
+    (p: BatchProjectView) => {
+      if (!canWrite) return;
+      setPairDeleteTarget(p);
+      setPairDeleteOpen(true);
+      setNotice('');
+      setError('');
+    },
+    [canWrite],
+  );
+
+  const confirmPairDelete = useCallback(async () => {
+    const target = pairDeleteTarget;
+    if (!target) return;
+    setPairDeleting(true);
+    setError('');
+    try {
+      const res = await apiDelete<{ id: string; mode: 'purged' | 'recycled' }>(
+        q(`/invitations/projects/${target.id}`),
+        body(),
+      );
+      setPairDeleteOpen(false);
+      setPairDeleteTarget(null);
+      if (target.id === projectId) {
+        setSelectedProjectId('');
+        setResults([]);
+        setChecked(new Set());
+        if (picked && picked.projectId === target.id) setPicked(null);
+      }
+      await loadProjects();
+      setNotice(
+        res.mode === 'purged' ? '配对记录已彻底删除' : '配对记录已移入回收站，可前往回收站恢复或彻底删除',
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPairDeleting(false);
+    }
+  }, [body, loadProjects, pairDeleteTarget, picked, projectId, q]);
 
   // 编辑弹窗字段/初始值异步加载完成后回填 Form（与 destroyOnClose 配合，避免首帧 initialValues 滞后）
   useEffect(() => {
@@ -961,6 +1013,11 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
           {buyMsg}
         </div>
       )}
+      {notice && (
+        <div style={{ marginBottom: 12, borderRadius: 4, background: '#f0fdf4', padding: '8px 12px', fontSize: 12, color: '#15803d' }}>
+          {notice}
+        </div>
+      )}
 
       {/* 分步向导：① 选模板 → ② 选名单 → ③ 字段配对（严格顺序，禁止跳步）；预览 / 批量生成等操作在下方「任务队列」区头 */}
       <div
@@ -1080,6 +1137,7 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
                 <th style={th}>名单名称</th>
                 <th style={th}>配对总数</th>
                 <th style={{ ...th, width: 96 }}>状态</th>
+                <th style={{ ...th, width: 72 }}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -1112,6 +1170,27 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
                     <td style={{ ...td, color: C.ink2 }}>{p.listName || '未命名名单'}</td>
                     <td style={{ ...td, color: C.ink2 }}>{p.pairCount ?? 0}</td>
                     <td style={{ ...td, color: st.color }}>{st.label}</td>
+                    <td style={td}>
+                      {/* 删除需阻止冒泡：行 onClick 是 radio 选中，别被删除点击连带触发 */}
+                      <button
+                        type="button"
+                        disabled={!canWrite || pairDeleting}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestPairDelete(p);
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          padding: 0,
+                          fontSize: 14,
+                          color: canWrite ? C.err : C.ink4,
+                          cursor: canWrite ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        删除
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -1621,6 +1700,95 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
             }}
           >
             确认
+          </button>
+        </div>
+      </Modal>
+
+      {/* 配对记录删除确认弹窗（2026-10-23，对齐 web InvitationJobs）：
+          草稿态 = 彻底删除警告（不可恢复、不入回收站）；
+          已锁定/已付费态 = 移入回收站 + 回收站内彻底删除的不可逆风险警示 */}
+      <Modal
+        open={pairDeleteOpen}
+        title={null}
+        onCancel={() => {
+          if (pairDeleting) return;
+          setPairDeleteOpen(false);
+          setPairDeleteTarget(null);
+        }}
+        footer={null}
+        width={440}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+          <ExclamationCircleFilled style={{ color: C.warn, fontSize: 20, marginTop: 2 }} />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: C.ink1 }}>
+            {pairDeleteTarget?.state === 'DRAFT' ? '彻底删除该配对记录？' : '删除该配对记录（移入回收站）？'}
+          </h3>
+        </div>
+        {pairDeleteTarget?.state === 'DRAFT' ? (
+          <p style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.6, color: C.ink2 }}>
+            该记录尚未进入生成期，删除后将彻底清除、不可恢复。
+          </p>
+        ) : (
+          <>
+            <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.6, color: C.ink2 }}>
+              删除后该记录移入回收站，可随时恢复；回收站内也可彻底删除。
+            </p>
+            {/* 不可逆风险警示：回收站内「彻底删除」的后果须在删除前充分告知 */}
+            <div
+              style={{
+                marginBottom: 16,
+                border: '1px solid #fde68a',
+                borderRadius: 4,
+                background: '#fffbeb',
+                padding: '8px 12px',
+                fontSize: 12,
+                lineHeight: 1.6,
+                color: '#b45309',
+              }}
+            >
+              ⚠️ 回收站内的「彻底删除」将一次性清空该记录的全部批量生成内容，已付费用与剩余的重渲染权限均无法追溯与恢复。
+              {(pairDeleteTarget?.purchasedHeadcount ?? 0) > 0 && (
+                <span style={{ display: 'block', marginTop: 4, fontWeight: 500 }}>
+                  本条记录已购买 {pairDeleteTarget?.purchasedHeadcount} 人次请柬币，已渲染{' '}
+                  {pairDeleteTarget?.paidRendered} 人次。
+                </span>
+              )}
+            </div>
+          </>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button
+            disabled={pairDeleting}
+            onClick={() => {
+              setPairDeleteOpen(false);
+              setPairDeleteTarget(null);
+            }}
+            style={{
+              borderRadius: 4,
+              border: '1px solid #d1d5db',
+              background: '#fff',
+              padding: '6px 16px',
+              fontSize: 14,
+              cursor: 'pointer',
+            }}
+          >
+            取消
+          </button>
+          <button
+            disabled={pairDeleting}
+            onClick={() => void confirmPairDelete()}
+            style={{
+              borderRadius: 4,
+              border: 'none',
+              background: C.brand,
+              color: '#fff',
+              padding: '6px 16px',
+              fontSize: 14,
+              cursor: 'pointer',
+              opacity: pairDeleting ? 0.6 : 1,
+            }}
+          >
+            {pairDeleting ? '处理中...' : '确认删除'}
           </button>
         </div>
       </Modal>

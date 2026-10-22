@@ -103,6 +103,13 @@ export default function InvitationJobs() {
   // 需求C一：空选点击「批量生成」居中消息弹窗的开关（替代左上方不显眼静态提示）
   const [noSelectOpen, setNoSelectOpen] = useState(false);
 
+  // ── 配对记录删除（2026-10-23）：草稿态彻底删除 / 已生成态软删入回收站 ──
+  const [pairDeleteOpen, setPairDeleteOpen] = useState(false);
+  const [pairDeleteTarget, setPairDeleteTarget] = useState<BatchProjectView | null>(null);
+  const [pairDeleting, setPairDeleting] = useState(false);
+  /** 操作成功提示（删除配对记录后的反馈；与 error 同区位展示） */
+  const [notice, setNotice] = useState('');
+
   // 生成前体检（D4 反转：含映射改指向）
   const [health, setHealth] = useState<BindingHealth | null>(null);
   const [healthOpen, setHealthOpen] = useState(false);
@@ -191,6 +198,51 @@ export default function InvitationJobs() {
       /* 静默：配对记录列表失败不影响主流程 */
     }
   }, []);
+
+  /**
+   * 配对记录删除（需求：无用记录删除）。
+   * 点击「删除」先弹确认框（草稿=彻底删除警告；已生成/已付费=回收站 + 不可逆风险警示），
+   * 确认后调 DELETE /api/invitations/projects/:id：
+   *  - DRAFT → mode='purged'（物理彻底删除，不可恢复）
+   *  - LOCKED/PAID → mode='recycled'（软删入回收站，可恢复）
+   * 删除的正是当前操作对象时同步清空选中/结果/勾选，避免持已删项目 id 继续渲染。
+   */
+  const requestPairDelete = useCallback((p: BatchProjectView) => {
+    setPairDeleteTarget(p);
+    setPairDeleteOpen(true);
+    setNotice('');
+    setError('');
+  }, []);
+
+  const confirmPairDelete = useCallback(async () => {
+    const target = pairDeleteTarget;
+    if (!target) return;
+    setPairDeleting(true);
+    setError('');
+    try {
+      const res = await api.deleteInvitationProject(target.id);
+      setPairDeleteOpen(false);
+      setPairDeleteTarget(null);
+      if (target.id === projectId) {
+        setSelectedProjectId('');
+        setResults([]);
+        setChecked(new Set());
+        if (picked && picked.projectId === target.id) setPicked(null);
+      }
+      await refreshProjects();
+      setNotice(
+        res.mode === 'purged'
+          ? t('common:guest.batch.pairDelete.purgedOk', { defaultValue: '配对记录已彻底删除' })
+          : t('common:guest.batch.pairDelete.recycledOk', {
+              defaultValue: '配对记录已移入回收站，可前往「回收站」恢复或彻底删除',
+            }),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPairDeleting(false);
+    }
+  }, [pairDeleteTarget, picked, projectId, refreshProjects, t]);
 
   const loadResults = useCallback(
     async (pid: string) => {
@@ -941,6 +993,7 @@ export default function InvitationJobs() {
       </h2>
 
       {error && <div className="mb-3 rounded bg-red-50 px-3 py-2 text-xs text-red-600">{error}</div>}
+      {notice && <div className="mb-3 rounded bg-green-50 px-3 py-2 text-xs text-green-700">{notice}</div>}
       {emptyBatch && (
         <div className="mb-3 rounded bg-amber-50 px-3 py-2 text-xs text-amber-700">
           {emptyBatch}
@@ -1025,6 +1078,7 @@ export default function InvitationJobs() {
                 <th className="px-3 py-2 font-medium">{t('common:guest.batch.colListName', { defaultValue: '名单名称' })}</th>
                 <th className="px-3 py-2 font-medium">{t('common:guest.batch.colPairTotal', { defaultValue: '配对总数' })}</th>
                 <th className="w-24 px-3 py-2 font-medium">{t('common:guest.batch.colState', { defaultValue: '状态' })}</th>
+                <th className="w-20 px-3 py-2 font-medium">{t('common:action.operations', { defaultValue: '操作' })}</th>
               </tr>
             </thead>
             <tbody>
@@ -1061,6 +1115,20 @@ export default function InvitationJobs() {
                     <td className="px-3 py-2 text-gray-600">{p.listName || '—'}</td>
                     <td className="px-3 py-2 text-gray-600">{p.pairCount ?? 0}</td>
                     <td className={`px-3 py-2 ${stateCls}`}>{stateText}</td>
+                    <td className="px-3 py-2">
+                      {/* 删除需阻止冒泡：行 onClick 是 radio 选中，别被删除点击连带触发 */}
+                      <button
+                        type="button"
+                        data-testid={`pair-delete-${p.id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestPairDelete(p);
+                        }}
+                        className="text-gray-500 hover:text-red-600"
+                      >
+                        {t('common:action.delete', { defaultValue: '删除' })}
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -1609,6 +1677,96 @@ export default function InvitationJobs() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 配对记录删除确认弹窗（2026-10-23）：
+          草稿态 = 彻底删除警告（不可恢复、不入回收站）；
+          已锁定/已付费态 = 移入回收站 + 回收站内彻底删除的不可逆风险警示 */}
+      {pairDeleteOpen && pairDeleteTarget && (
+        <div
+          className="fixed inset-0 z-[1360] flex items-center justify-center bg-black/70 p-4"
+          onClick={() => {
+            if (pairDeleting) return;
+            setPairDeleteOpen(false);
+            setPairDeleteTarget(null);
+          }}
+        >
+          <div
+            className="w-[400px] rounded-lg bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center gap-2">
+              <svg className="h-5 w-5 flex-none text-amber-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path
+                  fillRule="evenodd"
+                  d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <h3 className="text-base font-semibold text-gray-800">
+                {pairDeleteTarget.state === 'DRAFT'
+                  ? t('common:guest.batch.pairDelete.draftTitle', { defaultValue: '彻底删除该配对记录？' })
+                  : t('common:guest.batch.pairDelete.recycleTitle', { defaultValue: '删除该配对记录（移入回收站）？' })}
+              </h3>
+            </div>
+            {pairDeleteTarget.state === 'DRAFT' ? (
+              <p className="mb-4 text-sm leading-relaxed text-gray-600">
+                {t('common:guest.batch.pairDelete.draftDesc', {
+                  defaultValue: '该记录尚未进入生成期，删除后将彻底清除、不可恢复。',
+                })}
+              </p>
+            ) : (
+              <>
+                <p className="mb-3 text-sm leading-relaxed text-gray-600">
+                  {t('common:guest.batch.pairDelete.recycleDesc', {
+                    defaultValue: '删除后该记录移入回收站，可随时恢复；回收站内也可彻底删除。',
+                  })}
+                </p>
+                {/* 不可逆风险警示：回收站内「彻底删除」的后果须在删除前充分告知 */}
+                <div
+                  data-testid="pair-delete-risk"
+                  className="mb-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-700"
+                >
+                  {t('common:guest.batch.pairDelete.purgeRisk', {
+                    defaultValue:
+                      '⚠️ 回收站内的「彻底删除」将一次性清空该记录的全部批量生成内容，已付费用与剩余的重渲染权限均无法追溯与恢复。',
+                  })}
+                  {(pairDeleteTarget.purchasedHeadcount ?? 0) > 0 && (
+                    <span className="mt-1 block font-medium">
+                      {t('common:guest.batch.pairDelete.paidInfo', {
+                        defaultValue: '本条记录已购买 {{n}} 人次请柬币，已渲染 {{r}} 人次。',
+                        n: pairDeleteTarget.purchasedHeadcount,
+                        r: pairDeleteTarget.paidRendered,
+                      })}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                disabled={pairDeleting}
+                onClick={() => {
+                  setPairDeleteOpen(false);
+                  setPairDeleteTarget(null);
+                }}
+                className="rounded border border-gray-300 px-4 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+              >
+                {t('common:guest.batch.cancel', { defaultValue: '取消' })}
+              </button>
+              <button
+                data-testid="pair-delete-confirm"
+                disabled={pairDeleting}
+                onClick={() => void confirmPairDelete()}
+                className="rounded bg-[#c81e42] px-4 py-1.5 text-sm text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {pairDeleting
+                  ? t('common:status.loading', { defaultValue: '处理中...' })
+                  : t('common:guest.batch.pairDelete.confirm', { defaultValue: '确认删除' })}
+              </button>
+            </div>
           </div>
         </div>
       )}

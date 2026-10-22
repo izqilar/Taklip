@@ -80,6 +80,8 @@ export interface BatchProjectView {
   state?: 'DRAFT' | 'LOCKED' | 'PAID';
   freeSampleCap?: number;
   purchasedHeadcount?: number;
+  /** 已用付费额度（配对记录删除风险警示：已渲染人次） */
+  paidRendered?: number;
   totalRenderable?: number;
   alreadyRendered?: number;
   purchasedRerender?: number;

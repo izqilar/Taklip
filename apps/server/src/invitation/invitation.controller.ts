@@ -108,6 +108,28 @@ export class InvitationController {
     return this.svc.getProject(this.scope(req, t, c, subject), id);
   }
 
+  /**
+   * 删除配对记录（2026-10-23）。
+   *  - 草稿（DRAFT）：物理彻底删除，不可恢复；
+   *  - 已锁定 / 已付费（LOCKED/PAID）：软删入通用回收站，可恢复。
+   * 响应 { id, mode: 'purged' | 'recycled' }，前端按 mode 给不同成功提示。
+   */
+  @Delete('projects/:id')
+  @Roles('USER', 'SERVICE_PROVIDER', 'ADMIN')
+  async removeProject(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Query('ownerType') t?: string,
+    @Query('clientId') c?: string,
+    @Query('subject') qSubject?: string,
+    @Body() body?: { ownerType?: string; clientId?: string; subject?: string },
+  ) {
+    return this.svc.removeProject(
+      this.scope(req, t ?? body?.ownerType, c ?? body?.clientId, qSubject ?? body?.subject),
+      id,
+    );
+  }
+
   /** 模板已绑定的变量 key（供勾选面板提示缺失字段） */
   @Get('projects/:id/bindings')
   @Roles('USER', 'SERVICE_PROVIDER', 'ADMIN')

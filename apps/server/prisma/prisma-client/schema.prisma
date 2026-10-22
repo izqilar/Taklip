@@ -204,6 +204,9 @@ model Project {
   viewCount       Int       @default(0)
   // 来源模板（字体授权溯源）：从付费模板创建的作品才可使用其中的付费字体
   templateId      String?   @map("template_id")
+  // 软删 / 通用回收站（2026-10-23）：删除即入站可恢复；站内彻底删除才物理删除。
+  // 被任一 state !== 'DRAFT' 的批量任务引用（冻结期）时禁止删除，闸门见 ProjectService.remove。
+  deletedAt       DateTime? @map("deleted_at")
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -981,10 +984,14 @@ model BatchRenderProject {
   editedRecordIds    Json      @default("[]") @map("edited_record_ids") // 已单独编辑过的宾客记录 id（去重），用于「修改上限=总记录数×10%」闸门
   renderCounts       Json      @default("{}") @map("render_counts") // 每条记录重渲染次数（持久，不随历史清理归零）
   purchasedRerender  Int       @default(0) @map("purchased_rerender") // 免费 5 次之外的额外重渲染额度（购买获得）
+  // 软删 / 通用回收站（2026-10-23）：DRAFT 态删除走物理彻底删除（不入站）；
+  // LOCKED/PAID 态删除软删入站，站内可恢复 / 可彻底删除（清空全部生成内容）。
+  deletedAt          DateTime? @map("deleted_at")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
   @@index([ownerId, state])
+  @@index([ownerId, deletedAt])
   @@index([orgId, clientId])
 }
 
@@ -1234,6 +1241,9 @@ model InvitationActivity {
   venueLng         Float?    @map("venue_lng")
   hostName         String?   @map("host_name") // 主办方署名
   collectFieldDefs Json      @default("[]") @map("collect_field_defs") // 采集字段列定义快照 GuestFieldDef[]
+  // 活动级「分享邀请码」（2026-10-22）：一次生成、全场通用，不按宾客逐人下发。
+  // 宾客扫码/点链接进入 H5 自填采集字段，服务端按 微信身份码 / 已注册用户 ID 区分人。
+  shareCode        String?   @unique @map("share_code")
   status           String    @default("DRAFT") @map("status") // DRAFT→COLLECTING→RENDERING→READY→PUSHING→DONE
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
@@ -1271,6 +1281,9 @@ model ActivityGuest {
   rsvpData           Json?     @map("rsvp_data") // {attend, companions, note, ext_*}
   joinedCircleAt     DateTime? @map("joined_circle_at")
   tableNo            String?   @map("table_no") // 桌席号，活动专属
+  /// 宾客经「分享邀请码」H5 自助提交采集字段的时间（2026-10-22）。
+  /// 空 = 待处理（尚未提交）；非空 = 已处理。与 rsvpSubmitted（请柬回执）语义独立。
+  shareSubmittedAt   DateTime? @map("share_submitted_at")
   remark             String?   @map("remark")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
@@ -1300,4 +1313,34 @@ model ActivityInteraction {
 
   @@index([activityId])
   @@index([guestId])
+}
+
+// ============================================================================
+// 通用回收站（2026-10-23）：所有软删内容统一在此登记，站内可恢复 / 站内才可彻底删除。
+// 设计口径：
+//  - contentType 注册表驱动：CIRCLE=社交圈 | GUEST_LIST=宾客名单 | PAIR_RECORD=配对记录
+//    | PROJECT=请柬作品；新类型只需在服务端 recycle 模块注册删除/恢复/彻底删除
+//    三个钩子即可接入，无需再改本模型。
+//  - 被删内容名称 / 归属 / 删除时间冗余在站内：源行被物理删除后列表仍可展示。
+//  - 隔离纪律与源内容同口径（ownerId/ownerType/orgId/clientId），查不到一律 404，
+//    不暴露存在/归属。
+//  - meta 存类型特有快照（成员数 / 配对数 / 已购人次 / 重渲额度等），供前端展示与
+//    「已付费配对记录」的不可逆风险警示，不做查询条件。
+// ============================================================================
+model RecycleItem {
+  id          String   @id @default(cuid())
+  contentType String   @map("content_type") // CIRCLE | GUEST_LIST | PAIR_RECORD | PROJECT
+  contentId   String   @map("content_id") // 源表主键
+  contentName String   @map("content_name") // 名称快照（源行删除后仍可展示）
+  ownerId     String   @map("owner_id") // 归属（SELF=userId；ORG/CLIENT=组织/客户维度）
+  ownerType   String   @default("SELF") @map("owner_type") // SELF | ORG | CLIENT
+  orgId       String?  @map("org_id")
+  clientId    String?  @map("client_id")
+  deletedAt   DateTime @default(now()) @map("deleted_at") // 入站（删除）时间
+  meta        Json     @default("{}") @map("meta") // 类型特有快照（展示 + 风险警示用）
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([contentType, contentId])
+  @@index([ownerId, ownerType, deletedAt])
+  @@index([contentType])
 }

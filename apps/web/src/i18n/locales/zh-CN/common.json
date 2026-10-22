@@ -538,6 +538,22 @@
     }
   },
   "guest": {
+    "fromCircle": {
+      "entry": "从社交圈创建名单",
+      "disabledHint": "还没有已加入的社交圈，请先加入或创建社交圈",
+      "title": "从社交圈创建名单",
+      "pickCircle": "请选择社交圈名称",
+      "pickFields": "请选择所需字段",
+      "pickedCount": "已选 {{picked}} / {{total}} 项",
+      "noFields": "该社交圈暂无可用字段",
+      "membersTitle": "圈内名单",
+      "membersDesc": "你可以在本页添加和移除成员操作。",
+      "pickCircleFirst": "请先选择社交圈",
+      "noMembers": "该社交圈暂无成员",
+      "create": "创建名单",
+      "cancel": "取消",
+      "removeField": "移除字段 {{field}}"
+    },
     "name": "名单名称",
     "count": "人数",
     "updatedAt": "更新时间",
@@ -637,8 +653,19 @@
       "onlyOkCheck": "仅成功图可勾选打包/删除",
       "emptyHint": "请先选择模板与宾客名单，再点击「批量生成」",
       "noTasks": "暂无生成任务",
-      "confirmDelete": "确定删除选中的生成记录？此操作不退配额"
-    }
+      "confirmDelete": "确定删除选中的生成记录？此操作不退配额",
+      "pairDelete": {
+      "draftTitle": "彻底删除该配对记录？",
+      "draftDesc": "该记录尚未进入生成期，删除后将彻底清除、不可恢复。",
+      "recycleTitle": "删除该配对记录（移入回收站）？",
+      "recycleDesc": "删除后该记录移入回收站，可随时恢复；回收站内也可彻底删除。",
+      "purgeRisk": "⚠️ 回收站内的「彻底删除」将一次性清空该记录的全部批量生成内容，已付费用与剩余的重渲染权限均无法追溯与恢复。",
+      "paidInfo": "本条记录已购买 {{n}} 人次请柬币，已渲染 {{r}} 人次。",
+      "confirm": "确认删除",
+      "purgedOk": "配对记录已彻底删除",
+      "recycledOk": "配对记录已移入回收站，可前往「回收站」恢复或彻底删除"
+      }},
+    "deleteToRecycleConfirm": "确认删除该名单？删除后移入回收站，可随时恢复或彻底删除。"
   },
   "userCenter": {
     "panel": {
@@ -1305,6 +1332,38 @@
         "purged": "已彻底删除"
       }
     },
+    "recycle": {
+  "title": "回收站",
+  "desc": "已删除的社交圈、宾客名单、配对记录、请柬作品都会在此保留，可恢复或彻底删除。",
+  "scope": "仅你本人（或你所代客的客户）可见此处内容，其他成员不会看到已删除的内容。",
+  "purgeWarn": "彻底删除将永久清除对应内容及其全部关联数据，不可恢复；已付费的配对记录彻底删除后，已付费用与剩余重渲染权限均无法追溯。",
+  "filterAll": "全部",
+  "type": {
+    "CIRCLE": "社交圈",
+    "GUEST_LIST": "宾客名单",
+    "PAIR_RECORD": "配对记录",
+    "PROJECT": "请柬作品"
+  },
+  "col": {
+    "type": "类型"
+  },
+  "sectionTitle": "已删除的内容",
+  "sectionDesc": "软删的内容先进入回收站，可随时恢复；彻底删除后不可恢复。",
+  "empty": "回收站是空的",
+  "emptyHint": "删除的社交圈、宾客名单、配对记录、请柬作品会先进入回收站，可随时恢复或彻底删除。",
+  "membersGone": "该社交圈已不在回收站中（可能已恢复或被彻底删除）",
+  "confirmRestore": "确认恢复「{{name}}」？恢复后将重新出现在对应列表中。",
+  "confirmPurge": "确认彻底删除「{{name}}」？此操作将永久清除该内容及全部关联数据，无法恢复。",
+  "restored": "已恢复",
+  "purged": "已彻底删除",
+  "paidHeadcount": "已购人次",
+  "projectDeleteConfirm": "确认删除该作品？删除后移入回收站，可随时恢复或彻底删除。",
+  "purgePairTitle": "彻底删除已付费的配对记录？",
+  "purgePairDesc": "彻底删除「{{name}}」将一次性清空该记录的全部批量生成内容（含已生成的请柬图片），此操作不可逆。",
+  "purgePairRisk": "⚠️ 已付费用与剩余的单条记录 5 次重渲染权限均无法追溯与恢复，请谨慎确认。",
+  "purgePairPaidInfo": "本条记录已购买 {{n}} 人次请柬币，已渲染 {{r}} 人次。",
+  "purgePairConfirm": "确认彻底删除"
+},
     "activity": {
       "title": "发起请柬活动",
       "subtitle": "填写活动公共常量；嘉宾姓名随名单行，婚礼活动请填写新郎与新娘名义。",
@@ -1376,13 +1435,16 @@
       "infoTitle": "活动信息",
       "guestsTitle": "宾客",
       "guestsDesc": "发布后系统为每位宾客生成唯一邀请码，可通过专属链接访问请柬。",
-      "emptyGuests": "还没有宾客，先从社交圈或宾客名单导入",
+      "emptyGuests": "本次活动未设置采集字段，请先在「活动设计」中勾选需要收集的信息。",
+      "emptyCollectFields": "本次活动未设置采集字段，请先在「活动设计」中勾选需要收集的信息。",
       "action": {
         "create": "创建活动",
         "importGuests": "导入宾客",
         "publish": "发布并生成邀请码",
         "copyLink": "复制专属链接",
-        "removeGuest": "移除"
+        "removeGuest": "移除",
+        "inviteShare": "邀请分享",
+        "batchRemove": "批量移除"
       },
       "importSource": "导入来源",
       "importNotice": "婚礼活动要求宾客提供夫妻 / 伴侣双方姓名；仅填单人姓名的成员会被跳过并提示。",
@@ -1394,7 +1456,21 @@
       "publishedOk": "已发布，共生成 {{count}} 个专属邀请码",
       "linkCopied": "专属链接已复制",
       "groomHint": "婚礼请柬的新郎名义，如：张伟",
-      "brideHint": "婚礼请柬的新娘名义，如：李娜"
+      "brideHint": "婚礼请柬的新娘名义，如：李娜",
+        "seqNo": "序号",
+        "selectAll": "全选",
+        "confirmBatchRemove": "确定移除所选 {{count}} 位宾客？移除后其专属邀请链接将立即失效，此操作不可恢复。",
+        "batchRemoved": "已移除 {{count}} 位宾客",
+        "inviteShareTitle": "共建社交名单",
+        "inviteDetailTitle": "活动详情",
+        "qrAlt": "专属链接二维码",
+        "inviteInvalid": "邀请链接无效或已失效",
+        "invitePreviewHint": "请使用微信扫码或打开小程序，完成信息填写与提交。",
+        "openH5": "在浏览器打开 H5",
+        "copyLinkShort": "复制链接",
+        "downloadQr": "下载二维码",
+        "h5Title": "诚邀您共建社交名单",
+        "h5FillPrompt": "请填写以下信息，便于我们为您安排席位与接待"
     }
   },
   "auth": {

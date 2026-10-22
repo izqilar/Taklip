@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authFetch } from '@/api/client';
 import { Link, useNavigate } from 'react-router-dom';
+import CreateListFromCircleDialog from './CreateListFromCircleDialog';
+import type { CircleView } from './socialCircleParts';
 
 /**
  * 用户端「我的请柬名单」（§16.4 入口 A：个人中心新增分组「批量请柬」）
@@ -45,6 +47,25 @@ export default function UserGuestLists() {
   const [templateId, setTemplateId] = useState('');
   const [dlFormat, setDlFormat] = useState<'xlsx' | 'csv'>('xlsx');
 
+  /**
+   * 「从社交圈创建名单」入口（2026-10-22）：
+   * 只有存在**已加入**的社交圈时可点击；无圈子时按钮禁用（与需求一致）。
+   * 弹窗内只列已加入圈子，选定后按圈内已使用字段建新名单（名单名 = 社交圈名称）。
+   */
+  const [joinedCircles, setJoinedCircles] = useState<CircleView[]>([]);
+  const [fromCircleOpen, setFromCircleOpen] = useState(false);
+
+  const loadJoinedCircles = useCallback(async () => {
+    try {
+      const res = await authFetch('/api/social-circles');
+      if (!res.ok) return;
+      const d = await res.json();
+      setJoinedCircles(Array.isArray(d?.joined) ? d.joined : []);
+    } catch {
+      /* 圈子拉取失败不阻断名单主列表，仅入口按钮保持禁用 */
+    }
+  }, []);
+
   const loadTemplates = useCallback(async () => {
     try {
       const res = await authFetch('/api/guest-lists/templates');
@@ -60,7 +81,8 @@ export default function UserGuestLists() {
 
   useEffect(() => {
     void loadTemplates();
-  }, [loadTemplates]);
+    void loadJoinedCircles();
+  }, [loadTemplates, loadJoinedCircles]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -158,6 +180,15 @@ export default function UserGuestLists() {
 
   const remove = useCallback(
     async (id: string) => {
+      // 软删即入回收站（2026-10-23 通用回收站）：确认文案须说明「可恢复」
+      if (
+        !window.confirm(
+          t('common:guest.deleteToRecycleConfirm', {
+            defaultValue: '确认删除该名单？删除后移入回收站，可随时恢复或彻底删除。',
+          }),
+        )
+      )
+        return;
       try {
         const res = await authFetch(`/api/guest-lists/${id}`, { method: 'DELETE' });
         if (!res.ok) {
@@ -227,6 +258,22 @@ export default function UserGuestLists() {
         >
           {t('common:guest.createList', { defaultValue: '新建名单' })}
         </button>
+        {/* 从社交圈创建名单：紧邻「新建名单」右侧；无已加入社交圈时禁用 */}
+        <button
+          onClick={() => setFromCircleOpen(true)}
+          disabled={joinedCircles.length === 0}
+          title={
+            joinedCircles.length === 0
+              ? t('common:guest.fromCircle.disabledHint', {
+                  defaultValue: '还没有已加入的社交圈，请先加入或创建社交圈',
+                })
+              : undefined
+          }
+          data-testid="from-circle-entry"
+          className="shrink-0 rounded bg-[#16a34a] px-4 py-1.5 text-sm text-white transition hover:bg-[#15803d] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {t('common:guest.fromCircle.entry', { defaultValue: '从社交圈创建名单' })}
+        </button>
       </div>
 
       {/* 导入 */}
@@ -261,6 +308,18 @@ export default function UserGuestLists() {
       </div>
 
       {error && <div className="mb-3 rounded bg-red-50 px-3 py-2 text-xs text-red-600">{error}</div>}
+
+      {/* 从社交圈创建名单弹窗（与「新建名单」并列的第二建单入口） */}
+      {fromCircleOpen && (
+        <CreateListFromCircleDialog
+          circles={joinedCircles}
+          onClose={() => setFromCircleOpen(false)}
+          onCreated={(list) => {
+            setFromCircleOpen(false);
+            navigate(`/user/invitations/lists/${list.id}`);
+          }}
+        />
+      )}
 
       {loading ? (
         <div className="py-10 text-center text-sm text-gray-400">…</div>

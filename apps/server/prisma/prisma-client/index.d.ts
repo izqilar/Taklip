@@ -248,6 +248,11 @@ export type ActivityGuest = $Result.DefaultSelection<Prisma.$ActivityGuestPayloa
  * 互动行为：祝福 / 礼金 / 签到（Phase 3 上线，模型先就位避免后续迁移）
  */
 export type ActivityInteraction = $Result.DefaultSelection<Prisma.$ActivityInteractionPayload>
+/**
+ * Model RecycleItem
+ * 
+ */
+export type RecycleItem = $Result.DefaultSelection<Prisma.$RecycleItemPayload>
 
 /**
  * Enums
@@ -1016,6 +1021,16 @@ export class PrismaClient<
     * ```
     */
   get activityInteraction(): Prisma.ActivityInteractionDelegate<ExtArgs>;
+
+  /**
+   * `prisma.recycleItem`: Exposes CRUD operations for the **RecycleItem** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more RecycleItems
+    * const recycleItems = await prisma.recycleItem.findMany()
+    * ```
+    */
+  get recycleItem(): Prisma.RecycleItemDelegate<ExtArgs>;
 }
 
 export namespace Prisma {
@@ -1503,7 +1518,8 @@ export namespace Prisma {
     CircleMember: 'CircleMember',
     InvitationActivity: 'InvitationActivity',
     ActivityGuest: 'ActivityGuest',
-    ActivityInteraction: 'ActivityInteraction'
+    ActivityInteraction: 'ActivityInteraction',
+    RecycleItem: 'RecycleItem'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1519,7 +1535,7 @@ export namespace Prisma {
 
   export type TypeMap<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, ClientOptions = {}> = {
     meta: {
-      modelProps: "region" | "user" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "recruitLead" | "walletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction"
+      modelProps: "region" | "user" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "recruitLead" | "walletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction" | "recycleItem"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4810,6 +4826,76 @@ export namespace Prisma {
           count: {
             args: Prisma.ActivityInteractionCountArgs<ExtArgs>
             result: $Utils.Optional<ActivityInteractionCountAggregateOutputType> | number
+          }
+        }
+      }
+      RecycleItem: {
+        payload: Prisma.$RecycleItemPayload<ExtArgs>
+        fields: Prisma.RecycleItemFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.RecycleItemFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.RecycleItemFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>
+          }
+          findFirst: {
+            args: Prisma.RecycleItemFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.RecycleItemFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>
+          }
+          findMany: {
+            args: Prisma.RecycleItemFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>[]
+          }
+          create: {
+            args: Prisma.RecycleItemCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>
+          }
+          createMany: {
+            args: Prisma.RecycleItemCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.RecycleItemCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>[]
+          }
+          delete: {
+            args: Prisma.RecycleItemDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>
+          }
+          update: {
+            args: Prisma.RecycleItemUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>
+          }
+          deleteMany: {
+            args: Prisma.RecycleItemDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.RecycleItemUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.RecycleItemUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RecycleItemPayload>
+          }
+          aggregate: {
+            args: Prisma.RecycleItemAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateRecycleItem>
+          }
+          groupBy: {
+            args: Prisma.RecycleItemGroupByArgs<ExtArgs>
+            result: $Utils.Optional<RecycleItemGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.RecycleItemCountArgs<ExtArgs>
+            result: $Utils.Optional<RecycleItemCountAggregateOutputType> | number
           }
         }
       }
@@ -8671,6 +8757,7 @@ export namespace Prisma {
     version: number | null
     viewCount: number | null
     templateId: string | null
+    deletedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -8691,6 +8778,7 @@ export namespace Prisma {
     version: number | null
     viewCount: number | null
     templateId: string | null
+    deletedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -8713,6 +8801,7 @@ export namespace Prisma {
     version: number
     viewCount: number
     templateId: number
+    deletedAt: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -8745,6 +8834,7 @@ export namespace Prisma {
     version?: true
     viewCount?: true
     templateId?: true
+    deletedAt?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -8765,6 +8855,7 @@ export namespace Prisma {
     version?: true
     viewCount?: true
     templateId?: true
+    deletedAt?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -8787,6 +8878,7 @@ export namespace Prisma {
     version?: true
     viewCount?: true
     templateId?: true
+    deletedAt?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -8896,6 +8988,7 @@ export namespace Prisma {
     version: number
     viewCount: number
     templateId: string | null
+    deletedAt: Date | null
     createdAt: Date
     updatedAt: Date
     _count: ProjectCountAggregateOutputType | null
@@ -8937,6 +9030,7 @@ export namespace Prisma {
     version?: boolean
     viewCount?: boolean
     templateId?: boolean
+    deletedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -8963,6 +9057,7 @@ export namespace Prisma {
     version?: boolean
     viewCount?: boolean
     templateId?: boolean
+    deletedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -8987,6 +9082,7 @@ export namespace Prisma {
     version?: boolean
     viewCount?: boolean
     templateId?: boolean
+    deletedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
@@ -9027,6 +9123,7 @@ export namespace Prisma {
       version: number
       viewCount: number
       templateId: string | null
+      deletedAt: Date | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["project"]>
@@ -9442,6 +9539,7 @@ export namespace Prisma {
     readonly version: FieldRef<"Project", 'Int'>
     readonly viewCount: FieldRef<"Project", 'Int'>
     readonly templateId: FieldRef<"Project", 'String'>
+    readonly deletedAt: FieldRef<"Project", 'DateTime'>
     readonly createdAt: FieldRef<"Project", 'DateTime'>
     readonly updatedAt: FieldRef<"Project", 'DateTime'>
   }
@@ -40519,6 +40617,7 @@ export namespace Prisma {
     paidRendered: number | null
     lockedAt: Date | null
     purchasedRerender: number | null
+    deletedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -40537,6 +40636,7 @@ export namespace Prisma {
     paidRendered: number | null
     lockedAt: Date | null
     purchasedRerender: number | null
+    deletedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -40559,6 +40659,7 @@ export namespace Prisma {
     editedRecordIds: number
     renderCounts: number
     purchasedRerender: number
+    deletedAt: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -40593,6 +40694,7 @@ export namespace Prisma {
     paidRendered?: true
     lockedAt?: true
     purchasedRerender?: true
+    deletedAt?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -40611,6 +40713,7 @@ export namespace Prisma {
     paidRendered?: true
     lockedAt?: true
     purchasedRerender?: true
+    deletedAt?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -40633,6 +40736,7 @@ export namespace Prisma {
     editedRecordIds?: true
     renderCounts?: true
     purchasedRerender?: true
+    deletedAt?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -40742,6 +40846,7 @@ export namespace Prisma {
     editedRecordIds: JsonValue
     renderCounts: JsonValue
     purchasedRerender: number
+    deletedAt: Date | null
     createdAt: Date
     updatedAt: Date
     _count: BatchRenderProjectCountAggregateOutputType | null
@@ -40783,6 +40888,7 @@ export namespace Prisma {
     editedRecordIds?: boolean
     renderCounts?: boolean
     purchasedRerender?: boolean
+    deletedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["batchRenderProject"]>
@@ -40805,6 +40911,7 @@ export namespace Prisma {
     editedRecordIds?: boolean
     renderCounts?: boolean
     purchasedRerender?: boolean
+    deletedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["batchRenderProject"]>
@@ -40827,6 +40934,7 @@ export namespace Prisma {
     editedRecordIds?: boolean
     renderCounts?: boolean
     purchasedRerender?: boolean
+    deletedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
@@ -40853,6 +40961,7 @@ export namespace Prisma {
       editedRecordIds: Prisma.JsonValue
       renderCounts: Prisma.JsonValue
       purchasedRerender: number
+      deletedAt: Date | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["batchRenderProject"]>
@@ -41265,6 +41374,7 @@ export namespace Prisma {
     readonly editedRecordIds: FieldRef<"BatchRenderProject", 'Json'>
     readonly renderCounts: FieldRef<"BatchRenderProject", 'Json'>
     readonly purchasedRerender: FieldRef<"BatchRenderProject", 'Int'>
+    readonly deletedAt: FieldRef<"BatchRenderProject", 'DateTime'>
     readonly createdAt: FieldRef<"BatchRenderProject", 'DateTime'>
     readonly updatedAt: FieldRef<"BatchRenderProject", 'DateTime'>
   }
@@ -51479,6 +51589,7 @@ export namespace Prisma {
     venueLat: number | null
     venueLng: number | null
     hostName: string | null
+    shareCode: string | null
     status: string | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -51506,6 +51617,7 @@ export namespace Prisma {
     venueLat: number | null
     venueLng: number | null
     hostName: string | null
+    shareCode: string | null
     status: string | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -51534,6 +51646,7 @@ export namespace Prisma {
     venueLng: number
     hostName: number
     collectFieldDefs: number
+    shareCode: number
     status: number
     createdAt: number
     updatedAt: number
@@ -51573,6 +51686,7 @@ export namespace Prisma {
     venueLat?: true
     venueLng?: true
     hostName?: true
+    shareCode?: true
     status?: true
     createdAt?: true
     updatedAt?: true
@@ -51600,6 +51714,7 @@ export namespace Prisma {
     venueLat?: true
     venueLng?: true
     hostName?: true
+    shareCode?: true
     status?: true
     createdAt?: true
     updatedAt?: true
@@ -51628,6 +51743,7 @@ export namespace Prisma {
     venueLng?: true
     hostName?: true
     collectFieldDefs?: true
+    shareCode?: true
     status?: true
     createdAt?: true
     updatedAt?: true
@@ -51743,6 +51859,7 @@ export namespace Prisma {
     venueLng: number | null
     hostName: string | null
     collectFieldDefs: JsonValue
+    shareCode: string | null
     status: string
     createdAt: Date
     updatedAt: Date
@@ -51790,6 +51907,7 @@ export namespace Prisma {
     venueLng?: boolean
     hostName?: boolean
     collectFieldDefs?: boolean
+    shareCode?: boolean
     status?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -51822,6 +51940,7 @@ export namespace Prisma {
     venueLng?: boolean
     hostName?: boolean
     collectFieldDefs?: boolean
+    shareCode?: boolean
     status?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -51851,6 +51970,7 @@ export namespace Prisma {
     venueLng?: boolean
     hostName?: boolean
     collectFieldDefs?: boolean
+    shareCode?: boolean
     status?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -51896,6 +52016,7 @@ export namespace Prisma {
       venueLng: number | null
       hostName: string | null
       collectFieldDefs: Prisma.JsonValue
+      shareCode: string | null
       status: string
       createdAt: Date
       updatedAt: Date
@@ -52317,6 +52438,7 @@ export namespace Prisma {
     readonly venueLng: FieldRef<"InvitationActivity", 'Float'>
     readonly hostName: FieldRef<"InvitationActivity", 'String'>
     readonly collectFieldDefs: FieldRef<"InvitationActivity", 'Json'>
+    readonly shareCode: FieldRef<"InvitationActivity", 'String'>
     readonly status: FieldRef<"InvitationActivity", 'String'>
     readonly createdAt: FieldRef<"InvitationActivity", 'DateTime'>
     readonly updatedAt: FieldRef<"InvitationActivity", 'DateTime'>
@@ -52738,6 +52860,7 @@ export namespace Prisma {
     rsvpAt: Date | null
     joinedCircleAt: Date | null
     tableNo: string | null
+    shareSubmittedAt: Date | null
     remark: string | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -52764,6 +52887,7 @@ export namespace Prisma {
     rsvpAt: Date | null
     joinedCircleAt: Date | null
     tableNo: string | null
+    shareSubmittedAt: Date | null
     remark: string | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -52792,6 +52916,7 @@ export namespace Prisma {
     rsvpData: number
     joinedCircleAt: number
     tableNo: number
+    shareSubmittedAt: number
     remark: number
     createdAt: number
     updatedAt: number
@@ -52820,6 +52945,7 @@ export namespace Prisma {
     rsvpAt?: true
     joinedCircleAt?: true
     tableNo?: true
+    shareSubmittedAt?: true
     remark?: true
     createdAt?: true
     updatedAt?: true
@@ -52846,6 +52972,7 @@ export namespace Prisma {
     rsvpAt?: true
     joinedCircleAt?: true
     tableNo?: true
+    shareSubmittedAt?: true
     remark?: true
     createdAt?: true
     updatedAt?: true
@@ -52874,6 +53001,7 @@ export namespace Prisma {
     rsvpData?: true
     joinedCircleAt?: true
     tableNo?: true
+    shareSubmittedAt?: true
     remark?: true
     createdAt?: true
     updatedAt?: true
@@ -52975,6 +53103,7 @@ export namespace Prisma {
     rsvpData: JsonValue | null
     joinedCircleAt: Date | null
     tableNo: string | null
+    shareSubmittedAt: Date | null
     remark: string | null
     createdAt: Date
     updatedAt: Date
@@ -53020,6 +53149,7 @@ export namespace Prisma {
     rsvpData?: boolean
     joinedCircleAt?: boolean
     tableNo?: boolean
+    shareSubmittedAt?: boolean
     remark?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -53049,6 +53179,7 @@ export namespace Prisma {
     rsvpData?: boolean
     joinedCircleAt?: boolean
     tableNo?: boolean
+    shareSubmittedAt?: boolean
     remark?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -53078,6 +53209,7 @@ export namespace Prisma {
     rsvpData?: boolean
     joinedCircleAt?: boolean
     tableNo?: boolean
+    shareSubmittedAt?: boolean
     remark?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -53118,6 +53250,11 @@ export namespace Prisma {
       rsvpData: Prisma.JsonValue | null
       joinedCircleAt: Date | null
       tableNo: string | null
+      /**
+       * 宾客经「分享邀请码」H5 自助提交采集字段的时间（2026-10-22）。
+       * 空 = 待处理（尚未提交）；非空 = 已处理。与 rsvpSubmitted（请柬回执）语义独立。
+       */
+      shareSubmittedAt: Date | null
       remark: string | null
       createdAt: Date
       updatedAt: Date
@@ -53537,6 +53674,7 @@ export namespace Prisma {
     readonly rsvpData: FieldRef<"ActivityGuest", 'Json'>
     readonly joinedCircleAt: FieldRef<"ActivityGuest", 'DateTime'>
     readonly tableNo: FieldRef<"ActivityGuest", 'String'>
+    readonly shareSubmittedAt: FieldRef<"ActivityGuest", 'DateTime'>
     readonly remark: FieldRef<"ActivityGuest", 'String'>
     readonly createdAt: FieldRef<"ActivityGuest", 'DateTime'>
     readonly updatedAt: FieldRef<"ActivityGuest", 'DateTime'>
@@ -54912,6 +55050,952 @@ export namespace Prisma {
 
 
   /**
+   * Model RecycleItem
+   */
+
+  export type AggregateRecycleItem = {
+    _count: RecycleItemCountAggregateOutputType | null
+    _min: RecycleItemMinAggregateOutputType | null
+    _max: RecycleItemMaxAggregateOutputType | null
+  }
+
+  export type RecycleItemMinAggregateOutputType = {
+    id: string | null
+    contentType: string | null
+    contentId: string | null
+    contentName: string | null
+    ownerId: string | null
+    ownerType: string | null
+    orgId: string | null
+    clientId: string | null
+    deletedAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type RecycleItemMaxAggregateOutputType = {
+    id: string | null
+    contentType: string | null
+    contentId: string | null
+    contentName: string | null
+    ownerId: string | null
+    ownerType: string | null
+    orgId: string | null
+    clientId: string | null
+    deletedAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type RecycleItemCountAggregateOutputType = {
+    id: number
+    contentType: number
+    contentId: number
+    contentName: number
+    ownerId: number
+    ownerType: number
+    orgId: number
+    clientId: number
+    deletedAt: number
+    meta: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type RecycleItemMinAggregateInputType = {
+    id?: true
+    contentType?: true
+    contentId?: true
+    contentName?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    deletedAt?: true
+    createdAt?: true
+  }
+
+  export type RecycleItemMaxAggregateInputType = {
+    id?: true
+    contentType?: true
+    contentId?: true
+    contentName?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    deletedAt?: true
+    createdAt?: true
+  }
+
+  export type RecycleItemCountAggregateInputType = {
+    id?: true
+    contentType?: true
+    contentId?: true
+    contentName?: true
+    ownerId?: true
+    ownerType?: true
+    orgId?: true
+    clientId?: true
+    deletedAt?: true
+    meta?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type RecycleItemAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RecycleItem to aggregate.
+     */
+    where?: RecycleItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RecycleItems to fetch.
+     */
+    orderBy?: RecycleItemOrderByWithRelationInput | RecycleItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: RecycleItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RecycleItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RecycleItems.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned RecycleItems
+    **/
+    _count?: true | RecycleItemCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: RecycleItemMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: RecycleItemMaxAggregateInputType
+  }
+
+  export type GetRecycleItemAggregateType<T extends RecycleItemAggregateArgs> = {
+        [P in keyof T & keyof AggregateRecycleItem]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateRecycleItem[P]>
+      : GetScalarType<T[P], AggregateRecycleItem[P]>
+  }
+
+
+
+
+  export type RecycleItemGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RecycleItemWhereInput
+    orderBy?: RecycleItemOrderByWithAggregationInput | RecycleItemOrderByWithAggregationInput[]
+    by: RecycleItemScalarFieldEnum[] | RecycleItemScalarFieldEnum
+    having?: RecycleItemScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: RecycleItemCountAggregateInputType | true
+    _min?: RecycleItemMinAggregateInputType
+    _max?: RecycleItemMaxAggregateInputType
+  }
+
+  export type RecycleItemGroupByOutputType = {
+    id: string
+    contentType: string
+    contentId: string
+    contentName: string
+    ownerId: string
+    ownerType: string
+    orgId: string | null
+    clientId: string | null
+    deletedAt: Date
+    meta: JsonValue
+    createdAt: Date
+    _count: RecycleItemCountAggregateOutputType | null
+    _min: RecycleItemMinAggregateOutputType | null
+    _max: RecycleItemMaxAggregateOutputType | null
+  }
+
+  type GetRecycleItemGroupByPayload<T extends RecycleItemGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<RecycleItemGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof RecycleItemGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], RecycleItemGroupByOutputType[P]>
+            : GetScalarType<T[P], RecycleItemGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type RecycleItemSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    contentType?: boolean
+    contentId?: boolean
+    contentName?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    deletedAt?: boolean
+    meta?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["recycleItem"]>
+
+  export type RecycleItemSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    contentType?: boolean
+    contentId?: boolean
+    contentName?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    deletedAt?: boolean
+    meta?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["recycleItem"]>
+
+  export type RecycleItemSelectScalar = {
+    id?: boolean
+    contentType?: boolean
+    contentId?: boolean
+    contentName?: boolean
+    ownerId?: boolean
+    ownerType?: boolean
+    orgId?: boolean
+    clientId?: boolean
+    deletedAt?: boolean
+    meta?: boolean
+    createdAt?: boolean
+  }
+
+
+  export type $RecycleItemPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "RecycleItem"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      contentType: string
+      contentId: string
+      contentName: string
+      ownerId: string
+      ownerType: string
+      orgId: string | null
+      clientId: string | null
+      deletedAt: Date
+      meta: Prisma.JsonValue
+      createdAt: Date
+    }, ExtArgs["result"]["recycleItem"]>
+    composites: {}
+  }
+
+  type RecycleItemGetPayload<S extends boolean | null | undefined | RecycleItemDefaultArgs> = $Result.GetResult<Prisma.$RecycleItemPayload, S>
+
+  type RecycleItemCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<RecycleItemFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: RecycleItemCountAggregateInputType | true
+    }
+
+  export interface RecycleItemDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['RecycleItem'], meta: { name: 'RecycleItem' } }
+    /**
+     * Find zero or one RecycleItem that matches the filter.
+     * @param {RecycleItemFindUniqueArgs} args - Arguments to find a RecycleItem
+     * @example
+     * // Get one RecycleItem
+     * const recycleItem = await prisma.recycleItem.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends RecycleItemFindUniqueArgs>(args: SelectSubset<T, RecycleItemFindUniqueArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one RecycleItem that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {RecycleItemFindUniqueOrThrowArgs} args - Arguments to find a RecycleItem
+     * @example
+     * // Get one RecycleItem
+     * const recycleItem = await prisma.recycleItem.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends RecycleItemFindUniqueOrThrowArgs>(args: SelectSubset<T, RecycleItemFindUniqueOrThrowArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first RecycleItem that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemFindFirstArgs} args - Arguments to find a RecycleItem
+     * @example
+     * // Get one RecycleItem
+     * const recycleItem = await prisma.recycleItem.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends RecycleItemFindFirstArgs>(args?: SelectSubset<T, RecycleItemFindFirstArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first RecycleItem that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemFindFirstOrThrowArgs} args - Arguments to find a RecycleItem
+     * @example
+     * // Get one RecycleItem
+     * const recycleItem = await prisma.recycleItem.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends RecycleItemFindFirstOrThrowArgs>(args?: SelectSubset<T, RecycleItemFindFirstOrThrowArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more RecycleItems that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all RecycleItems
+     * const recycleItems = await prisma.recycleItem.findMany()
+     * 
+     * // Get first 10 RecycleItems
+     * const recycleItems = await prisma.recycleItem.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const recycleItemWithIdOnly = await prisma.recycleItem.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends RecycleItemFindManyArgs>(args?: SelectSubset<T, RecycleItemFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a RecycleItem.
+     * @param {RecycleItemCreateArgs} args - Arguments to create a RecycleItem.
+     * @example
+     * // Create one RecycleItem
+     * const RecycleItem = await prisma.recycleItem.create({
+     *   data: {
+     *     // ... data to create a RecycleItem
+     *   }
+     * })
+     * 
+     */
+    create<T extends RecycleItemCreateArgs>(args: SelectSubset<T, RecycleItemCreateArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many RecycleItems.
+     * @param {RecycleItemCreateManyArgs} args - Arguments to create many RecycleItems.
+     * @example
+     * // Create many RecycleItems
+     * const recycleItem = await prisma.recycleItem.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends RecycleItemCreateManyArgs>(args?: SelectSubset<T, RecycleItemCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many RecycleItems and returns the data saved in the database.
+     * @param {RecycleItemCreateManyAndReturnArgs} args - Arguments to create many RecycleItems.
+     * @example
+     * // Create many RecycleItems
+     * const recycleItem = await prisma.recycleItem.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many RecycleItems and only return the `id`
+     * const recycleItemWithIdOnly = await prisma.recycleItem.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends RecycleItemCreateManyAndReturnArgs>(args?: SelectSubset<T, RecycleItemCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a RecycleItem.
+     * @param {RecycleItemDeleteArgs} args - Arguments to delete one RecycleItem.
+     * @example
+     * // Delete one RecycleItem
+     * const RecycleItem = await prisma.recycleItem.delete({
+     *   where: {
+     *     // ... filter to delete one RecycleItem
+     *   }
+     * })
+     * 
+     */
+    delete<T extends RecycleItemDeleteArgs>(args: SelectSubset<T, RecycleItemDeleteArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one RecycleItem.
+     * @param {RecycleItemUpdateArgs} args - Arguments to update one RecycleItem.
+     * @example
+     * // Update one RecycleItem
+     * const recycleItem = await prisma.recycleItem.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends RecycleItemUpdateArgs>(args: SelectSubset<T, RecycleItemUpdateArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more RecycleItems.
+     * @param {RecycleItemDeleteManyArgs} args - Arguments to filter RecycleItems to delete.
+     * @example
+     * // Delete a few RecycleItems
+     * const { count } = await prisma.recycleItem.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends RecycleItemDeleteManyArgs>(args?: SelectSubset<T, RecycleItemDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RecycleItems.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many RecycleItems
+     * const recycleItem = await prisma.recycleItem.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends RecycleItemUpdateManyArgs>(args: SelectSubset<T, RecycleItemUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one RecycleItem.
+     * @param {RecycleItemUpsertArgs} args - Arguments to update or create a RecycleItem.
+     * @example
+     * // Update or create a RecycleItem
+     * const recycleItem = await prisma.recycleItem.upsert({
+     *   create: {
+     *     // ... data to create a RecycleItem
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the RecycleItem we want to update
+     *   }
+     * })
+     */
+    upsert<T extends RecycleItemUpsertArgs>(args: SelectSubset<T, RecycleItemUpsertArgs<ExtArgs>>): Prisma__RecycleItemClient<$Result.GetResult<Prisma.$RecycleItemPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of RecycleItems.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemCountArgs} args - Arguments to filter RecycleItems to count.
+     * @example
+     * // Count the number of RecycleItems
+     * const count = await prisma.recycleItem.count({
+     *   where: {
+     *     // ... the filter for the RecycleItems we want to count
+     *   }
+     * })
+    **/
+    count<T extends RecycleItemCountArgs>(
+      args?: Subset<T, RecycleItemCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], RecycleItemCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a RecycleItem.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends RecycleItemAggregateArgs>(args: Subset<T, RecycleItemAggregateArgs>): Prisma.PrismaPromise<GetRecycleItemAggregateType<T>>
+
+    /**
+     * Group by RecycleItem.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RecycleItemGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends RecycleItemGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: RecycleItemGroupByArgs['orderBy'] }
+        : { orderBy?: RecycleItemGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, RecycleItemGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRecycleItemGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the RecycleItem model
+   */
+  readonly fields: RecycleItemFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for RecycleItem.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__RecycleItemClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the RecycleItem model
+   */ 
+  interface RecycleItemFieldRefs {
+    readonly id: FieldRef<"RecycleItem", 'String'>
+    readonly contentType: FieldRef<"RecycleItem", 'String'>
+    readonly contentId: FieldRef<"RecycleItem", 'String'>
+    readonly contentName: FieldRef<"RecycleItem", 'String'>
+    readonly ownerId: FieldRef<"RecycleItem", 'String'>
+    readonly ownerType: FieldRef<"RecycleItem", 'String'>
+    readonly orgId: FieldRef<"RecycleItem", 'String'>
+    readonly clientId: FieldRef<"RecycleItem", 'String'>
+    readonly deletedAt: FieldRef<"RecycleItem", 'DateTime'>
+    readonly meta: FieldRef<"RecycleItem", 'Json'>
+    readonly createdAt: FieldRef<"RecycleItem", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * RecycleItem findUnique
+   */
+  export type RecycleItemFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * Filter, which RecycleItem to fetch.
+     */
+    where: RecycleItemWhereUniqueInput
+  }
+
+  /**
+   * RecycleItem findUniqueOrThrow
+   */
+  export type RecycleItemFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * Filter, which RecycleItem to fetch.
+     */
+    where: RecycleItemWhereUniqueInput
+  }
+
+  /**
+   * RecycleItem findFirst
+   */
+  export type RecycleItemFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * Filter, which RecycleItem to fetch.
+     */
+    where?: RecycleItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RecycleItems to fetch.
+     */
+    orderBy?: RecycleItemOrderByWithRelationInput | RecycleItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RecycleItems.
+     */
+    cursor?: RecycleItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RecycleItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RecycleItems.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RecycleItems.
+     */
+    distinct?: RecycleItemScalarFieldEnum | RecycleItemScalarFieldEnum[]
+  }
+
+  /**
+   * RecycleItem findFirstOrThrow
+   */
+  export type RecycleItemFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * Filter, which RecycleItem to fetch.
+     */
+    where?: RecycleItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RecycleItems to fetch.
+     */
+    orderBy?: RecycleItemOrderByWithRelationInput | RecycleItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RecycleItems.
+     */
+    cursor?: RecycleItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RecycleItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RecycleItems.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RecycleItems.
+     */
+    distinct?: RecycleItemScalarFieldEnum | RecycleItemScalarFieldEnum[]
+  }
+
+  /**
+   * RecycleItem findMany
+   */
+  export type RecycleItemFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * Filter, which RecycleItems to fetch.
+     */
+    where?: RecycleItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RecycleItems to fetch.
+     */
+    orderBy?: RecycleItemOrderByWithRelationInput | RecycleItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing RecycleItems.
+     */
+    cursor?: RecycleItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RecycleItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RecycleItems.
+     */
+    skip?: number
+    distinct?: RecycleItemScalarFieldEnum | RecycleItemScalarFieldEnum[]
+  }
+
+  /**
+   * RecycleItem create
+   */
+  export type RecycleItemCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * The data needed to create a RecycleItem.
+     */
+    data: XOR<RecycleItemCreateInput, RecycleItemUncheckedCreateInput>
+  }
+
+  /**
+   * RecycleItem createMany
+   */
+  export type RecycleItemCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many RecycleItems.
+     */
+    data: RecycleItemCreateManyInput | RecycleItemCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RecycleItem createManyAndReturn
+   */
+  export type RecycleItemCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many RecycleItems.
+     */
+    data: RecycleItemCreateManyInput | RecycleItemCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RecycleItem update
+   */
+  export type RecycleItemUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * The data needed to update a RecycleItem.
+     */
+    data: XOR<RecycleItemUpdateInput, RecycleItemUncheckedUpdateInput>
+    /**
+     * Choose, which RecycleItem to update.
+     */
+    where: RecycleItemWhereUniqueInput
+  }
+
+  /**
+   * RecycleItem updateMany
+   */
+  export type RecycleItemUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update RecycleItems.
+     */
+    data: XOR<RecycleItemUpdateManyMutationInput, RecycleItemUncheckedUpdateManyInput>
+    /**
+     * Filter which RecycleItems to update
+     */
+    where?: RecycleItemWhereInput
+  }
+
+  /**
+   * RecycleItem upsert
+   */
+  export type RecycleItemUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * The filter to search for the RecycleItem to update in case it exists.
+     */
+    where: RecycleItemWhereUniqueInput
+    /**
+     * In case the RecycleItem found by the `where` argument doesn't exist, create a new RecycleItem with this data.
+     */
+    create: XOR<RecycleItemCreateInput, RecycleItemUncheckedCreateInput>
+    /**
+     * In case the RecycleItem was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<RecycleItemUpdateInput, RecycleItemUncheckedUpdateInput>
+  }
+
+  /**
+   * RecycleItem delete
+   */
+  export type RecycleItemDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+    /**
+     * Filter which RecycleItem to delete.
+     */
+    where: RecycleItemWhereUniqueInput
+  }
+
+  /**
+   * RecycleItem deleteMany
+   */
+  export type RecycleItemDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RecycleItems to delete
+     */
+    where?: RecycleItemWhereInput
+  }
+
+  /**
+   * RecycleItem without action
+   */
+  export type RecycleItemDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RecycleItem
+     */
+    select?: RecycleItemSelect<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -55008,6 +56092,7 @@ export namespace Prisma {
     version: 'version',
     viewCount: 'viewCount',
     templateId: 'templateId',
+    deletedAt: 'deletedAt',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -55564,6 +56649,7 @@ export namespace Prisma {
     editedRecordIds: 'editedRecordIds',
     renderCounts: 'renderCounts',
     purchasedRerender: 'purchasedRerender',
+    deletedAt: 'deletedAt',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -55762,6 +56848,7 @@ export namespace Prisma {
     venueLng: 'venueLng',
     hostName: 'hostName',
     collectFieldDefs: 'collectFieldDefs',
+    shareCode: 'shareCode',
     status: 'status',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
@@ -55793,6 +56880,7 @@ export namespace Prisma {
     rsvpData: 'rsvpData',
     joinedCircleAt: 'joinedCircleAt',
     tableNo: 'tableNo',
+    shareSubmittedAt: 'shareSubmittedAt',
     remark: 'remark',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
@@ -55816,6 +56904,23 @@ export namespace Prisma {
   };
 
   export type ActivityInteractionScalarFieldEnum = (typeof ActivityInteractionScalarFieldEnum)[keyof typeof ActivityInteractionScalarFieldEnum]
+
+
+  export const RecycleItemScalarFieldEnum: {
+    id: 'id',
+    contentType: 'contentType',
+    contentId: 'contentId',
+    contentName: 'contentName',
+    ownerId: 'ownerId',
+    ownerType: 'ownerType',
+    orgId: 'orgId',
+    clientId: 'clientId',
+    deletedAt: 'deletedAt',
+    meta: 'meta',
+    createdAt: 'createdAt'
+  };
+
+  export type RecycleItemScalarFieldEnum = (typeof RecycleItemScalarFieldEnum)[keyof typeof RecycleItemScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -56534,6 +57639,7 @@ export namespace Prisma {
     version?: IntFilter<"Project"> | number
     viewCount?: IntFilter<"Project"> | number
     templateId?: StringNullableFilter<"Project"> | string | null
+    deletedAt?: DateTimeNullableFilter<"Project"> | Date | string | null
     createdAt?: DateTimeFilter<"Project"> | Date | string
     updatedAt?: DateTimeFilter<"Project"> | Date | string
     user?: XOR<UserRelationFilter, UserWhereInput>
@@ -56559,6 +57665,7 @@ export namespace Prisma {
     version?: SortOrder
     viewCount?: SortOrder
     templateId?: SortOrderInput | SortOrder
+    deletedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     user?: UserOrderByWithRelationInput
@@ -56587,6 +57694,7 @@ export namespace Prisma {
     version?: IntFilter<"Project"> | number
     viewCount?: IntFilter<"Project"> | number
     templateId?: StringNullableFilter<"Project"> | string | null
+    deletedAt?: DateTimeNullableFilter<"Project"> | Date | string | null
     createdAt?: DateTimeFilter<"Project"> | Date | string
     updatedAt?: DateTimeFilter<"Project"> | Date | string
     user?: XOR<UserRelationFilter, UserWhereInput>
@@ -56612,6 +57720,7 @@ export namespace Prisma {
     version?: SortOrder
     viewCount?: SortOrder
     templateId?: SortOrderInput | SortOrder
+    deletedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: ProjectCountOrderByAggregateInput
@@ -56642,6 +57751,7 @@ export namespace Prisma {
     version?: IntWithAggregatesFilter<"Project"> | number
     viewCount?: IntWithAggregatesFilter<"Project"> | number
     templateId?: StringNullableWithAggregatesFilter<"Project"> | string | null
+    deletedAt?: DateTimeNullableWithAggregatesFilter<"Project"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"Project"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Project"> | Date | string
   }
@@ -59370,6 +60480,7 @@ export namespace Prisma {
     editedRecordIds?: JsonFilter<"BatchRenderProject">
     renderCounts?: JsonFilter<"BatchRenderProject">
     purchasedRerender?: IntFilter<"BatchRenderProject"> | number
+    deletedAt?: DateTimeNullableFilter<"BatchRenderProject"> | Date | string | null
     createdAt?: DateTimeFilter<"BatchRenderProject"> | Date | string
     updatedAt?: DateTimeFilter<"BatchRenderProject"> | Date | string
   }
@@ -59392,6 +60503,7 @@ export namespace Prisma {
     editedRecordIds?: SortOrder
     renderCounts?: SortOrder
     purchasedRerender?: SortOrder
+    deletedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -59417,6 +60529,7 @@ export namespace Prisma {
     editedRecordIds?: JsonFilter<"BatchRenderProject">
     renderCounts?: JsonFilter<"BatchRenderProject">
     purchasedRerender?: IntFilter<"BatchRenderProject"> | number
+    deletedAt?: DateTimeNullableFilter<"BatchRenderProject"> | Date | string | null
     createdAt?: DateTimeFilter<"BatchRenderProject"> | Date | string
     updatedAt?: DateTimeFilter<"BatchRenderProject"> | Date | string
   }, "id">
@@ -59439,6 +60552,7 @@ export namespace Prisma {
     editedRecordIds?: SortOrder
     renderCounts?: SortOrder
     purchasedRerender?: SortOrder
+    deletedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: BatchRenderProjectCountOrderByAggregateInput
@@ -59469,6 +60583,7 @@ export namespace Prisma {
     editedRecordIds?: JsonWithAggregatesFilter<"BatchRenderProject">
     renderCounts?: JsonWithAggregatesFilter<"BatchRenderProject">
     purchasedRerender?: IntWithAggregatesFilter<"BatchRenderProject"> | number
+    deletedAt?: DateTimeNullableWithAggregatesFilter<"BatchRenderProject"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"BatchRenderProject"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"BatchRenderProject"> | Date | string
   }
@@ -60338,6 +61453,7 @@ export namespace Prisma {
     venueLng?: FloatNullableFilter<"InvitationActivity"> | number | null
     hostName?: StringNullableFilter<"InvitationActivity"> | string | null
     collectFieldDefs?: JsonFilter<"InvitationActivity">
+    shareCode?: StringNullableFilter<"InvitationActivity"> | string | null
     status?: StringFilter<"InvitationActivity"> | string
     createdAt?: DateTimeFilter<"InvitationActivity"> | Date | string
     updatedAt?: DateTimeFilter<"InvitationActivity"> | Date | string
@@ -60369,6 +61485,7 @@ export namespace Prisma {
     venueLng?: SortOrderInput | SortOrder
     hostName?: SortOrderInput | SortOrder
     collectFieldDefs?: SortOrder
+    shareCode?: SortOrderInput | SortOrder
     status?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -60379,6 +61496,7 @@ export namespace Prisma {
 
   export type InvitationActivityWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    shareCode?: string
     AND?: InvitationActivityWhereInput | InvitationActivityWhereInput[]
     OR?: InvitationActivityWhereInput[]
     NOT?: InvitationActivityWhereInput | InvitationActivityWhereInput[]
@@ -60409,7 +61527,7 @@ export namespace Prisma {
     circle?: XOR<SocialCircleNullableRelationFilter, SocialCircleWhereInput> | null
     guests?: ActivityGuestListRelationFilter
     interactions?: ActivityInteractionListRelationFilter
-  }, "id">
+  }, "id" | "shareCode">
 
   export type InvitationActivityOrderByWithAggregationInput = {
     id?: SortOrder
@@ -60434,6 +61552,7 @@ export namespace Prisma {
     venueLng?: SortOrderInput | SortOrder
     hostName?: SortOrderInput | SortOrder
     collectFieldDefs?: SortOrder
+    shareCode?: SortOrderInput | SortOrder
     status?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -60470,6 +61589,7 @@ export namespace Prisma {
     venueLng?: FloatNullableWithAggregatesFilter<"InvitationActivity"> | number | null
     hostName?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
     collectFieldDefs?: JsonWithAggregatesFilter<"InvitationActivity">
+    shareCode?: StringNullableWithAggregatesFilter<"InvitationActivity"> | string | null
     status?: StringWithAggregatesFilter<"InvitationActivity"> | string
     createdAt?: DateTimeWithAggregatesFilter<"InvitationActivity"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"InvitationActivity"> | Date | string
@@ -60501,6 +61621,7 @@ export namespace Prisma {
     rsvpData?: JsonNullableFilter<"ActivityGuest">
     joinedCircleAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
     tableNo?: StringNullableFilter<"ActivityGuest"> | string | null
+    shareSubmittedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
     remark?: StringNullableFilter<"ActivityGuest"> | string | null
     createdAt?: DateTimeFilter<"ActivityGuest"> | Date | string
     updatedAt?: DateTimeFilter<"ActivityGuest"> | Date | string
@@ -60530,6 +61651,7 @@ export namespace Prisma {
     rsvpData?: SortOrderInput | SortOrder
     joinedCircleAt?: SortOrderInput | SortOrder
     tableNo?: SortOrderInput | SortOrder
+    shareSubmittedAt?: SortOrderInput | SortOrder
     remark?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -60562,6 +61684,7 @@ export namespace Prisma {
     rsvpData?: JsonNullableFilter<"ActivityGuest">
     joinedCircleAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
     tableNo?: StringNullableFilter<"ActivityGuest"> | string | null
+    shareSubmittedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
     remark?: StringNullableFilter<"ActivityGuest"> | string | null
     createdAt?: DateTimeFilter<"ActivityGuest"> | Date | string
     updatedAt?: DateTimeFilter<"ActivityGuest"> | Date | string
@@ -60591,6 +61714,7 @@ export namespace Prisma {
     rsvpData?: SortOrderInput | SortOrder
     joinedCircleAt?: SortOrderInput | SortOrder
     tableNo?: SortOrderInput | SortOrder
+    shareSubmittedAt?: SortOrderInput | SortOrder
     remark?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -60625,6 +61749,7 @@ export namespace Prisma {
     rsvpData?: JsonNullableWithAggregatesFilter<"ActivityGuest">
     joinedCircleAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
     tableNo?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
+    shareSubmittedAt?: DateTimeNullableWithAggregatesFilter<"ActivityGuest"> | Date | string | null
     remark?: StringNullableWithAggregatesFilter<"ActivityGuest"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"ActivityGuest"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"ActivityGuest"> | Date | string
@@ -60715,6 +61840,89 @@ export namespace Prisma {
     replyRemark?: StringNullableWithAggregatesFilter<"ActivityInteraction"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"ActivityInteraction"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"ActivityInteraction"> | Date | string
+  }
+
+  export type RecycleItemWhereInput = {
+    AND?: RecycleItemWhereInput | RecycleItemWhereInput[]
+    OR?: RecycleItemWhereInput[]
+    NOT?: RecycleItemWhereInput | RecycleItemWhereInput[]
+    id?: StringFilter<"RecycleItem"> | string
+    contentType?: StringFilter<"RecycleItem"> | string
+    contentId?: StringFilter<"RecycleItem"> | string
+    contentName?: StringFilter<"RecycleItem"> | string
+    ownerId?: StringFilter<"RecycleItem"> | string
+    ownerType?: StringFilter<"RecycleItem"> | string
+    orgId?: StringNullableFilter<"RecycleItem"> | string | null
+    clientId?: StringNullableFilter<"RecycleItem"> | string | null
+    deletedAt?: DateTimeFilter<"RecycleItem"> | Date | string
+    meta?: JsonFilter<"RecycleItem">
+    createdAt?: DateTimeFilter<"RecycleItem"> | Date | string
+  }
+
+  export type RecycleItemOrderByWithRelationInput = {
+    id?: SortOrder
+    contentType?: SortOrder
+    contentId?: SortOrder
+    contentName?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    clientId?: SortOrderInput | SortOrder
+    deletedAt?: SortOrder
+    meta?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type RecycleItemWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    contentType_contentId?: RecycleItemContentTypeContentIdCompoundUniqueInput
+    AND?: RecycleItemWhereInput | RecycleItemWhereInput[]
+    OR?: RecycleItemWhereInput[]
+    NOT?: RecycleItemWhereInput | RecycleItemWhereInput[]
+    contentType?: StringFilter<"RecycleItem"> | string
+    contentId?: StringFilter<"RecycleItem"> | string
+    contentName?: StringFilter<"RecycleItem"> | string
+    ownerId?: StringFilter<"RecycleItem"> | string
+    ownerType?: StringFilter<"RecycleItem"> | string
+    orgId?: StringNullableFilter<"RecycleItem"> | string | null
+    clientId?: StringNullableFilter<"RecycleItem"> | string | null
+    deletedAt?: DateTimeFilter<"RecycleItem"> | Date | string
+    meta?: JsonFilter<"RecycleItem">
+    createdAt?: DateTimeFilter<"RecycleItem"> | Date | string
+  }, "id" | "contentType_contentId">
+
+  export type RecycleItemOrderByWithAggregationInput = {
+    id?: SortOrder
+    contentType?: SortOrder
+    contentId?: SortOrder
+    contentName?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    clientId?: SortOrderInput | SortOrder
+    deletedAt?: SortOrder
+    meta?: SortOrder
+    createdAt?: SortOrder
+    _count?: RecycleItemCountOrderByAggregateInput
+    _max?: RecycleItemMaxOrderByAggregateInput
+    _min?: RecycleItemMinOrderByAggregateInput
+  }
+
+  export type RecycleItemScalarWhereWithAggregatesInput = {
+    AND?: RecycleItemScalarWhereWithAggregatesInput | RecycleItemScalarWhereWithAggregatesInput[]
+    OR?: RecycleItemScalarWhereWithAggregatesInput[]
+    NOT?: RecycleItemScalarWhereWithAggregatesInput | RecycleItemScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"RecycleItem"> | string
+    contentType?: StringWithAggregatesFilter<"RecycleItem"> | string
+    contentId?: StringWithAggregatesFilter<"RecycleItem"> | string
+    contentName?: StringWithAggregatesFilter<"RecycleItem"> | string
+    ownerId?: StringWithAggregatesFilter<"RecycleItem"> | string
+    ownerType?: StringWithAggregatesFilter<"RecycleItem"> | string
+    orgId?: StringNullableWithAggregatesFilter<"RecycleItem"> | string | null
+    clientId?: StringNullableWithAggregatesFilter<"RecycleItem"> | string | null
+    deletedAt?: DateTimeWithAggregatesFilter<"RecycleItem"> | Date | string
+    meta?: JsonWithAggregatesFilter<"RecycleItem">
+    createdAt?: DateTimeWithAggregatesFilter<"RecycleItem"> | Date | string
   }
 
   export type RegionCreateInput = {
@@ -61235,6 +62443,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: number
     viewCount?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutProjectsInput
@@ -61260,6 +62469,7 @@ export namespace Prisma {
     version?: number
     viewCount?: number
     templateId?: string | null
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     versions?: ProjectVersionUncheckedCreateNestedManyWithoutProjectInput
@@ -61281,6 +62491,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutProjectsNestedInput
@@ -61306,6 +62517,7 @@ export namespace Prisma {
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
     templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     versions?: ProjectVersionUncheckedUpdateManyWithoutProjectNestedInput
@@ -61329,6 +62541,7 @@ export namespace Prisma {
     version?: number
     viewCount?: number
     templateId?: string | null
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -61349,6 +62562,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -61371,6 +62585,7 @@ export namespace Prisma {
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
     templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -64485,6 +65700,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -64507,6 +65723,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -64529,6 +65746,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -64551,6 +65769,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -64573,6 +65792,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -64595,6 +65815,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -64617,6 +65838,7 @@ export namespace Prisma {
     editedRecordIds?: JsonNullValueInput | InputJsonValue
     renderCounts?: JsonNullValueInput | InputJsonValue
     purchasedRerender?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -65619,6 +66841,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -65650,6 +66873,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -65679,6 +66903,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65710,6 +66935,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65740,6 +66966,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -65767,6 +66994,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65795,6 +67023,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65822,6 +67051,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: Date | string | null
     tableNo?: string | null
+    shareSubmittedAt?: Date | string | null
     remark?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -65851,6 +67081,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: Date | string | null
     tableNo?: string | null
+    shareSubmittedAt?: Date | string | null
     remark?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -65878,6 +67109,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65907,6 +67139,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65935,6 +67168,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: Date | string | null
     tableNo?: string | null
+    shareSubmittedAt?: Date | string | null
     remark?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -65962,6 +67196,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -65990,6 +67225,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -66090,6 +67326,104 @@ export namespace Prisma {
     replyRemark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RecycleItemCreateInput = {
+    id?: string
+    contentType: string
+    contentId: string
+    contentName: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    deletedAt?: Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type RecycleItemUncheckedCreateInput = {
+    id?: string
+    contentType: string
+    contentId: string
+    contentName: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    deletedAt?: Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type RecycleItemUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    contentType?: StringFieldUpdateOperationsInput | string
+    contentId?: StringFieldUpdateOperationsInput | string
+    contentName?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RecycleItemUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    contentType?: StringFieldUpdateOperationsInput | string
+    contentId?: StringFieldUpdateOperationsInput | string
+    contentName?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RecycleItemCreateManyInput = {
+    id?: string
+    contentType: string
+    contentId: string
+    contentName: string
+    ownerId: string
+    ownerType?: string
+    orgId?: string | null
+    clientId?: string | null
+    deletedAt?: Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type RecycleItemUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    contentType?: StringFieldUpdateOperationsInput | string
+    contentId?: StringFieldUpdateOperationsInput | string
+    contentName?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RecycleItemUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    contentType?: StringFieldUpdateOperationsInput | string
+    contentId?: StringFieldUpdateOperationsInput | string
+    contentName?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    ownerType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    clientId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    meta?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type StringFilter<$PrismaModel = never> = {
@@ -66816,6 +68150,7 @@ export namespace Prisma {
     version?: SortOrder
     viewCount?: SortOrder
     templateId?: SortOrder
+    deletedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -66841,6 +68176,7 @@ export namespace Prisma {
     version?: SortOrder
     viewCount?: SortOrder
     templateId?: SortOrder
+    deletedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -66861,6 +68197,7 @@ export namespace Prisma {
     version?: SortOrder
     viewCount?: SortOrder
     templateId?: SortOrder
+    deletedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -68650,6 +69987,7 @@ export namespace Prisma {
     editedRecordIds?: SortOrder
     renderCounts?: SortOrder
     purchasedRerender?: SortOrder
+    deletedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -68675,6 +70013,7 @@ export namespace Prisma {
     paidRendered?: SortOrder
     lockedAt?: SortOrder
     purchasedRerender?: SortOrder
+    deletedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -68693,6 +70032,7 @@ export namespace Prisma {
     paidRendered?: SortOrder
     lockedAt?: SortOrder
     purchasedRerender?: SortOrder
+    deletedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -69247,6 +70587,7 @@ export namespace Prisma {
     venueLng?: SortOrder
     hostName?: SortOrder
     collectFieldDefs?: SortOrder
+    shareCode?: SortOrder
     status?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -69279,6 +70620,7 @@ export namespace Prisma {
     venueLat?: SortOrder
     venueLng?: SortOrder
     hostName?: SortOrder
+    shareCode?: SortOrder
     status?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -69306,6 +70648,7 @@ export namespace Prisma {
     venueLat?: SortOrder
     venueLng?: SortOrder
     hostName?: SortOrder
+    shareCode?: SortOrder
     status?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -69344,6 +70687,7 @@ export namespace Prisma {
     rsvpData?: SortOrder
     joinedCircleAt?: SortOrder
     tableNo?: SortOrder
+    shareSubmittedAt?: SortOrder
     remark?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -69370,6 +70714,7 @@ export namespace Prisma {
     rsvpAt?: SortOrder
     joinedCircleAt?: SortOrder
     tableNo?: SortOrder
+    shareSubmittedAt?: SortOrder
     remark?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -69396,6 +70741,7 @@ export namespace Prisma {
     rsvpAt?: SortOrder
     joinedCircleAt?: SortOrder
     tableNo?: SortOrder
+    shareSubmittedAt?: SortOrder
     remark?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -69449,6 +70795,51 @@ export namespace Prisma {
 
   export type ActivityInteractionSumOrderByAggregateInput = {
     amountCents?: SortOrder
+  }
+
+  export type RecycleItemContentTypeContentIdCompoundUniqueInput = {
+    contentType: string
+    contentId: string
+  }
+
+  export type RecycleItemCountOrderByAggregateInput = {
+    id?: SortOrder
+    contentType?: SortOrder
+    contentId?: SortOrder
+    contentName?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    deletedAt?: SortOrder
+    meta?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type RecycleItemMaxOrderByAggregateInput = {
+    id?: SortOrder
+    contentType?: SortOrder
+    contentId?: SortOrder
+    contentName?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    deletedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type RecycleItemMinOrderByAggregateInput = {
+    id?: SortOrder
+    contentType?: SortOrder
+    contentId?: SortOrder
+    contentName?: SortOrder
+    ownerId?: SortOrder
+    ownerType?: SortOrder
+    orgId?: SortOrder
+    clientId?: SortOrder
+    deletedAt?: SortOrder
+    createdAt?: SortOrder
   }
 
   export type RegionCreateNestedOneWithoutChildrenInput = {
@@ -72600,6 +73991,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: number
     viewCount?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     template?: TemplateCreateNestedOneWithoutProjectsInput
@@ -72623,6 +74015,7 @@ export namespace Prisma {
     version?: number
     viewCount?: number
     templateId?: string | null
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     versions?: ProjectVersionUncheckedCreateNestedManyWithoutProjectInput
@@ -73794,6 +75187,7 @@ export namespace Prisma {
     version?: IntFilter<"Project"> | number
     viewCount?: IntFilter<"Project"> | number
     templateId?: StringNullableFilter<"Project"> | string | null
+    deletedAt?: DateTimeNullableFilter<"Project"> | Date | string | null
     createdAt?: DateTimeFilter<"Project"> | Date | string
     updatedAt?: DateTimeFilter<"Project"> | Date | string
   }
@@ -75294,6 +76688,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: number
     viewCount?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutProjectsInput
@@ -75317,6 +76712,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: number
     viewCount?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     versions?: ProjectVersionUncheckedCreateNestedManyWithoutProjectInput
@@ -75547,6 +76943,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: number
     viewCount?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutProjectsInput
@@ -75571,6 +76968,7 @@ export namespace Prisma {
     version?: number
     viewCount?: number
     templateId?: string | null
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -75607,6 +77005,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutProjectsNestedInput
@@ -75631,6 +77030,7 @@ export namespace Prisma {
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
     templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -82054,6 +83454,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82083,6 +83484,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82186,6 +83588,7 @@ export namespace Prisma {
     venueLng?: FloatNullableFilter<"InvitationActivity"> | number | null
     hostName?: StringNullableFilter<"InvitationActivity"> | string | null
     collectFieldDefs?: JsonFilter<"InvitationActivity">
+    shareCode?: StringNullableFilter<"InvitationActivity"> | string | null
     status?: StringFilter<"InvitationActivity"> | string
     createdAt?: DateTimeFilter<"InvitationActivity"> | Date | string
     updatedAt?: DateTimeFilter<"InvitationActivity"> | Date | string
@@ -82348,6 +83751,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: Date | string | null
     tableNo?: string | null
+    shareSubmittedAt?: Date | string | null
     remark?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82375,6 +83779,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: Date | string | null
     tableNo?: string | null
+    shareSubmittedAt?: Date | string | null
     remark?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82517,6 +83922,7 @@ export namespace Prisma {
     rsvpData?: JsonNullableFilter<"ActivityGuest">
     joinedCircleAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
     tableNo?: StringNullableFilter<"ActivityGuest"> | string | null
+    shareSubmittedAt?: DateTimeNullableFilter<"ActivityGuest"> | Date | string | null
     remark?: StringNullableFilter<"ActivityGuest"> | string | null
     createdAt?: DateTimeFilter<"ActivityGuest"> | Date | string
     updatedAt?: DateTimeFilter<"ActivityGuest"> | Date | string
@@ -82577,6 +83983,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82607,6 +84014,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82651,6 +84059,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -82681,6 +84090,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -82709,6 +84119,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82739,6 +84150,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -82783,6 +84195,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -82813,6 +84226,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -83110,6 +84524,7 @@ export namespace Prisma {
     version?: number
     viewCount?: number
     templateId?: string | null
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -83470,6 +84885,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     template?: TemplateUpdateOneWithoutProjectsNestedInput
@@ -83493,6 +84909,7 @@ export namespace Prisma {
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
     templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     versions?: ProjectVersionUncheckedUpdateManyWithoutProjectNestedInput
@@ -83515,6 +84932,7 @@ export namespace Prisma {
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
     templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -84658,6 +86076,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: number
     viewCount?: number
+    deletedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -84750,6 +86169,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutProjectsNestedInput
@@ -84773,6 +86193,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     versions?: ProjectVersionUncheckedUpdateManyWithoutProjectNestedInput
@@ -84795,6 +86216,7 @@ export namespace Prisma {
     draftSchema?: NullableJsonNullValueInput | InputJsonValue
     version?: IntFieldUpdateOperationsInput | number
     viewCount?: IntFieldUpdateOperationsInput | number
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -85061,6 +86483,7 @@ export namespace Prisma {
     venueLng?: number | null
     hostName?: string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: string | null
     status?: string
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -85160,6 +86583,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -85189,6 +86613,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -85218,6 +86643,7 @@ export namespace Prisma {
     venueLng?: NullableFloatFieldUpdateOperationsInput | number | null
     hostName?: NullableStringFieldUpdateOperationsInput | string | null
     collectFieldDefs?: JsonNullValueInput | InputJsonValue
+    shareCode?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -85245,6 +86671,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: Date | string | null
     tableNo?: string | null
+    shareSubmittedAt?: Date | string | null
     remark?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -85285,6 +86712,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -85312,6 +86740,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -85339,6 +86768,7 @@ export namespace Prisma {
     rsvpData?: NullableJsonNullValueInput | InputJsonValue
     joinedCircleAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     tableNo?: NullableStringFieldUpdateOperationsInput | string | null
+    shareSubmittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     remark?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -85624,6 +87054,10 @@ export namespace Prisma {
      * @deprecated Use ActivityInteractionDefaultArgs instead
      */
     export type ActivityInteractionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ActivityInteractionDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use RecycleItemDefaultArgs instead
+     */
+    export type RecycleItemArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = RecycleItemDefaultArgs<ExtArgs>
 
   /**
    * Batch Payload for updateMany & deleteMany & createMany

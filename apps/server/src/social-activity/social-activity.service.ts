@@ -8,16 +8,20 @@ import {
   isWeddingActivity,
   validateGuestNameByType,
   displayGuestName,
+  MEMBER_FIELD_BY_COLLECT_KEY,
+  type CollectFieldDef,
   type GuestData,
 } from '@h5design/core';
+import { sanitizeMemberExtra } from '../social-circle/social-circle.service';
 import { validateInteractionInput, INTERACTION_TYPES, type InteractionType } from '../activity-interaction/interaction-validate';
 
 /** 活动类型 */
 export const ACTIVITY_TYPES = ['WEDDING', 'BIRTHDAY', 'FULLMOON', 'PARTY', 'OTHER'] as const;
 /** 活动状态机：DRAFT → COLLECTING → RENDERING → READY → PUSHING → DONE */
 export const ACTIVITY_STATUS = ['DRAFT', 'COLLECTING', 'RENDERING', 'READY', 'PUSHING', 'DONE'] as const;
-/** 合法跃迁（越界一律 409 ACTIVITY_STATUS_INVALID） */
-const TRANSITIONS: Record<string, string[]> = {
+/** 合法跃迁（2026-10-22：旧「发布并生成邀请码」已移除，DRAFT→COLLECTING 由分享邀请码幂等推进；
+ *  其余跃迁（渲染 / 推送 / 完成）仍由后续管线按本表把关，越界一律 409 ACTIVITY_STATUS_INVALID） */
+export const ACTIVITY_TRANSITIONS: Record<string, string[]> = {
   DRAFT: ['COLLECTING'],
   COLLECTING: ['RENDERING', 'DRAFT'],
   RENDERING: ['READY', 'DRAFT'],
@@ -48,6 +52,8 @@ export interface ActivityView {
   renderProjectId: string | null;
   status: string;
   collectFieldDefs: unknown;
+  /** 活动级分享邀请码（2026-10-22）：一次生成、全场通用；null = 尚未生成 */
+  shareCode: string | null;
   guestCount: number;
   createdAt: Date;
   updatedAt: Date;
@@ -64,6 +70,10 @@ export interface GuestView {
   userId: string | null;
   firstViewedAt: Date | null;
   rsvpSubmitted: boolean;
+  /** 宾客经「分享邀请码」自助提交采集字段的时间（null = 待处理） */
+  shareSubmittedAt: Date | null;
+  /** 发起人视角的处理状态：已处理（true）/ 待处理（false） */
+  handled: boolean;
 }
 
 export interface CreateActivityDto {
@@ -90,7 +100,7 @@ export interface CreateActivityDto {
 }
 
 const err422 = (body: { code: string; message: string }) => new BadRequestException(body);
-const err404 = () => new NotFoundException({ code: 'NOT_FOUND', message: '活动不存在或已无权访问' });
+const err404 = (message = '活动不存在或已无权访问') => new NotFoundException({ code: 'NOT_FOUND', message });
 const err409 = (code: string, message: string) => new ConflictException({ code, message });
 
 /**
@@ -201,6 +211,22 @@ export class SocialActivityService {
       }
     }
 
+    // 采集字段快照（2026-10-22 修复）：调用方未显式提供时，继承归属社交圈的「活动设计」配置。
+    // 历史活动（如 NewSocialActivity 漏传）会落成空数组 → 分享弹窗左栏无字段可渲染、
+    // H5 提交被空白字段名单拦截（EMPTY_VALUES）。此处创建期兜底 + 读时回落（effectiveCollectDefs）双保险。
+    let collectFieldDefs: unknown[] = Array.isArray(dto.collectFieldDefs)
+      ? (dto.collectFieldDefs as unknown[])
+      : [];
+    if (collectFieldDefs.length === 0 && dto.circleId) {
+      const circle = await this.prisma.socialCircle.findUnique({
+        where: { id: dto.circleId },
+        select: { collectFieldDefs: true },
+      });
+      if (Array.isArray(circle?.collectFieldDefs) && (circle.collectFieldDefs as unknown[]).length > 0) {
+        collectFieldDefs = circle.collectFieldDefs as unknown[];
+      }
+    }
+
     const created = await this.prisma.invitationActivity.create({
       data: {
         ownerId: scope.userId,
@@ -223,7 +249,7 @@ export class SocialActivityService {
         venueLat: dto.venueLat ?? null,
         venueLng: dto.venueLng ?? null,
         hostName: dto.hostName?.trim() || null,
-        collectFieldDefs: (dto.collectFieldDefs ?? []) as object,
+        collectFieldDefs: collectFieldDefs as object,
         status: 'DRAFT',
       },
       include: { _count: { select: { guests: true } } },
@@ -246,11 +272,46 @@ export class SocialActivityService {
       include: { guests: { orderBy: { createdAt: 'asc' } }, _count: { select: { guests: true } } },
     });
     if (!a) throw err404();
+    // 采集字段生效值：自身快照为空时回落归属圈「活动设计」（2026-10-22）
+    const defs = await this.effectiveCollectDefs(a);
+    // 自愈写回：仅所有者详情路径执行（公开预览不写库），历史脏数据首次读取即补齐快照
+    const ownDefs = Array.isArray(a.collectFieldDefs) ? (a.collectFieldDefs as unknown[]) : [];
+    if (ownDefs.length === 0 && defs.length > 0) {
+      await this.prisma.invitationActivity.updateMany({
+        where: { id },
+        data: { collectFieldDefs: defs as object },
+      });
+    }
     const recordData = await this.recordDataMap(a.guests.map((g) => g.recordId));
     return {
-      activity: this.toView(a),
+      activity: this.toView({ ...a, collectFieldDefs: defs }),
       guests: a.guests.map((g) => this.toGuestView(g, a.type, recordData)),
     };
+  }
+
+  /**
+   * 活动采集字段**生效值**（读时兼容，2026-10-22）：
+   *  ① 活动自身快照 `collectFieldDefs` 非空 → 直接用；
+   *  ② 为空且活动归属社交圈 → 回落圈子的「活动设计」collectFieldDefs；
+   *  ③ 否则空数组（前端据此提示去「活动设计」勾选字段）。
+   *
+   * 背景：活动创建期漏传快照会落成空数组（见 create 的兜底），更早的历史数据同样为空，
+   * 导致「分享邀请码」弹窗左栏无字段、H5 提交被空白字段名单拦截。本方法让三条读取链路
+   * （详情 / 公开预览 / 公开提交）口径一致。
+   */
+  private async effectiveCollectDefs(a: {
+    collectFieldDefs: unknown;
+    circleId: string | null;
+  }): Promise<CollectFieldDef[]> {
+    const own = Array.isArray(a.collectFieldDefs) ? (a.collectFieldDefs as CollectFieldDef[]) : [];
+    if (own.length > 0) return own;
+    if (!a.circleId) return [];
+    const circle = await this.prisma.socialCircle.findUnique({
+      where: { id: a.circleId },
+      select: { collectFieldDefs: true },
+    });
+    if (!Array.isArray(circle?.collectFieldDefs)) return [];
+    return circle.collectFieldDefs as unknown as CollectFieldDef[];
   }
 
   async update(scope: OwnerScope, id: string, dto: Partial<CreateActivityDto>) {
@@ -321,41 +382,64 @@ export class SocialActivityService {
     return { id, deleted: true };
   }
 
-  /* ────────────────── 状态机 ────────────────── */
+  /* ────────────────── 活动级分享邀请码（2026-10-22） ────────────────── */
 
-  /** DRAFT → COLLECTING：事务内逐个生成唯一邀请码 */
-  async publish(scope: OwnerScope, id: string) {
+  /**
+   * 生成（或复用）**活动级**分享邀请码 —— 「分享邀请码」按钮的唯一数据源。
+   *
+   * 与旧 `publish()`（DRAFT → COLLECTING 同时给每位宾客生成专属码）的区别：
+   *  - 邀请模板对全场通用，**不按人员逐条生成**，一次生成、全场共用同一个码；
+   *  - 幂等：已生成则直接返回（不再触发状态跃迁，因此不会出现
+   *    「活动状态不允许从 COLLECTING 变更为 COLLECTING」这类重复发布错误）；
+   *  - 首次生成时若仍为 DRAFT，顺带把状态推进到 COLLECTING（开始征集）；
+   *  - 并发安全：`updateMany where shareCode = null` 抢锁式写入，抢不到则回读既有码。
+   */
+  async ensureShareCode(scope: OwnerScope, id: string) {
     const a = await this.prisma.invitationActivity.findFirst({
       where: { id, ...this.isolationWhere(scope) },
-      include: { guests: true },
+      select: { id: true, shareCode: true, status: true },
     });
     if (!a) throw err404();
-    this.assertTransition(a.status, 'COLLECTING');
 
-    await this.prisma.$transaction(async (tx) => {
-      for (const g of a.guests) {
-        let code = genInviteCode();
-        for (let i = 0; i < 3; i++) {
-          const clash = await tx.activityGuest.findUnique({ where: { inviteCode: code } });
-          if (!clash) break;
-          code = genInviteCode();
-        }
-        await tx.activityGuest.update({ where: { id: g.id }, data: { inviteCode: code } });
+    let shareCode = a.shareCode;
+    if (!shareCode) {
+      shareCode = await this.generateUniqueShareCode();
+      const claimed = await this.prisma.invitationActivity.updateMany({
+        where: { id, shareCode: null },
+        data: { shareCode },
+      });
+      if (claimed.count === 0) {
+        // 并发下被其他请求抢先写入 → 以库里的为准（同一活动只应有一个码）
+        const fresh = await this.prisma.invitationActivity.findUnique({ where: { id }, select: { shareCode: true } });
+        shareCode = fresh?.shareCode ?? shareCode;
       }
-      await tx.invitationActivity.update({ where: { id }, data: { status: 'COLLECTING' } });
-    });
+    }
 
-    const fresh = await this.prisma.invitationActivity.findFirst({
-      where: { id }, include: { _count: { select: { guests: true } } },
-    });
-    return this.toView(fresh!);
+    // 首次分享即开始征集（已过 DRAFT 的活动保持原状态，绝不回退/重复跃迁）
+    let status = a.status;
+    if (status === 'DRAFT') {
+      const updated = await this.prisma.invitationActivity.update({
+        where: { id },
+        data: { status: 'COLLECTING' },
+        select: { status: true },
+      });
+      status = updated.status;
+    }
+
+    return { activityId: id, shareCode, status, createdNow: !a.shareCode };
   }
 
-  private assertTransition(from: string, to: string) {
-    const allowed = TRANSITIONS[from] ?? [];
-    if (!allowed.includes(to)) {
-      throw err409('ACTIVITY_STATUS_INVALID', `活动状态不允许从 ${from} 变更为 ${to}`);
+  /** 生成与既有分享码 / 宾客专属码都不冲突的唯一码 */
+  private async generateUniqueShareCode(): Promise<string> {
+    for (let i = 0; i < 5; i++) {
+      const code = genInviteCode();
+      const [clash, guestClash] = await Promise.all([
+        this.prisma.invitationActivity.findFirst({ where: { shareCode: code }, select: { id: true } }),
+        this.prisma.activityGuest.findUnique({ where: { inviteCode: code }, select: { id: true } }),
+      ]);
+      if (!clash && !guestClash) return code;
     }
+    throw err409('SHARE_CODE_FAILED', '邀请码生成失败，请重试');
   }
 
   /* ────────────────── 宾客导入 ────────────────── */
@@ -647,6 +731,327 @@ export class SocialActivityService {
     return { id: guestId, deleted: true, guestName: g.guestName };
   }
 
+  /**
+   * 批量移除宾客（P4 批量版，详情页多选）。
+   * 状态闸门与 removeGuest 同口径；物理删除（ActivityGuest 无 deletedAt 列）；
+   * deleteMany 必须带 activityId 条件，防跨活动误删。
+   * 查不到的 id 不计入结果（与单条版的 404 不同：批量容忍部分失效）。
+   */
+  async removeGuests(scope: OwnerScope, activityId: string, guestIds: string[]) {
+    const a = await this.prisma.invitationActivity.findFirst({
+      where: { id: activityId, ...this.isolationWhere(scope) },
+    });
+    if (!a) throw err404();
+    if (a.status !== 'DRAFT' && a.status !== 'COLLECTING') {
+      throw err409('ACTIVITY_STATUS_INVALID', '仅草稿或征集状态可移除宾客');
+    }
+    if (!Array.isArray(guestIds) || guestIds.length === 0) {
+      throw err422({ code: 'EMPTY_SELECTION', message: '请至少选择 1 位宾客' });
+    }
+    if (guestIds.length > 200) {
+      throw err422({ code: 'TOO_MANY_SELECTION', message: '单次最多移除 200 位宾客' });
+    }
+    const guests = await this.prisma.activityGuest.findMany({
+      where: { id: { in: guestIds }, activityId },
+      select: { id: true, guestName: true },
+    });
+    const nameOf = new Map(guests.map((g) => [g.id, g.guestName]));
+    const { count } = await this.prisma.activityGuest.deleteMany({
+      where: { id: { in: guestIds }, activityId },
+    });
+    // 按提交顺序返回姓名；重复 id 只计一次，查不到的 id 跳过
+    const guestNames: string[] = [];
+    const seen = new Set<string>();
+    for (const id of guestIds) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const name = nameOf.get(id);
+      if (name) guestNames.push(name);
+    }
+    return { deleted: count, guestNames };
+  }
+
+  /**
+   * 公开邀请预览（H5 邀请页 `/i/:activityId/:inviteCode` 数据源，无鉴权）。
+   *
+   * 两种凭证都接受（2026-10-22）：
+   *  - `mode='GUEST'`：命中某位宾客的专属码（历史逐人链接，仍兼容）；
+   *  - `mode='SHARE'`：命中活动级分享码（一次生成、全场通用，当前主链路）。
+   * 任一不符 → 404（不泄露存在性）。**纯只读**：不写 firstViewedAt、不改任何状态。
+   */
+  async invitePreview(activityId: string, inviteCode: string) {
+    const a = await this.prisma.invitationActivity.findUnique({ where: { id: activityId } });
+    if (!a) throw err404('邀请链接无效或已失效');
+
+    const guest = await this.prisma.activityGuest.findUnique({ where: { inviteCode } });
+    const byGuest = guest && guest.activityId === activityId ? guest : null;
+    const byShare = !!a.shareCode && a.shareCode === inviteCode;
+    if (!byGuest && !byShare) throw err404('邀请链接无效或已失效');
+
+    return {
+      mode: byGuest ? ('GUEST' as const) : ('SHARE' as const),
+      guestName: byGuest ? byGuest.guestName : null,
+      alreadySubmitted: byGuest ? !!byGuest.shareSubmittedAt : false,
+      activity: {
+        id: a.id,
+        title: a.title,
+        type: a.type,
+        groomName: a.groomName,
+        brideName: a.brideName,
+        activityDate: a.activityDate,
+        ceremonyAt: a.ceremonyAt,
+        banquetAt: a.banquetAt,
+        venueName: a.venueName,
+        venueAddress: a.venueAddress,
+        hostName: a.hostName,
+        status: a.status,
+      },
+      collectFieldDefs: await this.effectiveCollectDefs(a),
+    };
+  }
+
+  /**
+   * 宾客经分享链接**自助提交**采集字段（公开端点，无登录）。
+   *
+   * 身份识别（唯一真值，先后顺序即优先级）：
+   *   ① 已注册用户 ID —— 由控制器验签 JWT 后注入 `userId`，客户端不可伪造；
+   *   ② 微信身份码 —— `wxOpenid` / `unionid`（小程序 / 公众号侧透传）；
+   *   ③ 兜底 —— 手机号 → 归一化姓名，避免同一人在无身份信息时重复入列。
+   *
+   * 落库（事务 + `pg_advisory_xact_lock` 串行化同一活动的并发提交）：
+   *   - `ActivityGuest`：合并 `provisionalProfile`、写 `shareSubmittedAt`（处理状态由它派生）、
+   *     手机号 / 桌号 / 备注 / 微信身份；
+   *   - `CircleMember`：活动归属社交圈时同步写入「圈内名单」（joinSource=INVITE_LINK，
+   *     status=JOINED），使圈内名单同时承载「分享采集」与「外部导入」两类人员。
+   */
+  async submitInvite(
+    activityId: string,
+    inviteCode: string,
+    dto: {
+      values?: Record<string, unknown>;
+      wxOpenid?: string | null;
+      unionid?: string | null;
+      /** 仅由控制器验签 JWT 后注入 */
+      userId?: string | null;
+    },
+  ): Promise<{ ok: true; guestId: string; created: boolean; guestName: string; submittedAt: Date }> {
+    const a = await this.prisma.invitationActivity.findUnique({ where: { id: activityId } });
+    if (!a) throw err404('邀请链接无效或已失效');
+
+    const guest = await this.prisma.activityGuest.findUnique({ where: { inviteCode } });
+    const byGuest = guest && guest.activityId === activityId ? guest : null;
+    const byShare = !!a.shareCode && a.shareCode === inviteCode;
+    if (!byGuest && !byShare) throw err404('邀请链接无效或已失效');
+
+    // 已过征集期（渲染 / 推送 / 完成）不再接收新信息，避免脏数据进入已冻结的宾客集合
+    if (a.status !== 'COLLECTING') {
+      throw err409('COLLECT_CLOSED', '该活动当前不在征集阶段，暂不能提交信息');
+    }
+
+    // 生效字段名单：活动快照为空时回落圈子「活动设计」（否则白名单为空 → 所有值被滤掉 → EMPTY_VALUES）
+    const defs = await this.effectiveCollectDefs(a);
+    const allowed = new Set(defs.map((d) => d.key));
+    const values: Record<string, string> = {};
+    for (const [k, v] of Object.entries(dto.values ?? {})) {
+      if (!allowed.has(k)) continue; // 白名单：只收「活动设计」勾选的采集键
+      if (typeof v !== 'string' && typeof v !== 'number') continue;
+      const s = String(v).trim();
+      if (s) values[k] = s.slice(0, 500);
+    }
+    if (!Object.keys(values).length) {
+      throw err422({ code: 'EMPTY_VALUES', message: '请至少填写一项信息后再提交' });
+    }
+    // 必填校验（称谓为自动派生项，不要求宾客填写）
+    for (const d of defs) {
+      if (d.required && d.kind !== 'auto' && !values[d.key]) {
+        throw err422({ code: 'REQUIRED_FIELD', message: `「${d.label}」为必填项` });
+      }
+    }
+    // 姓名语义按活动类型把关（婚礼：夫妻/伴侣至少其一；其余：姓名必填）
+    const nameKeysConfigured = defs.some((d) => ['guest_name', 'husband_name', 'wife_name'].includes(d.key));
+    if (nameKeysConfigured) {
+      const nameErrors = validateGuestNameByType(values as GuestData, a.type);
+      if (nameErrors.length) throw err422({ code: 'INVALID_NAME', message: nameErrors[0].message });
+    }
+    const displayName0 = displayGuestName(values as GuestData, a.type) || values.guest_name || '';
+    const guestName = (displayName0 || Object.values(values)[0] || '待完善').slice(0, 80);
+
+    const userId = dto.userId?.trim() || null;
+    const wxOpenid = dto.wxOpenid?.trim().slice(0, 128) || null;
+    const unionid = dto.unionid?.trim().slice(0, 128) || null;
+    const phone = values.phone?.trim() || null;
+
+    // —— 身份归并（优先级见方法注释）——
+    let target = byGuest;
+    if (!target && userId) {
+      target = await this.prisma.activityGuest.findFirst({ where: { activityId, userId } });
+    }
+    if (!target && wxOpenid) {
+      target = await this.prisma.activityGuest.findFirst({ where: { activityId, wxOpenid } });
+    }
+    if (!target && unionid) {
+      target = await this.prisma.activityGuest.findFirst({ where: { activityId, unionid } });
+    }
+    if (!target && phone) {
+      target = await this.prisma.activityGuest.findFirst({ where: { activityId, phoneEnc: phone } });
+    }
+    if (!target) {
+      const nameKey = guestNameKey(guestName);
+      if (nameKey) {
+        const rows = await this.prisma.activityGuest.findMany({
+          where: { activityId }, select: { id: true, guestName: true },
+        });
+        const hit = rows.find((r) => guestNameKey(r.guestName) === nameKey);
+        if (hit) target = await this.prisma.activityGuest.findFirst({ where: { id: hit.id } });
+      }
+    }
+
+    const now = new Date();
+    const memberFields = this.memberPayloadFromCollect(values);
+    const memberExtraRes = sanitizeMemberExtra(memberFields.extra);
+    if (!memberExtraRes.ok) throw err422({ code: 'INVALID_PARAMS', message: memberExtraRes.error });
+    // 新建宾客的专属码在事务外预生成（唯一性已校验）；事务内只做写入，避免跨连接读
+    const presetGuestCode = target ? null : await this.generateUniqueShareCode();
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 事务级锁：同一活动的并发提交串行化（提交即释放，无需手动解锁）
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${activityId}::text))`;
+
+      let guestId: string;
+      let created = false;
+      if (target) {
+        const mergedProfile = {
+          ...(target.provisionalProfile && typeof target.provisionalProfile === 'object' && !Array.isArray(target.provisionalProfile)
+            ? (target.provisionalProfile as Record<string, unknown>)
+            : {}),
+          ...values,
+        };
+        const updated = await tx.activityGuest.update({
+          where: { id: target.id },
+          data: {
+            guestName: target.guestName === '待完善' ? guestName : target.guestName,
+            provisionalProfile: mergedProfile as object,
+            shareSubmittedAt: now,
+            firstViewedAt: target.firstViewedAt ?? now,
+            phoneEnc: phone ?? target.phoneEnc,
+            tableNo: values.table_no ?? target.tableNo,
+            remark: values.remark ?? target.remark,
+            wxOpenid: wxOpenid ?? target.wxOpenid,
+            unionid: unionid ?? target.unionid,
+            userId: userId ?? target.userId,
+          },
+        });
+        guestId = updated.id;
+      } else {
+        const createdRow = await tx.activityGuest.create({
+          data: {
+            activityId,
+            userId,
+            wxOpenid,
+            unionid,
+            inviteCode: presetGuestCode!,
+            guestName,
+            phoneEnc: phone,
+            tableNo: values.table_no ?? null,
+            remark: values.remark ?? null,
+            provisionalProfile: values,
+            shareSubmittedAt: now,
+            firstViewedAt: now,
+            pushStatus: 'PENDING',
+          },
+        });
+        guestId = createdRow.id;
+        created = true;
+      }
+
+      // —— 同步「圈内名单」：让圈内名单同时承载分享采集与外部导入两类人员 ——
+      if (a.circleId) {
+        const circle = await tx.socialCircle.findUnique({
+          where: { id: a.circleId }, select: { id: true },
+        });
+        if (circle) {
+          const existing = userId
+            ? await tx.circleMember.findFirst({ where: { circleId: circle.id, userId } })
+            : phone
+              ? await tx.circleMember.findFirst({ where: { circleId: circle.id, identity: phone } })
+              // 兜底：无身份信息时按圈内姓名命中既有行，避免 (circleId, identity) 唯一约束冲突导致整笔提交失败
+              : await tx.circleMember.findFirst({ where: { circleId: circle.id, memberName: guestName } });
+          const data = {
+            memberName: guestName,
+            memberTitle: memberFields.memberTitle ?? null,
+            relation: memberFields.relation ?? null,
+            gender: memberFields.gender ?? null,
+            phoneEnc: phone,
+            unit: memberFields.unit ?? null,
+            wechat: memberFields.wechat ?? null,
+            qq: memberFields.qq ?? null,
+            address: memberFields.address ?? null,
+            remark: memberFields.remark ?? null,
+            extra: memberExtraRes.extra as unknown as object,
+          };
+          if (existing) {
+            await tx.circleMember.update({
+              where: { id: existing.id },
+              data: {
+                ...data,
+                // 发起人自身行不得被降级；其余自助提交者视为已加入（本人确认填写）
+                ...(existing.isCreator ? {} : { status: 'JOINED', joinedAt: existing.joinedAt ?? now }),
+              },
+            });
+          } else {
+            await tx.circleMember.create({
+              data: {
+                circleId: circle.id,
+                userId,
+                identity: userId ? null : (phone || guestName),
+                ...data,
+                joinSource: 'INVITE_LINK',
+                status: 'JOINED',
+                joinedAt: now,
+              },
+            });
+          }
+        }
+      }
+
+      return { guestId, created };
+    });
+
+    return { ok: true as const, guestId: result.guestId, created: result.created, guestName, submittedAt: now };
+  }
+
+  /** 采集值 → 圈成员字段（唯一映射真相源：core 的 MEMBER_FIELD_BY_COLLECT_KEY，不写散落 if-else） */
+  private memberPayloadFromCollect(values: Record<string, string>): {
+    memberName?: string; memberTitle?: string; gender?: string; relation?: string;
+    unit?: string; wechat?: string; qq?: string; address?: string; remark?: string;
+    extra: Record<string, string>;
+  } {
+    const out: {
+      memberName?: string; memberTitle?: string; gender?: string; relation?: string;
+      unit?: string; wechat?: string; qq?: string; address?: string; remark?: string;
+      extra: Record<string, string>;
+    } = { extra: {} };
+    for (const [k, v] of Object.entries(values)) {
+      const f = MEMBER_FIELD_BY_COLLECT_KEY[k];
+      switch (f) {
+        case 'memberName': out.memberName = v; break;
+        case 'memberTitle': out.memberTitle = v; break;
+        case 'gender': out.gender = v; break;
+        case 'relation': out.relation = v; break;
+        case 'unit': out.unit = v; break;
+        case 'wechat': out.wechat = v; break;
+        case 'qq': out.qq = v; break;
+        case 'address': out.address = v; break;
+        case 'remark': out.remark = v; break;
+        default:
+          // phone 走 CircleMember.phoneEnc；其余（桌号 / 夫妻姓名 / 自定义占位符）进 extra
+          if (f !== 'phone') out.extra[k] = v;
+          break;
+      }
+    }
+    return out;
+  }
+
   /* ────────────────── P6 互动层（祝福墙 / 随礼记账） ────────────────── */
 
   /** 互动列表 + 汇总（owner 视图：始终返回真实 guestName 供记账） */
@@ -770,7 +1175,7 @@ export class SocialActivityService {
     activityDate: Date; ceremonyAt: Date | null; banquetAt: Date | null; venueName: string | null;
     venueAddress: string | null; venueLat: number | null; venueLng: number | null; hostName: string | null;
     circleId: string | null; listId: string | null; templateId: string | null; renderProjectId: string | null;
-    status: string; collectFieldDefs: unknown; createdAt: Date; updatedAt: Date;
+    status: string; collectFieldDefs: unknown; shareCode?: string | null; createdAt: Date; updatedAt: Date;
     _count?: { guests: number };
   }): ActivityView {
     return {
@@ -793,6 +1198,7 @@ export class SocialActivityService {
       renderProjectId: a.renderProjectId,
       status: a.status,
       collectFieldDefs: a.collectFieldDefs,
+      shareCode: a.shareCode ?? null,
       guestCount: a._count?.guests ?? 0,
       createdAt: a.createdAt,
       updatedAt: a.updatedAt,
@@ -823,6 +1229,7 @@ export class SocialActivityService {
       id: string; guestName: string; inviteCode: string; pushStatus: string; tableNo: string | null;
       recordId: string | null; circleMemberId: string | null; userId: string | null;
       firstViewedAt: Date | null; rsvpSubmitted: boolean;
+      shareSubmittedAt?: Date | null;
       provisionalProfile?: unknown;
     },
     activityType?: string | null,
@@ -845,6 +1252,9 @@ export class SocialActivityService {
       userId: g.userId,
       firstViewedAt: g.firstViewedAt,
       rsvpSubmitted: g.rsvpSubmitted,
+      shareSubmittedAt: g.shareSubmittedAt ?? null,
+      // 处理状态唯一真值：宾客经分享链接提交过采集字段 → 已处理
+      handled: !!g.shareSubmittedAt,
     };
   }
 }

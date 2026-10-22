@@ -51,6 +51,50 @@ export async function resolveWebBase(preferIp?: string): Promise<string> {
   return WEB_BASE;
 }
 
+/**
+ * 以 no-cors 探测基址是否可达（带超时）。no-cors 下服务器任何响应都会 resolve，
+ * 只有网络层失败（DNS / 连接拒绝 / 超时）才 reject —— 正是要判定的「可达」。
+ */
+async function probeWebBase(base: string, timeoutMs: number): Promise<boolean> {
+  if (!base) return false;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    await fetch(`${base}/favicon.ico`, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(timer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 解析「当前设备可达」的 Web 端基址（运营端分享二维码 / 复制链接专用，2026-10-22）。
+ * 候选：VITE_WEB_BASE → /__lan_info 探测的局域网 IP → localhost:5173；
+ * 逐个探测取第一个可达者。VITE_WEB_BASE 写死局域网 IP，机器换网络 / DHCP 换租约后
+ * 即成死链，宾客打开复制的链接会报「无法访问此网站」——探测保证链接指向可达地址。
+ */
+export async function resolveReachableWebBase(timeoutMs = 1500): Promise<string> {
+  const candidates: string[] = [];
+  const env = (import.meta.env.VITE_WEB_BASE as string | undefined)?.trim().replace(/\/+$/, '');
+  if (env) candidates.push(env);
+  try {
+    const { ip } = await fetchLanInfo();
+    if (ip) {
+      const lan = `http://${ip}:5173`;
+      if (!candidates.includes(lan)) candidates.push(lan);
+    }
+  } catch {
+    /* 生产无 /__lan_info */
+  }
+  const local = 'http://localhost:5173';
+  if (!candidates.includes(local)) candidates.push(local);
+  for (const base of candidates) {
+    if (await probeWebBase(base, timeoutMs)) return base;
+  }
+  return candidates[0] ?? WEB_BASE;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
