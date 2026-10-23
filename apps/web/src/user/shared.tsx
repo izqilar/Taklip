@@ -331,7 +331,7 @@ const I = (path: ReactNode) => (
 /**
  * 用户中心导航（与运营端 resources.tsx「用户视角」分组、顺序一致）：
  * 交易中心：我的工作台 / 我的服务商 / 我的订单
- * 请柬事务中心：我的图库 / 我的请柬 / 名单模板 / 宾客名单 / 批量生成（资源中心已并入）
+ * 请柬事务中心：我的图库 / 我的请柬 / 名单模板 / 我的社交圈 / 宾客名单 / 批量生成（资源中心已并入）
  * 评价与反馈：我的评价 / 我的反馈
  * 消息中心：通知公告 / 业务消息
  * 个人中心：我的钱包 / 优惠与权益 / 入驻申请 / 账户详情
@@ -340,13 +340,14 @@ export const USER_CENTER_NAV: NavItem[] = [
   { to: '/user', labelKey: 'common:userCenter.menu.overview', group: '交易中心', icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /></>) },
   { to: '/user/providers', labelKey: 'common:userCenter.menu.providers', group: '交易中心', icon: I(<><path d="M3 21V8l9-5 9 5v13" /><path d="M9 21v-6h6v6" /></>) },
   { to: '/user/orders', labelKey: 'common:userCenter.menu.orders', group: '交易中心', icon: I(<><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></>) },
-  // 请柬事务中心（资源中心已合并入本分组）：顺序 我的图库 → 我的请柬 → 名单模板 → 宾客名单 → 批量生成
+  // 请柬事务中心（资源中心已合并入本分组）：顺序 我的图库 → 我的请柬 → 名单模板 → 我的社交圈 → 宾客名单 → 批量生成
+  // 「我的社交圈」位置：2026-10-23 起置于「名单模板」与「宾客名单」之间（原位于分组末项，见运营端 resources.tsx 同源调整）
   { to: '/user/gallery', labelKey: 'common:userCenter.menu.gallery', group: '请柬事务中心', icon: I(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-5-5L5 21" /></>) },
   { to: '/user/works', labelKey: 'common:userCenter.menu.works', group: '请柬事务中心', icon: I(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></>) },
   { to: '/user/invitations/fields', labelKey: 'common:userCenter.menu.fieldDesign', group: '请柬事务中心', icon: I(<><path d="M3 7h18M3 12h18M3 17h18" /><circle cx="7" cy="7" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="17" cy="17" r="1.4" /></>) },
+  { to: '/user/social-circles', labelKey: 'common:userCenter.menu.socialCircles', group: '请柬事务中心', icon: I(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M16 4.6a3 3 0 0 1 0 5.6M21 20c0-2.6-1.4-4.3-3.5-5" /></>) },
   { to: '/user/invitations/lists', labelKey: 'common:userCenter.menu.guestLists', group: '请柬事务中心', icon: I(<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M17 11h6M20 8v6" /></>) },
   { to: '/user/invitations/jobs', labelKey: 'common:userCenter.menu.invitationJobs', group: '请柬事务中心', icon: I(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 12h8M8 16h5" /><path d="M9 8h6" /></>) },
-  { to: '/user/social-circles', labelKey: 'common:userCenter.menu.socialCircles', group: '请柬事务中心', icon: I(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M16 4.6a3 3 0 0 1 0 5.6M21 20c0-2.6-1.4-4.3-3.5-5" /></>) },
   { to: '/user/recycle', labelKey: 'common:userCenter.menu.recycle', group: '请柬事务中心', icon: I(<><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></>) },
   { to: '/user/reviews', labelKey: 'common:userCenter.menu.reviews', group: '评价与反馈', icon: I(<><path d="M12 2 9.2 8.6 2 9.3l5.5 4.8L5.8 21 12 17l6.2 4-1.7-6.9L22 9.3l-7.2-.7Z" /></>) },
   { to: '/user/feedback', labelKey: 'common:userCenter.menu.feedback', group: '评价与反馈', icon: I(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></>) },

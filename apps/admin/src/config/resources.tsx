@@ -96,7 +96,7 @@ export type MenuGroupKey =
   | 'personal'
   | 'resourcecenter' // 资源中心（代理商图库入口；用户图库已并入请柬事务中心）
   // ── 请柬事务中心（§18：与 web 端 USER_CENTER_NAV 同名的独立一级分组）──
-  | 'invitationcenter' // 我的图库 / 我的请柬 / 名单模板 / 宾客名单 / 批量生成（用户视角专属，对齐 web 端五项）
+  | 'invitationcenter' // 我的图库 / 我的请柬 / 名单模板 / 我的社交圈 / 宾客名单 / 批量生成（用户视角专属，对齐 web 端六项）
   // ── 服务商视角七组（原型 MENU.provider）──
   | 'databoard'
   | 'orderfulfill'
@@ -665,12 +665,19 @@ export const resources: ResourceProps[] = [
     meta: META('我的请柬', 'user', { group: 'invitationcenter', icon: <FileImageOutlined /> }),
   },
   // ── 请柬事务中心（独立一级分组）：严格对齐 web 端 USER_CENTER_NAV 同名分组的三项 ──
-  // 基准：apps/web/src/user/shared.tsx USER_CENTER_NAV（顺序 我的图库 → 我的请柬 → 名单模板 → 宾客名单 → 批量生成；资源中心已并入）
+  // 基准：apps/web/src/user/shared.tsx USER_CENTER_NAV
+  // （顺序 我的图库 → 我的请柬 → 名单模板 → 我的社交圈 → 宾客名单 → 批量生成；资源中心已并入）
+  // 「我的社交圈」2026-10-23 起由分组末项上移至「名单模板」与「宾客名单」之间（与 web 端同步）
   // 运营端已原生实现，不再 iframe 内嵌 web 端；路由路径与 web 端逐一对齐。
   {
     name: 'user/invitations/fields',
     list: '/user/invitations/fields',
     meta: META('名单模板', 'user', { group: 'invitationcenter', icon: <UnorderedListOutlined /> }),
+  },
+  {
+    name: 'user/social-circles',
+    list: '/user/social-circles',
+    meta: META('我的社交圈', 'user', { group: 'invitationcenter', icon: <TeamOutlined /> }),
   },
   {
     name: 'user/invitations/lists',
@@ -681,12 +688,6 @@ export const resources: ResourceProps[] = [
     name: 'user/invitations/jobs',
     list: '/user/invitations/jobs',
     meta: META('批量生成', 'user', { group: 'invitationcenter', icon: <FileTextOutlined /> }),
-  },
-  // 社交圈体系（2026-10-19）：与 web 端 USER_CENTER_NAV「我的社交圈」同名同序，位于请柬事务中心末项
-  {
-    name: 'user/social-circles',
-    list: '/user/social-circles',
-    meta: META('我的社交圈', 'user', { group: 'invitationcenter', icon: <TeamOutlined /> }),
   },
   {
     name: 'user/recycle',
