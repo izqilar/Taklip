@@ -10,12 +10,88 @@ import {
   type GuestSelectionView,
   type ProjectResults,
 } from './invitationShared';
+import type { MemberView, SharedCircleView } from './socialCircleParts';
+
+/* ── 共享名单（服务商代客）适配层 ──
+ * 数据源 GET /social-circles/shared-with-me?kind=PROVIDER：成员内联于响应，服务端已按
+ * 圈主授权 fieldKeys 脱敏（phone 视图键为 phoneMasked，extra 仅含授权键）。
+ * 成员→名单行映射键与服务端 MEMBER_TO_GUEST_KEY 同口径（memberName→guest_name 等），
+ * 保证表头与取值一致。 */
+const EXTRA_LABEL_FALLBACK: Record<string, string> = { husband_name: '丈夫姓名', wife_name: '夫人姓名', table_no: '桌号' };
+
+/** 共享圈成员 → 弹窗人员行（phone 列展示脱敏号，与「宾客名单」页只读查看弹窗同口径） */
+function shareMemberRows(sc: SharedCircleView): GuestRow[] {
+  return sc.members.map((m, i) => {
+    const data: Record<string, string | null> = {};
+    const put = (k: string, v: string | null | undefined) => {
+      if (v != null && v !== '') data[k] = v;
+    };
+    put('guest_name', m.memberName);
+    put('guest_title', m.memberTitle);
+    put('gender', m.gender);
+    put('relationship', m.relation);
+    put('phone', m.phoneMasked);
+    put('work_unit', m.unit);
+    for (const [k, v] of Object.entries(m.extra ?? {})) put(k, v);
+    return { id: m.id, seq: i + 1, data };
+  });
+}
+
+/** 共享圈列定义：仅对「至少一位成员有值」的可见字段建列（与脱敏后的可见性一致） */
+function shareMemberColumns(sc: SharedCircleView): GuestFieldDef[] {
+  const defs: GuestFieldDef[] = [];
+  const push = (key: string, label: string) => {
+    if (!defs.some((d) => d.key === key)) defs.push({ key, label, type: 'string', required: false, example: '' });
+  };
+  const has = (pred: (m: MemberView) => unknown) => sc.members.some((m) => !!pred(m));
+  if (has((m) => (m.memberName ?? '').trim())) push('guest_name', '姓名');
+  if (has((m) => (m.memberTitle ?? '').trim())) push('guest_title', '称谓');
+  if (has((m) => !!m.gender)) push('gender', '性别');
+  if (has((m) => (m.relation ?? '').trim())) push('relationship', '社交关系');
+  if (has((m) => !!m.phoneMasked)) push('phone', '手机号');
+  if (has((m) => (m.unit ?? '').trim())) push('work_unit', '工作单位');
+  const extraKeys = new Set<string>();
+  for (const m of sc.members) for (const [k, v] of Object.entries(m.extra ?? {})) if ((v ?? '').trim()) extraKeys.add(k);
+  for (const k of extraKeys) {
+    const def = sc.circle.collectFieldDefs.find((d) => d.key === k);
+    push(k, def?.label || EXTRA_LABEL_FALLBACK[k] || k);
+  }
+  return defs;
+}
+
+/**
+ * 可物化字段（确认时传给 create-guest-list 的 fieldKeys）：
+ * 从脱敏后的成员数据反推圈主有效授权键（有值才建列），并剔除手机号——
+ * 接收方视野只有脱敏号，物化名单不能落明文（服务端同口径再剔一次，双保险）。
+ */
+function shareSafeFieldKeys(sc: SharedCircleView): string[] {
+  const keys = new Set<string>();
+  for (const m of sc.members) {
+    if ((m.memberName ?? '').trim()) keys.add('memberName');
+    if ((m.memberTitle ?? '').trim()) keys.add('memberTitle');
+    if (m.gender) keys.add('gender');
+    if ((m.relation ?? '').trim()) keys.add('relation');
+    if (m.phoneMasked) keys.add('phone');
+    if ((m.unit ?? '').trim()) keys.add('unit');
+    for (const [k, v] of Object.entries(m.extra ?? {})) if ((v ?? '').trim()) keys.add(k);
+  }
+  keys.delete('phone');
+  return [...keys];
+}
 
 /**
  * 「宾客名单选择」弹窗（用户视角）
  *
  * 唯一基准 = web 端 `apps/web/src/user/PersonPickerDialog.tsx`（§18.3）：
  *  - 顶部：宾客名单下拉（名称（人数））+ 搜索姓名/单位/桌号 + 全选 / 反选 + 「已选 N 人」；
+ *  - SP 视角（ownerType 有值）额外显示「归属」单选（自营名单 ORG / 代客名单 CLIENT），
+ *    名单下拉按所选归属映射对应组的名单（2026-10-24：修复不传 ownerType 回落 SELF 域导致名单为空）；
+ *  - 代客归属下拉 = 自建 CLIENT 名单 + 「共享名单」分组（2026-10-24：用户共享给本服务商的社交圈，
+ *    GET /social-circles/shared-with-me?kind=PROVIDER，成员内联脱敏视图；与「宾客名单」页代客区同源）。
+ *    共享选项无 GuestList id，确认时经 POST /social-circles/:id/create-guest-list 物化为名下
+ *    代客名单（服务端按圈主授权白名单剔除手机号）后再走标准批量项目链路；
+ *    🔴 物化名单带 sourceCircleId 溯源，来源圈仍有效共享时**仅归「共享名单」分组**，
+ *       不进「自建代客名单」分组——修复同名单跨组重复展示（共享撤销后自动回自建组）。
  *  - 锁定名单时下拉禁用并显示琥珀色提示「已锁定名单，修改不影响已生成请柬」；
  *  - 人员表：勾选列 + 前 5 个标准字段（姓名/称谓/性别/单位/桌号），点行即选，选中行淡蓝底；
  *  - 底栏：左「免费赠样 3 人；剩余可生成 N」，右「取消 / 确认选择」。
@@ -64,6 +140,12 @@ interface Props {
   /** CLIENT 时必带客户 id */
   clientId?: string;
   /**
+   * 弹窗内「归属」单选切换回调（2026-10-24）：SP 视角在弹窗内直接切换 自营(ORG)/代客(CLIENT) 时
+   * 上浮给父级，用于同步页面级归属选择器并重置向导态（名单下拉据此映射对应归属组的名单）。
+   * 用户视角（ownerType 缺省）不显示单选、也不会触发。
+   */
+  onScopeChange?: (ownerType: 'ORG' | 'CLIENT') => void;
+  /**
    * 选取模式：
    *  - 'batch'（默认）：批量渲染人员选取，回写 {projectId, listId, selectedRecordIds}；
    *  - 'multi'：社交圈多源人员选取（已加入的圈 / 我创建的圈 / 宾客名单），跨源按 userId 去重，
@@ -107,26 +189,84 @@ const ghostBtn: React.CSSProperties = {
   cursor: 'pointer',
 };
 
-export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, projectId, ownerType, clientId }: Props & { onConfirm: (picked: PickedPersons) => void }) {
+export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, projectId, ownerType, clientId, onScopeChange }: Props & { onConfirm: (picked: PickedPersons) => void }) {
   // 服务商作用域：统一经 useSpScope 拼 subject + ownerType + clientId（修复 SP 页 400 根因）
   const { scopeQuery, scopeBody } = useSpScope();
-  const clientIdForScope = ownerType === 'CLIENT' ? clientId : undefined;
+  /**
+   * 弹窗内「归属」单选（2026-10-24）：
+   *  - SP 视角（ownerType 有值）在弹窗内直接切换 自营名单(ORG) / 代客名单(CLIENT)，
+   *    宾客名单下拉据此映射对应归属组的名单名称（服务端 listWhere 按 ownerType 隔离）。
+   *  - 修复根因：父级此前不传 ownerType → 服务端 resolveScope 回落 SELF 域 →
+   *    SP 名下无 SELF 名单 → 下拉为空且禁用、人员表空、确认选择不可点（控件全部失效）。
+   *  - 用户视角（ownerType 缺省）不显示单选，q/body 不带 ownerType，行为与改造前一致。
+   *  - 单选变更经 onScopeChange 上浮：父级同步归属选择器并重置向导态。
+   */
+  const [scope, setScope] = useState<'ORG' | 'CLIENT'>(ownerType ?? 'ORG');
+  // 受控同步：父级归属选择器 / 深链还原导致 prop 变更时跟随（避免弹窗内单选与页面选择器漂移）
+  useEffect(() => {
+    if (ownerType) setScope(ownerType);
+  }, [ownerType]);
+
+  const switchScope = useCallback(
+    (next: 'ORG' | 'CLIENT') => {
+      if (next === scope) return;
+      setScope(next);
+      // 归属切换 → 旧作用域的名单/勾选/批量项目全部失效，重置选取态；
+      // 名单列表由 q 变更自动重拉（effect 依赖 q），无需在此处手动请求。
+      setSourceKey('');
+      setRows([]);
+      setSelected([]);
+      setBatchProjectId('');
+      setRenderedIds(new Set());
+      setKeyword('');
+      setError('');
+      onScopeChange?.(next);
+    },
+    [scope, onScopeChange],
+  );
+
+  const clientIdForScope = scope === 'CLIENT' ? clientId : undefined;
   const q = useCallback(
-    (p: string) => scopeQuery(p, ownerType, clientIdForScope),
-    [scopeQuery, ownerType, clientIdForScope],
+    (p: string) => scopeQuery(p, ownerType ? scope : undefined, clientIdForScope),
+    [scopeQuery, ownerType, scope, clientIdForScope],
   );
   const body = useCallback(
     (extra?: Record<string, unknown>) => ({
       ...scopeBody,
-      ...(ownerType ? { ownerType } : {}),
+      ...(ownerType ? { ownerType: scope } : {}),
       ...(clientIdForScope ? { clientId: clientIdForScope } : {}),
       ...extra,
     }),
-    [scopeBody, ownerType, clientIdForScope],
+    [scopeBody, ownerType, scope, clientIdForScope],
   );
 
   const [lists, setLists] = useState<GuestListRow[]>([]);
-  const [listId, setListId] = useState('');
+  /** 代客共享名单（2026-10-24）：用户共享给本服务商的社交圈，与自建 CLIENT 名单合并进下拉 */
+  const [sharedCircles, setSharedCircles] = useState<SharedCircleView[]>([]);
+  /**
+   * 「自建代客名单」分组口径（2026-10-24 修复同名单跨组重复展示）：
+   * 共享圈确认后会物化为同名 CLIENT 名单（createGuestListFromCircle，带 sourceCircleId 溯源），
+   * 若不剔除，物化名单会与共享圈同时出现在「自建代客名单 / 共享名单」两个分组。
+   * 规则：sourceCircleId 命中**当前仍有效**的共享圈 → 仅归「共享名单」分组（源头）；
+   * 共享被撤销后该圈不在 sharedCircles → 物化名单自动回到「自建」分组（每组恒现一次）。
+   */
+  const sharedCircleIds = useMemo(() => new Set(sharedCircles.map((sc) => sc.circle.id)), [sharedCircles]);
+  const selfBuiltLists = useMemo(
+    () => lists.filter((l) => !l.sourceCircleId || !sharedCircleIds.has(l.sourceCircleId)),
+    [lists, sharedCircleIds],
+  );
+  /**
+   * 下拉选中源：'list:<guestListId>' = 自建名单；'share:<shareId>' = 代客共享名单。
+   * 共享源无 GuestList id（批量项目模型只认 listId），其成员内联于 shared-with-me 响应；
+   * 确认时物化为名下代客名单后再走标准批量链路（见 confirm）。
+   */
+  const [sourceKey, setSourceKey] = useState('');
+  const listId = sourceKey.startsWith('list:') ? sourceKey.slice(5) : '';
+  const shareSel = useMemo(() => {
+    if (!sourceKey.startsWith('share:')) return null;
+    const sid = sourceKey.slice(6);
+    return sharedCircles.find((s) => s.shareId === sid) ?? null;
+  }, [sourceKey, sharedCircles]);
   const [rows, setRows] = useState<GuestRow[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [batchProjectId, setBatchProjectId] = useState('');
@@ -150,7 +290,10 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
         const ls = await apiGet<GuestListRow[]>(q('/guest-lists'));
         if (!alive) return;
         setLists(ls ?? []);
-        if (ls?.length && !listId) setListId(ls[0].id);
+        // 默认选中第一条**自建**名单（物化名单归「共享名单」分组，不当默认值）；
+        // sharedCircles 可能尚未到位，遗漏由下方 reconcile effect 兜底重置。
+        const first = (ls ?? []).find((l) => !l.sourceCircleId || !sharedCircleIds.has(l.sourceCircleId)) ?? ls?.[0];
+        if (ls?.length && !sourceKey && first) setSourceKey(`list:${first.id}`);
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : String(e));
       }
@@ -160,6 +303,48 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, q]);
+
+  /**
+   * 选中源 reconcile（2026-10-24）：当前选中项被分组规则剔除时重置——
+   *  1. sharedCircles 后到：列表 effect 默认选中了物化名单，共享数据到位后需改指自建名单；
+   *  2. 共享撤销/恢复：物化名单在两分组间迁移，选中项可能瞬时不可见。
+   * 不命中任何可选源时清空（下拉呈现占位，由用户显式选择）。
+   */
+  useEffect(() => {
+    if (!sourceKey) return;
+    if (sourceKey.startsWith('list:')) {
+      const id = sourceKey.slice(5);
+      if (!selfBuiltLists.some((l) => l.id === id)) {
+        setSourceKey(selfBuiltLists[0] ? `list:${selfBuiltLists[0].id}` : '');
+      }
+    } else if (sourceKey.startsWith('share:')) {
+      const sid = sourceKey.slice(6);
+      if (!sharedCircles.some((s) => s.shareId === sid)) setSourceKey('');
+    }
+  }, [sourceKey, selfBuiltLists, sharedCircles]);
+
+  /* ── 加载代客共享名单（仅 SP 视角 + 代客归属）──
+   * GET /social-circles/shared-with-me?kind=PROVIDER，成员内联（脱敏口径）。
+   * 不带 ownerType：该接口只认 subject（ADMIN 监督窗经 effectiveUserAsRole 落主）。
+   * 拉取失败不阻断主流程：合并下拉退化为纯自建名单。 */
+  useEffect(() => {
+    if (!open || !ownerType || scope !== 'CLIENT') {
+      setSharedCircles([]);
+      return;
+    }
+    let alive = true;
+    (async () => {
+      try {
+        const d = await apiGet<SharedCircleView[]>(scopeQuery('/social-circles/shared-with-me?kind=PROVIDER'));
+        if (alive) setSharedCircles(Array.isArray(d) ? d : []);
+      } catch {
+        if (alive) setSharedCircles([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [open, ownerType, scope, scopeQuery]);
 
   /* ── 加载名单人员 + 复用/创建批量项目 + 继承勾选 ── */
   useEffect(() => {
@@ -178,8 +363,10 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
         const p = await apiPost<BatchProjectView>(q('/invitations/projects'), {
           templateId,
           listId,
-          // 有既有项目时强制复用，换名单不再新建项目（新建会让已购人次作废）
-          ...(projectId ? { projectId } : {}),
+          // 有既有项目时强制复用，换名单不再新建项目（新建会让已购人次作废）。
+          // 仅当弹窗归属与父级传入归属一致才复用：切换过「归属」单选后必须走新建，
+          // 否则拿旧作用域的 projectId 去新作用域建/复用会因 projectWhere 不命中而 404。
+          ...(projectId && scope === ownerType ? { projectId } : {}),
           ...body(),
         });
         if (!alive) return;
@@ -227,13 +414,25 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
     return derived.length ? derived : toColumnDefs([]);
   }, [columns, rows]);
 
+  /* ── 共享名单行列（成员内联映射，无 records 请求）── */
+  const shareRows = useMemo(() => (shareSel ? shareMemberRows(shareSel) : []), [shareSel]);
+  const shareCols = useMemo(() => (shareSel ? shareMemberColumns(shareSel) : []), [shareSel]);
+  // 选中共享名单 → 默认勾选其全员（与自建名单「当前名单默认全选」口径一致，用户仍可手动取消）
+  useEffect(() => {
+    if (shareSel) setSelected(shareSel.members.map((m) => m.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shareSel?.shareId]);
+
+  const displayRows = shareSel ? shareRows : rows;
+  const displayCols = shareSel ? shareCols : cols;
+
   const filtered = useMemo(() => {
     const k = keyword.trim().toLowerCase();
-    if (!k) return rows;
-    return rows.filter((r) =>
-      cols.some((d) => ((r.data?.[d.key] ?? '') as string).toLowerCase().includes(k)),
+    if (!k) return displayRows;
+    return displayRows.filter((r) =>
+      displayCols.some((d) => ((r.data?.[d.key] ?? '') as string).toLowerCase().includes(k)),
     );
-  }, [rows, keyword, cols]);
+  }, [displayRows, keyword, displayCols]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -274,22 +473,62 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
 
   const confirm = useCallback(async () => {
     setError('');
-    if (!batchProjectId) return;
     if (!selected.length) {
       setError('请至少勾选 1 人');
       return;
     }
+    if (!shareSel && !batchProjectId) return;
     setSubmitting(true);
     try {
+      let finalListId = listId;
+      if (shareSel) {
+        // 共享名单 → 物化为名下代客名单（服务端按圈主授权白名单剔除手机号），再走标准批量链路。
+        // 批量项目模型只认 GuestList listId，共享圈无 listId，故确认时一次性物化；
+        // 物化记录 id 与圈成员 id 不同源，落库勾选以物化结果为准。
+        const safeKeys = shareSafeFieldKeys(shareSel);
+        if (!safeKeys.length) {
+          setError('该共享名单未开放可用于批量生成的字段（手机号不随共享下发）');
+          return;
+        }
+        const created = await apiPost<{ id: string; name: string }>(
+          `/social-circles/${shareSel.circle.id}/create-guest-list`,
+          { fieldKeys: safeKeys, memberIds: selected, name: shareSel.circle.name, ...body() },
+        );
+        finalListId = created.id;
+      }
+      if (!finalListId) {
+        setError('请先选择宾客名单');
+        return;
+      }
+      const p = await apiPost<BatchProjectView>(q('/invitations/projects'), {
+        templateId,
+        listId: finalListId,
+        // 有既有项目时强制复用，换名单不再新建项目（新建会让已购人次作废）。
+        // 仅当弹窗归属与父级传入归属一致才复用：切换过「归属」单选后必须走新建，
+        // 否则拿旧作用域的 projectId 去新作用域建/复用会因 projectWhere 不命中而 404。
+        // 共享名单物化出的必然是全新 listId，同样走新建（不复用旧项目）。
+        ...(projectId && !shareSel && scope === ownerType ? { projectId } : {}),
+        ...body(),
+      });
+      let ids = selected;
+      if (shareSel) {
+        // 物化会跳过「勾选字段均无数据」的成员，故以物化名单的全员记录为勾选集合
+        const rec = await apiGet<{ records?: GuestRow[] }>(q(`/guest-lists/${finalListId}/records?page=1&size=500`));
+        ids = (rec?.records ?? []).map((r) => String(r.id));
+        if (!ids.length) {
+          setError('物化名单无可选人员');
+          return;
+        }
+      }
       // 冻结态同样必须写库：后端按「已锁定 ids ∪ 本次提交 ids」取并集并校验对称差，
       // 跳过提交会让新追加的宾客进不了 selection（跨名单累加失效）。
       // 后端会补回已锁定的旧记录，故以响应体的 selectedRecordIds 为准，不在本地自算。
       const saved = await apiPost<{ selectedRecordIds?: string[] }>(
-        q(`/invitations/projects/${batchProjectId}/selection`),
-        { listId, selectedRecordIds: selected, ...body() },
+        q(`/invitations/projects/${p.id}/selection`),
+        { listId: finalListId, selectedRecordIds: ids, ...body() },
       );
-      const finalIds = saved?.selectedRecordIds?.length ? saved.selectedRecordIds : selected;
-      onConfirm({ projectId: batchProjectId, listId, selectedRecordIds: finalIds });
+      const finalIds = saved?.selectedRecordIds?.length ? saved.selectedRecordIds : ids;
+      onConfirm({ projectId: p.id, listId: finalListId, selectedRecordIds: finalIds });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -297,7 +536,7 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
       setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [batchProjectId, selected, listId, locked, onConfirm, onClose, q, body]);
+  }, [batchProjectId, selected, listId, shareSel, locked, onConfirm, onClose, q, body]);
 
   if (!open) return null;
 
@@ -312,6 +551,7 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
 
   return (
     <div
+      data-testid="person-picker-modal"
       style={{
         position: 'fixed',
         inset: 0,
@@ -355,6 +595,49 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
           </button>
         </div>
 
+        {/* 归属单选（SP 视角专属，2026-10-24）：自营名单(ORG) / 代客名单(CLIENT)，宾客名单下拉据此映射 */}
+        {ownerType && (
+          <div
+            data-testid="picker-scope-switch"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 16,
+              borderBottom: `1px solid ${C.lineSoft}`,
+              padding: '10px 20px',
+            }}
+          >
+            <span style={{ fontSize: 14, color: C.ink2 }}>归属</span>
+            <label
+              data-testid="picker-scope-org"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: C.ink1, cursor: 'pointer' }}
+            >
+              <input
+                type="radio"
+                name="picker-owner-type"
+                checked={scope === 'ORG'}
+                onChange={() => switchScope('ORG')}
+                style={{ accentColor: '#D24830' }}
+              />
+              自营名单
+            </label>
+            <label
+              data-testid="picker-scope-client"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: C.ink1, cursor: 'pointer' }}
+            >
+              <input
+                type="radio"
+                name="picker-owner-type"
+                checked={scope === 'CLIENT'}
+                onChange={() => switchScope('CLIENT')}
+                style={{ accentColor: '#D24830' }}
+              />
+              代客名单
+            </label>
+          </div>
+        )}
+
         {/* 工具条 */}
         <div
           style={{
@@ -368,16 +651,38 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
         >
           <label style={{ fontSize: 14, color: C.ink2 }}>宾客名单</label>
           <select
-            value={listId}
-            disabled={!canEdit || !lists.length}
-            onChange={(e) => setListId(e.target.value)}
+            data-testid="picker-list-select"
+            value={sourceKey}
+            disabled={!canEdit || (!selfBuiltLists.length && !sharedCircles.length)}
+            onChange={(e) => setSourceKey(e.target.value)}
             style={{ ...inputStyle, minWidth: 180, background: canEdit ? '#fff' : '#f3f4f6' }}
           >
-            {lists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}（{l.recordCount}）
-              </option>
-            ))}
+            {sharedCircles.length > 0 ? (
+              /* 代客归属：自建名单与共享名单分两组，清晰区分（共享组无 GuestList id，值为 share:<shareId>）。
+                 自建组已剔除「来源圈仍有效共享」的物化名单（sourceCircleId 命中），杜绝同名单跨组重复。 */
+              <>
+                <optgroup label="自建代客名单">
+                  {selfBuiltLists.map((l) => (
+                    <option key={l.id} value={`list:${l.id}`}>
+                      {l.name}（{l.recordCount}）
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="共享名单">
+                  {sharedCircles.map((sc) => (
+                    <option key={sc.shareId} value={`share:${sc.shareId}`}>
+                      {sc.circle.name}（{sc.members.length}）
+                    </option>
+                  ))}
+                </optgroup>
+              </>
+            ) : (
+              selfBuiltLists.map((l) => (
+                <option key={l.id} value={`list:${l.id}`}>
+                  {l.name}（{l.recordCount}）
+                </option>
+              ))
+            )}
           </select>
           <input
             value={keyword}
@@ -402,16 +707,23 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
           </div>
         )}
 
+        {/* 共享名单只读提示（2026-10-24）：成员为脱敏视图；确认时物化为名下代客名单 */}
+        {shareSel && (
+          <div style={{ background: C.warnBg, padding: '8px 20px', fontSize: 12, color: C.warnInk }}>
+            共享名单（由 {shareSel.owner?.realName || shareSel.owner?.nickname || '用户'} 共享，只读）：手机号不随共享下发；确认后物化为名下的代客名单并继续批量生成
+          </div>
+        )}
+
         {/* 人员表 */}
         <div style={{ minHeight: 0, flex: 1, overflow: 'auto', padding: '12px 20px' }}>
           {loading ? (
             <div style={{ padding: '32px 0', textAlign: 'center', fontSize: 14, color: C.ink4 }}>…</div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <table data-testid="picker-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr>
                   <th style={{ ...thStyle, width: 40 }} />
-                  {cols.map((d) => (
+                  {displayCols.map((d) => (
                     <th key={d.key} style={thStyle}>
                       {d.label}
                     </th>
@@ -442,7 +754,7 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
                           style={{ width: 16, height: 16, accentColor: C.blue }}
                         />
                       </td>
-                      {cols.map((d) => (
+                      {displayCols.map((d) => (
                         <td key={d.key} style={cellStyle}>
                           {r.data?.[d.key] ?? ''}
                         </td>
@@ -452,7 +764,7 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
                 })}
                 {!filtered.length && (
                   <tr>
-                    <td colSpan={cols.length + 1} style={{ padding: '32px 0', textAlign: 'center', color: C.ink4 }}>
+                    <td colSpan={displayCols.length + 1} style={{ padding: '32px 0', textAlign: 'center', color: C.ink4 }}>
                       暂无人员，请先导入或在线添加
                     </td>
                   </tr>
@@ -481,7 +793,7 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
             </button>
             <button
               onClick={confirm}
-              disabled={submitting || !selected.length || !batchProjectId}
+              disabled={submitting || !selected.length || (!batchProjectId && !shareSel)}
               style={{
                 borderRadius: 4,
                 border: 'none',
@@ -489,8 +801,8 @@ export function BatchUserPersonPicker({ open, templateId, onClose, onConfirm, pr
                 color: '#fff',
                 padding: '6px 16px',
                 fontSize: 14,
-                cursor: submitting || !selected.length || !batchProjectId ? 'not-allowed' : 'pointer',
-                opacity: submitting || !selected.length || !batchProjectId ? 0.5 : 1,
+                cursor: submitting || !selected.length || (!batchProjectId && !shareSel) ? 'not-allowed' : 'pointer',
+                opacity: submitting || !selected.length || (!batchProjectId && !shareSel) ? 0.5 : 1,
               }}
             >
               {submitting ? '处理中…' : '确认选择'}
@@ -529,6 +841,7 @@ export function UserPersonPickerDialog(props: Props) {
       projectId={props.projectId}
       ownerType={props.ownerType}
       clientId={props.clientId}
+      onScopeChange={props.onScopeChange}
     />
   );
 }

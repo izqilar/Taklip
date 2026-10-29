@@ -7,6 +7,7 @@ import { FontController } from './font.controller';
 import { PublishModule } from '../publish/publish.module';
 import { StaffModule } from './staff.module';
 import { TemplateModule } from '../template/template.module';
+import { QualificationModule } from '../qualification/qualification.module';
 
 /**
  * 控制台作用域端点模块（管理总台 / 代理商中心 / 服务商中心 / 用户视角监督镜像）。
@@ -14,7 +15,7 @@ import { TemplateModule } from '../template/template.module';
  * 不依赖其他业务模块的 service，避免循环依赖。
  */
 @Module({
-  imports: [PublishModule, StaffModule, TemplateModule],
+  imports: [PublishModule, StaffModule, TemplateModule, QualificationModule],
   controllers: [
     AgentConsoleController,
     ProviderConsoleController,

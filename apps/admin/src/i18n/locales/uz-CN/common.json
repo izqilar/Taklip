@@ -376,32 +376,57 @@
     }
   },
   "group": {
-    "trade": "交易中心",
-    "message": "消息中心",
-    "personal": "个人中心",
+    "trade": "Savdo markazi",
+    "message": "Xabarlar markazi",
+    "personal": "Shaxsiy markaz",
     "databoard": "Dashboard",
     "orderfulfill": "Order Fulfillment",
     "servicecontent": "Services & Content",
     "qualification": "Qualification",
-    "teamsetting": "Workspace Settings"
+    "teamsetting": "Workspace Settings",
+    "resourcecenter": "Resurs markazi",
+    "invitationcenter": "Taklifnoma ishlari markazi",
+    "invitation": "Taklifnoma ishlari markazi",
+    "overview": "Umumiy ko'rinish va boshqaruv",
+    "ops": "Operatsion nazorat",
+    "finance": "Moliya markazi",
+    "feedback": "Baholar va fikrlar",
+    "system": "Tizim sozlamalari",
+    "providersupervise": "Hududdagi xizmat ko'rsatuvchilar",
+    "contentreview": "Kontentni ko'rib chiqish",
+    "regionops": "Hududiy operatsiyalar",
+    "recruit": "Investor jalb qilish",
+    "contract": "Shartnoma markazi",
+    "recycle": "Axlat qutisi"
   },
   "menu": {
     "user": {
-      "center": "用户视角",
-      "dashboard": "我的工作台",
-      "providers": "我的服务商",
-      "orders": "我的订单",
-      "reviews": "我的评价",
-      "complaints": "我的反馈",
-      "notices": "通知公告",
-      "messages": "业务消息",
-      "wallet": "我的钱包",
-      "coupons": "优惠与权益",
-      "apply": "Qo'shilish / O'rnashish"
+      "center": "Foydalanuvchi ko'rinishi",
+      "dashboard": "Mening ish stolim",
+      "providers": "Mening xizmat ko'rsatuvchilarim",
+      "orders": "Mening buyurtmalarim",
+      "reviews": "Mening baholarim",
+      "complaints": "Mening fikrlarim",
+      "notices": "E'lonlar",
+      "messages": "Ishiy xabarlar",
+      "wallet": "Mening hamyonim",
+      "coupons": "Chegirmalar va imtiyozlar",
+      "apply": "Qo'shilish / O'rnashish",
+      "gallery": "Mening galereyam",
+      "works": "Mening taklifnomalarim",
+      "social-circles": "Mening ijtimoiy doiram",
+      "recycle": "Axlat qutisi",
+      "invitations": {
+        "fields": "Ro'yxat shabloni",
+        "lists": "Mehmonlar ro'yxati",
+        "jobs": "Ommaviy yaratish"
+      }
     },
     "account": {
-      "profile-user": "账户详情",
-      "profile-provider": "Account"
+      "profile-user": "Hisob ma'lumotlari",
+      "profile-provider": "Account",
+      "profile-agent": "Hisob ma'lumotlari",
+      "profile": "Hisob ma'lumotlari"
     },
     "sp": {
       "center": "Service Center",
@@ -410,7 +435,7 @@
       "schedule": "Schedule",
       "services": "Services",
       "templates": "Templates",
-      "feedback": "My Reviews",
+      "feedback": "Xizmat baholari",
       "complaints": "Feedback",
       "apply": "Applications",
       "qualification": "Qualification",
@@ -422,13 +447,69 @@
       "messages": "Messages",
       "team": "Jamoani boshqarish",
       "clients": "My Clients",
-      "roles": "Xodim roli"
+      "roles": "Xodim roli",
+      "gallery": "Mening galereyam",
+      "works": "Mening taklifnomalarim",
+      "recycle": "Axlat qutisi",
+      "invitations": {
+        "fields": "Ro'yxat shabloni",
+        "lists": "Mehmonlar ro'yxati",
+        "generate": "Ommaviy yaratish",
+        "groups": "Marketing guruhlari"
+      }
     },
     "agent": {
-      "roles": "Xodim roli"
+      "roles": "Xodim roli",
+      "gallery": "Mening galereyam",
+      "center": "Agent markazi",
+      "dashboard": "Hududiy biznes ko'rinishi",
+      "providers": "Hududdagi xizmat ko'rsatuvchilar",
+      "apply": "Kirishni tasdiqlash",
+      "qualification": "Malakani ko'rib chiqish",
+      "contract": "Shartnomalarni boshqarish",
+      "template-review": "Shablonlarni ko'rib chiqish",
+      "service-review": "Xizmatlarni ko'rib chiqish",
+      "users": "Hududdagi foydalanuvchilar",
+      "orders": "Hududdagi buyurtmalar",
+      "feedback": "Xizmat baholari",
+      "complaints": "Fikr-mulohaza",
+      "invest": "Investor arizalari",
+      "pool": "Niyatlar havzasi",
+      "settle": "Hisob-kitob umumiy ko'rinishi",
+      "withdraw-review": "Pul yechishni dastlabki ko'rib chiqish",
+      "notices": "E'lonlar",
+      "messages": "Ishiy xabarlar",
+      "team": "Jamoani boshqarish",
+      "walletOwn": "Mening hamyonim"
     },
     "admin": {
-      "qualifications": "O'rnashishni ko'rib chiqish"
+      "qualifications": "O'rnashishni ko'rib chiqish",
+      "placeholders": "Yorliq boshqaruvi",
+      "console": "Boshqaruv markazi",
+      "dashboard": "Biznes umumiy ko'rinishi",
+      "agents": "Agentlarni boshqarish",
+      "provider-review": "Xizmat ko'rsatuvchilarni boshqarish",
+      "users": "Foydalanuvchilarni boshqarish",
+      "zombie-users": "Faol bo'lmagan hisoblar",
+      "templates": "Shablonlarni ko'rib chiqish",
+      "orders": "Buyurtmalarni boshqarish",
+      "wallets": "Hamyonlar umumiy ko'rinishi",
+      "withdrawals": "Pul yechishni ko'rib chiqish",
+      "messages": "Xabarlar markazi",
+      "feedback": "Baholar va fikrlar markazi",
+      "regions": "Hududlarni boshqarish",
+      "roles": "Rollar va huquqlar",
+      "settings": "Tizim sozlamalari",
+      "fonts": "Shriftlarni boshqarish",
+      "audit-logs": "Amallar jurnali",
+      "redline-words": "Taqiqlangan so'zlar",
+      "service-review": "Xizmatlarni ko'rib chiqish",
+      "work-review": "Ishlarni ko'rib chiqish",
+      "invest": "Investor arizalari",
+      "pool": "Niyatlar havzasi",
+      "settle": "Hisob-kitob umumiy ko'rinishi",
+      "fee-config": "Ulush stavkasi",
+      "contracts": "Platforma shartnomalari"
     }
   },
   "auth": {
@@ -439,11 +520,9 @@
       "countdown": "{{sec}} 秒后自动跳转到登录页",
       "confirm": "立即重新登录"
     }
-  }
-,
-  "menu": { "admin": { "placeholders": "Yorliq boshqaruvi" } },
+  },
   "placeholders": {
-    "colLabel": "Yorliq",
+    "colLabel": "Yorliq",
     "colSort": "Tartib raqami",
     "sortTip": "Tartibni o'zgartirish (kiritish usuli): 3 ni kiritsangiz, yozuv 3-o'ringa o'tadi, avvalgi 3-o'rindan boshlab barcha yozuvlar bir o'ringa suriladi. Tartib raqamlari har doim yagona va uzluksiz bo'ladi. Yangi yozuvda bo'sh qoldirsangiz, oxiriga qo'shiladi.",
     "sortPh": "Bo'sh qoldirsangiz, oxiriga qo'shiladi",
@@ -464,4 +543,5 @@
     "defaultPhImage": "Galereya rasm resursi kaliti",
     "defaultPhText": "Standart qiymat uchun bo‘sh qoldiring",
     "sub": "Boshqaruv konsolining eksklyuziv konfiguratsiya manbai: yangi yorliqlar faqat shu yerda yaratiladi; tahrirlovchi faqat ro‘yxatdan o‘tgan elementlarni bog‘lashi mumkin. key — barqaror ASCII; yorliq/maslahat/standart qiymat joriy tilda yagona mazmun sifatida kiritiladi, interfeys matni tizimli i18n orqali birlashtiriladi."
-  }}
+  }
+}

@@ -46,6 +46,8 @@ export interface MenuBadges {
   qualification: number;
   /** 代理商·模板审核：本辖区待审(PENDING)模板数（仅 regionPath，区别于总台 templates） */
   templateReview: number;
+  /** 总台·作品审核：全平台待审作品数（仅 ADMIN 视角；与辖区口径的 templateReview 分离） */
+  workReview: number;
   /** 代理商·服务审核：本辖区待审(REVIEW_PENDING)服务/作品数 */
   serviceReview: number;
   /** 代理商·意见反馈：辖区待处理投诉/建议工单数 */
@@ -73,6 +75,7 @@ const ZERO: MenuBadges = {
   onboarding: 0,
   qualification: 0,
   templateReview: 0,
+  workReview: 0,
   serviceReview: 0,
   agentComplaints: 0,
   withdrawReview: 0,
@@ -126,6 +129,7 @@ export function useBadges(): MenuBadges {
     onboarding: raw.onboarding ?? 0,
     qualification: raw.qualification ?? 0,
     templateReview: raw.templateReview ?? 0,
+    workReview: raw.workReview ?? 0,
     serviceReview: raw.serviceReview ?? 0,
     agentComplaints: raw.agentComplaints ?? 0,
     withdrawReview: raw.withdrawReview ?? 0,

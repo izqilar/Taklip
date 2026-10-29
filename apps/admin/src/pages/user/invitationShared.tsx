@@ -116,6 +116,8 @@ export interface GuestListRow {
   id: string;
   name: string;
   recordCount: number;
+  /** 物化来源社交圈（2026-10-24）：共享圈物化出的代客名单带此标记；自建为 null/undefined */
+  sourceCircleId?: string | null;
 }
 
 /**

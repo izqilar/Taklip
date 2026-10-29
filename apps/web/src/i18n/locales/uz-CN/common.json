@@ -403,7 +403,24 @@
   },
   "userCenter": {
     "menu": {
-      "apply": "Qo'shilish / O'rnashish"
+      "apply": "Qo'shilish / O'rnashish",
+      "overview": "Mening ish stolim",
+      "providers": "Mening xizmat ko'rsatuvchilarim",
+      "orders": "Mening buyurtmalarim",
+      "gallery": "Mening galereyam",
+      "works": "Mening taklifnomalarim",
+      "fieldDesign": "Ro'yxat shabloni",
+      "socialCircles": "Mening ijtimoiy doiram",
+      "guestLists": "Mehmonlar ro'yxati",
+      "invitationJobs": "Ommaviy yaratish",
+      "recycle": "Axlat qutisi",
+      "reviews": "Mening baholarim",
+      "feedback": "Mening fikrlarim",
+      "notices": "E'lonlar",
+      "messages": "Ishiy xabarlar",
+      "wallet": "Mening hamyonim",
+      "coupons": "Chegirmalar va imtiyozlar",
+      "account": "Hisob ma'lumotlari"
     },
     "apply": {
       "sub": "Mavjud agent / xizmat ko'rsatuvchi jamoaga qo'shilish yoki mavqeni oshirish arizasi",
@@ -465,6 +482,13 @@
         "firstPassed": "Dastlabki ko'rib chiqishdan o'tdi",
         "finalPending": "Yakuniy ko'rib chiqish kutilmoqda"
       }
+    },
+    "group": {
+      "trade": "Savdo markazi",
+      "invitationcenter": "Taklifnoma ishlari markazi",
+      "feedback": "Baholar va fikrlar",
+      "message": "Xabarlar markazi",
+      "personal": "Shaxsiy markaz"
     }
   }
 ,
@@ -496,7 +520,7 @@
   "invitationMapping": {
     "title": "Field pairing",
     "modeVariable": "Variable view",
-    "modeElement": "Canvas pick",
+    "modeElement": "Canvas view",
     "mapToList": "Map to list column",
     "unmapped": "Unmapped",
     "noMappingAtAll": "No mapping established yet; you may skip to generate the unified layout",
@@ -515,5 +539,15 @@
     "field": "Field",
     "noPreview": "No preview",
     "noElements": "No selectable elements"
+  ,
+    "autoMatched": "Auto-matched",
+    "requiredPick": "Required, pick one",
+    "pickHintShort": "Not set",
+    "unbind": "Unbind",
+    "canvasEmpty": "No canvas to render",
+    "canvasNoBindable": "No bindable object on this page",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageOf": "Page {{current}} / {{total}}"
   }
 }

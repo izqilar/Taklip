@@ -85,9 +85,15 @@ export interface UserInvitationCenterProps {
   ownerType?: 'ORG' | 'CLIENT';
   /** CLIENT 时必带客户 id */
   clientId?: string;
+  /**
+   * 归属变更回调（2026-10-24）：宾客名单弹窗内「归属」单选切换时上浮，
+   * 由页面级选择器（SPInvitationBatch）同步状态，保证弹窗后续取数 / 配对记录 / 任务队列
+   * 与页面作用域一致（跨归属不复用旧项目，父级同步重置向导态）。
+   */
+  onOwnerTypeChange?: (ownerType: 'ORG' | 'CLIENT') => void;
 }
 
-export default function UserInvitationCenter({ ownerType, clientId }: UserInvitationCenterProps) {
+export default function UserInvitationCenter({ ownerType, clientId, onOwnerTypeChange }: UserInvitationCenterProps) {
   // 用户视角监督口径：仅 subject + canWrite（向后兼容：用户视角路由不传 ownerType/clientId）
   const { subject, canWrite } = useSubjectScope();
   // 服务商作用域：统一经 useSpScope 拼 subject + ownerType + clientId（修复 SP 页 400 根因）
@@ -109,6 +115,17 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
   const imgScope = useMemo(
     () => scopeForImage(ownerType, clientIdForScope),
     [scopeForImage, ownerType, clientIdForScope],
+  );
+  /**
+   * 字段配对链路的作用域参数（2026-10-24 修复「③ 字段配对」资源不存在）：
+   * health / elements / mapping / element-bindings 四个端点与服务端
+   * `scope(req, ownerType, clientId, subject)` 同口径 —— SP 视角（ownerType 有值）必须透传归属，
+   * 缺失即回落 SELF 域，令 ORG/CLIENT 项目查无 → err404「资源不存在」，弹窗打不开。
+   * 用户视角（ownerType 缺省）仅 subject，行为与改造前一致。
+   */
+  const pairingScopeOpts = useMemo(
+    () => ({ subject, ownerType, clientId: clientIdForScope }),
+    [subject, ownerType, clientIdForScope],
   );
 
   // 变量绑定对话框（S5）态
@@ -298,7 +315,7 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
     }
   }, [body, loadProjects, pairDeleteTarget, picked, projectId, q]);
 
-  // 编辑弹窗字段/初始值异步加载完成后回填 Form（与 destroyOnClose 配合，避免首帧 initialValues 滞后）
+  // 编辑弹窗字段/初始值异步加载完成后回填 Form（与 destroyOnHidden 配合，避免首帧 initialValues 滞后）
   useEffect(() => {
     if (editOpen && editRow) editForm.setFieldsValue(editFormValues);
   }, [editOpen, editRow, editFormValues, editForm]);
@@ -343,10 +360,34 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
     }
   }, [projectId, loadResults, refreshQuota]);
 
-  // 挂载即拉「配对记录」（服务商 / 监督视角经 q() 拼 subject + ownerType + clientId）
+  // 挂载即拉「配对记录」（服务商 / 监督视角经 q() 拼 subject + ownerType + clientId）；
+  // ownerType/subject 变更 → q 与 loadProjects 重建 → 本 effect 自动按新作用域重拉
   useEffect(() => {
     void loadProjects();
   }, [loadProjects]);
+
+  /**
+   * 归属（ORG/CLIENT）变更 → 旧作用域的项目 / 勾选 / 配对全部失效（2026-10-24）。
+   * 触发路径：宾客名单弹窗内「归属」单选 → onScopeChange → 页面级选择器同步 → 本 prop 变更。
+   * 模板不重置（作品跨归属可见性由服务端 mustGetOwnedTemplate 把关，报错时弹层提示）。
+   *
+   * 🔴 渲染期同步清空（React 官方 derived-state 模式，替代 useEffect 后置清空）：
+   * q() 随 ownerType 变更 → loadResults/refreshQuota 身份重建 → `[projectId]` effect
+   * 与旧的后置清空 effect 处于同一提交期，后者尚未生效时前者已用**新作用域查旧项目**
+   * → 404「资源不存在」红条残留（2026-10-24 复现：选自营项目后弹窗切代客，三次 404）。
+   * 渲染期调整先于一切 effect 生效：旧项目 id 在任何新作用域请求发起前已清空。
+   */
+  const [scopeEpoch, setScopeEpoch] = useState(ownerType);
+  if (scopeEpoch !== ownerType && ownerType) {
+    setScopeEpoch(ownerType);
+    setPicked(null);
+    setSelectedProjectId('');
+    setResults([]);
+    setChecked(new Set());
+    setFieldPaired(false);
+    setQuota(null);
+    setError('');
+  }
 
   useEffect(() => () => stopPoll(), [stopPoll]);
 
@@ -635,9 +676,11 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
       return;
     }
     try {
-      const h = await getInvitationHealth(picked.projectId, { subject });
+      // ★ 必须透传完整作用域（subject + ownerType + clientId）：仅传 subject 在 SP 视角下
+      //   为空 → 服务端回落 SELF 域 → ORG/CLIENT 项目 404「资源不存在」（2026-10-24 根因）
+      const h = await getInvitationHealth(picked.projectId, pairingScopeOpts);
       setHealth(h);
-      const els = await getProjectElements(picked.projectId, { subject });
+      const els = await getProjectElements(picked.projectId, pairingScopeOpts);
       setMappingElements(els.elements);
       setPreviewSchema(els.previewSchema);
       setHealthOpen(true);
@@ -1480,6 +1523,10 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
           templateId={template.id}
           // 复用既有项目：换名单不新建项目，避免已购人次作废（换模板时 picked 置空 → 走新建）
           projectId={picked?.projectId}
+          // SP 视角必须透传归属：缺省时服务端回落 SELF 域 → 弹窗名单为空、控件全失效（2026-10-24 修复根因）
+          ownerType={ownerType}
+          clientId={clientId}
+          onScopeChange={onOwnerTypeChange}
           onClose={() => setPersonOpen(false)}
           onConfirm={onPickPersons}
         />
@@ -1494,7 +1541,8 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
         onSaveMapping={async (m) => {
           if (!picked) return;
           try {
-            await saveInvitationMapping(picked.projectId, m, { subject });
+            // ★ 同 openFieldPair：保存也必须带 ownerType/clientId，否则回落 SELF 域 404
+            await saveInvitationMapping(picked.projectId, m, pairingScopeOpts);
           } catch (se) {
             if (!(se instanceof InvitationApiError && se.status === 429)) throw se;
           }
@@ -1502,7 +1550,7 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
         onSaveElementBindings={async (eb) => {
           if (!picked) return;
           try {
-            await saveElementBindings(picked.projectId, eb, { subject });
+            await saveElementBindings(picked.projectId, eb, pairingScopeOpts);
           } catch (se) {
             if (!(se instanceof InvitationApiError && se.status === 429)) throw se;
           }
@@ -1519,7 +1567,7 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
         okText="保存"
         cancelText="取消"
         confirmLoading={editLoading}
-        destroyOnClose
+        destroyOnHidden
         okButtonProps={{
           disabled: !canWrite || (editLimit > 0 && editedRecordIds.length >= editLimit),
         }}
@@ -1579,7 +1627,7 @@ export default function UserInvitationCenter({ ownerType, clientId }: UserInvita
         onCancel={() => setPreviewOpen(false)}
         footer={null}
         width={400}
-        destroyOnClose
+        destroyOnHidden
       >
         {previewPages[previewPage]?.name ? (
           <div style={{ fontSize: 12, color: C.ink4, marginBottom: 8 }}>{previewPages[previewPage].name}</div>

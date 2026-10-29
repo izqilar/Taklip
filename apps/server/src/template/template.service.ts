@@ -122,6 +122,15 @@ export class TemplateService {
       currency?: string;
     },
   ) {
+    // 冻结闸门（复核 P6 §4.2.3）：降级冻结期禁止提交新模板，避免产生无主资产
+    const frozen = await this.prisma.user.findUnique({
+      where: { id: authorId },
+      select: { suspendedAt: true },
+    });
+    if (frozen?.suspendedAt) {
+      throw new BadRequestException('账户正处于降级冻结期，暂不可提交新模板，请等待审核完成');
+    }
+
     // 混合审核模型：上架付费模板前，服务商必须通过资质审核（providerStatus=APPROVED）
     if ((data.price ?? 0) > 0) {
       const author = await this.prisma.user.findUnique({
@@ -372,45 +381,96 @@ export class TemplateService {
     });
     if (existing) return existing;
 
-    const PLATFORM_FEE_RATE = 0.1;
-    const amount = template.price;
-    const platformFee = Math.round(amount * PLATFORM_FEE_RATE);
-    const providerIncome = amount - platformFee;
+    // 作者（服务商）身份，供钱包写入与贡献等级重算共用
+    const authorId = template.authorId;
 
-    // 创建订单
-    const order = await this.prisma.templateOrder.create({
-      data: {
-        buyerId,
-        templateId,
-        amount,
-        platformFee,
-        designerIncome: providerIncome,
-        status: 'paid',
-      },
+    // ── 分账配置：读 PlatformFeeConfig（带兜底），默认 platformRate=10 / agentRate=0 ──
+    const fee = await this.loadFeeConfig();
+    // FEATURE_AGENT_SPLIT 开关默认关；开启后代理商按 agentRate 参与分账（U6 路径①）
+    const splitEnabled =
+      process.env.FEATURE_AGENT_SPLIT === '1' || process.env.FEATURE_AGENT_SPLIT === 'true';
+    const amount = template.price;
+    const platformFee = Math.round((amount * fee.platformRate) / 100);
+
+    // 分账归属 = 服务商（作者）直属的代理商（U1：仅直属服务商订单产生分账）
+    const authorRec = authorId
+      ? await this.prisma.user.findUnique({
+          where: { id: authorId },
+          select: { agentId: true },
+        })
+      : null;
+    const providerAgentId = authorRec?.agentId ?? null;
+    const agentIncome =
+      splitEnabled && providerAgentId
+        ? Math.round((amount * fee.agentRate) / 100)
+        : 0;
+    // 三段分账：平台抽成 + 代理商分账 + 服务商实得。
+    // agentRate 默认 0 且开关默认关 → 与旧硬编码 10% 逐订单数值完全一致（兼容 R1）
+    const providerIncome = amount - platformFee - agentIncome;
+
+    // 事务：订单 + 服务商钱包 + 代理商钱包，任一失败整体回滚
+    const order = await this.prisma.$transaction(async (tx) => {
+      const o = await tx.templateOrder.create({
+        data: {
+          buyerId,
+          templateId,
+          amount,
+          platformFee,
+          designerIncome: providerIncome,
+          agentId: providerAgentId,
+          agentIncome,
+          status: 'paid',
+        },
+      });
+
+      if (authorId) {
+        await tx.providerWallet.upsert({
+          where: { providerId: authorId },
+          create: {
+            providerId: authorId,
+            balance: providerIncome,
+            totalIncome: providerIncome,
+          },
+          update: {
+            balance: { increment: providerIncome },
+            totalIncome: { increment: providerIncome },
+          },
+        });
+      }
+
+      if (providerAgentId && agentIncome > 0) {
+        const agent = await tx.agentWallet.upsert({
+          where: { agentId: providerAgentId },
+          create: {
+            agentId: providerAgentId,
+            balance: agentIncome,
+            totalIncome: agentIncome,
+          },
+          update: {
+            balance: { increment: agentIncome },
+            totalIncome: { increment: agentIncome },
+          },
+        });
+        await tx.agentWalletLog.create({
+          data: {
+            agentId: providerAgentId,
+            type: 'SETTLE_IN',
+            amount: agentIncome,
+            balanceAfter: agent.balance,
+            refType: 'TEMPLATE_ORDER',
+            refId: o.id,
+          },
+        });
+      }
+
+      return o;
     });
 
-    // 增加模板使用次数
+    // 增加模板使用次数（事务外，保持既有行为）
     await this.prisma.template.update({
       where: { id: templateId },
       data: { useCount: { increment: 1 } },
     });
-
-    // 写入服务商钱包（如有 authorId）
-    const authorId = template.authorId;
-    if (authorId) {
-      await this.prisma.providerWallet.upsert({
-        where: { providerId: authorId },
-        create: {
-          providerId: authorId,
-          balance: providerIncome,
-          totalIncome: providerIncome,
-        },
-        update: {
-          balance: { increment: providerIncome },
-          totalIncome: { increment: providerIncome },
-        },
-      });
-    }
 
     // 贡献等级重算（fire-and-forget，异常吞掉，绝不阻断下单主流程）
     if (authorId) this.contribution.recomputeProvider(authorId).catch(() => {});
@@ -422,6 +482,26 @@ export class TemplateService {
       .catch(() => {});
 
     return order;
+  }
+
+  /**
+   * 读取分账配置（PlatformFeeConfig 单例 id='default'）。
+   * 带兜底：配置缺失/未接入时回落 platformRate=10 / agentRate=0，
+   * 保证默认行为与旧硬编码 10% 一致（G4/G5 修复，P1 仅激活 platformRate+agentRate；
+   * categoryRates/settlePeriod/minWithdrawCents 留 P3，U3 本期不决策）。
+   */
+  private async loadFeeConfig(): Promise<{ platformRate: number; agentRate: number }> {
+    try {
+      const cfg = await this.prisma.platformFeeConfig.findUnique({
+        where: { id: 'default' },
+      });
+      if (cfg) {
+        return { platformRate: cfg.platformRate, agentRate: cfg.agentRate };
+      }
+    } catch {
+      // 配置表在某些环境可能不存在，安全回落
+    }
+    return { platformRate: 10, agentRate: 0 };
   }
 
   /** 创建模板（管理用） */

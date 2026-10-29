@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../common/types/jwt-user';
@@ -499,7 +504,15 @@ export class StaffService {
         break;
       } catch (e: any) {
         const target = Array.isArray(e?.meta?.target) ? e.meta.target.join(',') : String(e?.meta?.target ?? '');
-        if (e?.code === 'P2002' && target.includes('member_no')) continue;
+        if (e?.code === 'P2002') {
+          // 工号撞号 → 换号重试（既有策略）
+          if (target.includes('member_no')) continue;
+          // 同组织内成员唯一（orgType/orgId/userId）冲突：并发双审 / 重复接收时落败方命中。
+          // 属「已处理」语义 —— 抛 409，避免唯一约束冲突被冒泡成 500。
+          if (target.includes('user_id') || target.includes('org_id')) {
+            throw new ConflictException('该申请已处理或该用户已是本团队成员');
+          }
+        }
         throw e;
       }
     }

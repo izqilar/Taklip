@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authFetch } from '@/api/client';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/store/authStore';
 import CreateListFromCircleDialog from './CreateListFromCircleDialog';
-import type { CircleView } from './socialCircleParts';
+import type { CircleView, SharedCircleView, MemberView } from './socialCircleParts';
 
 /**
  * 用户端「我的请柬名单」（§16.4 入口 A：个人中心新增分组「批量请柬」）
@@ -46,6 +47,38 @@ export default function UserGuestLists() {
    */
   const [templateId, setTemplateId] = useState('');
   const [dlFormat, setDlFormat] = useState<'xlsx' | 'csv'>('xlsx');
+
+  /**
+   * Feature A 服务商视角：代客(Client) 名单区。
+   * 用户把社交圈名单共享给本服务商（shareKind=PROVIDER）后，这里以「代客」归属形式只读展示，
+   * 服务商可基于此代制作专属请柬；服务商非 owner，天然无编辑 / 克隆权限（只读）。
+   */
+  const role = useAuthStore((s) => s.user?.role);
+  const isProvider = role === 'SERVICE_PROVIDER';
+  const [clientCircles, setClientCircles] = useState<SharedCircleView[]>([]);
+  const [clientLoading, setClientLoading] = useState(false);
+  const [clientError, setClientError] = useState('');
+
+  useEffect(() => {
+    if (!isProvider) return;
+    let alive = true;
+    setClientLoading(true);
+    (async () => {
+      try {
+        const res = await authFetch('/api/social-circles/shared-with-me?kind=PROVIDER');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        if (alive) setClientCircles(Array.isArray(d) ? d : []);
+      } catch (e) {
+        if (alive) setClientError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (alive) setClientLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [isProvider]);
 
   /**
    * 「从社交圈创建名单」入口（2026-10-22）：
@@ -209,6 +242,42 @@ export default function UserGuestLists() {
         {t('common:userCenter.menu.guestLists', { defaultValue: '宾客名单' })}
       </h2>
 
+      {/* Feature A：服务商「代客(Client)」名单区（只读，归属发起用户） */}
+      {isProvider && (
+        <section className="mb-6 rounded border border-[#0089e6]/30 bg-[#0089e6]/5 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-800">
+              {t('common:userCenter.circle.share.clientSectionTitle', { defaultValue: '代客名单（Client）' })}
+              <span className="ml-2 rounded bg-[#0089e6] px-1.5 py-0.5 text-[10px] font-medium text-white">
+                {t('common:userCenter.circle.share.clientBadge', { defaultValue: '代客' })}
+              </span>
+            </h3>
+            <span className="text-xs text-gray-500">
+              {t('common:userCenter.circle.share.clientCount', { count: clientCircles.length, defaultValue: '共 {{count}} 份共享' })}
+            </span>
+          </div>
+          <p className="mb-3 text-xs text-gray-500">
+            {t('common:userCenter.circle.share.clientHint', {
+              defaultValue: '以下为用户共享给你的社交圈名单，归属清晰可追溯；你仅可读、不可编辑或克隆，可据此代制作专属请柬。',
+            })}
+          </p>
+          {clientError && <div className="mb-3 rounded bg-red-50 px-3 py-2 text-xs text-red-600">{clientError}</div>}
+          {clientLoading ? (
+            <div className="py-6 text-center text-sm text-gray-400">…</div>
+          ) : clientCircles.length === 0 ? (
+            <div className="rounded bg-white px-3 py-6 text-center text-xs text-gray-400">
+              {t('common:userCenter.circle.share.clientEmpty', { defaultValue: '暂无用户共享给你的代客名单' })}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {clientCircles.map((sc) => (
+                <ClientCircleCard key={sc.shareId} sc={sc} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/*
         新建区：模板选择 → 文件格式 → 下载模板 → 名单名称 → 新建名单
         同一行横向排列、垂直居中、等距（gap-2）；窄屏由 flex-wrap 自然换行，
@@ -356,6 +425,56 @@ export default function UserGuestLists() {
                 </td>
               </tr>
             )}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+/** Feature A：代客(Client) 单份共享圈只读卡片（服务商视角，归属发起用户，不可编辑/克隆） */
+function ClientCircleCard({ sc }: { sc: SharedCircleView }) {
+  const { t } = useTranslation(['common']);
+  const ownerName = sc.owner?.realName || sc.owner?.nickname || (sc.owner ? sc.owner.id : '');
+  const members = sc.members;
+  return (
+    <div className="rounded border border-gray-200 bg-white p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium text-gray-800">{sc.circle.name}</div>
+          <div className="text-xs text-gray-500">
+            {t('common:userCenter.circle.share.clientOwner', { name: ownerName, defaultValue: '归属：{{name}}' })}
+            {' · '}
+            {t('common:userCenter.circle.share.clientMembers', { count: members.length, defaultValue: '{{count}} 位成员' })}
+          </div>
+        </div>
+        <span className="shrink-0 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+          {t('common:userCenter.circle.share.readOnly', { defaultValue: '只读' })}
+        </span>
+      </div>
+      {members.length === 0 ? (
+        <div className="py-3 text-center text-xs text-gray-400">—</div>
+      ) : (
+        <table className="w-full border-collapse text-xs">
+          <thead>
+            <tr className="bg-gray-50 text-left text-gray-500">
+              <th className="px-2 py-1 font-medium">{t('common:userCenter.circle.col.memberName', { defaultValue: '姓名' })}</th>
+              <th className="px-2 py-1 font-medium">{t('common:userCenter.circle.col.relation', { defaultValue: '关系' })}</th>
+              <th className="px-2 py-1 font-medium">{t('common:userCenter.circle.col.unit', { defaultValue: '单位' })}</th>
+              <th className="px-2 py-1 font-medium">{t('common:userCenter.circle.col.phone', { defaultValue: '联系电话' })}</th>
+              <th className="px-2 py-1 font-medium">{t('common:userCenter.circle.col.status', { defaultValue: '状态' })}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((mm) => (
+              <tr key={mm.id} className="border-b border-gray-100">
+                <td className="px-2 py-1 text-gray-800">{mm.memberName || mm.id || '—'}</td>
+                <td className="px-2 py-1 text-gray-600">{mm.relation ? t(`common:userCenter.circle.relation.${mm.relation}`, { defaultValue: mm.relation }) : '—'}</td>
+                <td className="px-2 py-1 text-gray-600">{mm.unit || '—'}</td>
+                <td className="px-2 py-1 text-gray-600">{mm.phoneMasked || '—'}</td>
+                <td className="px-2 py-1 text-gray-600">{t(`common:userCenter.circle.member.status.${mm.status}`, { defaultValue: mm.status })}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       )}

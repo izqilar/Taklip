@@ -119,14 +119,25 @@ export class WalletService {
     if (w.status !== 'pending') {
       throw new BadRequestException(`该提现已处理（当前状态：${w.status}）`);
     }
-    return this.prisma.withdrawal.update({
+    // 代理商自有提现（ownerType=AGENT）：申请时已扣减余额并冻结，终审通过把冻结转为已提现
+    if (w.ownerType === 'AGENT') {
+      await this.prisma.$transaction([
+        this.prisma.withdrawal.update({ where: { id: withdrawalId }, data: { status: 'paid' } }),
+        this.prisma.agentWallet.update({
+          where: { id: w.walletId },
+          data: { frozen: { decrement: w.amount }, withdrawn: { increment: w.amount } },
+        }),
+      ]);
+      if (w.agentId) this.contribution.recomputeAgent(w.agentId).catch(() => {});
+      return { id: w.id, status: 'paid' };
+    }
+    const updated = await this.prisma.withdrawal.update({
       where: { id: withdrawalId },
       data: { status: 'paid' },
-    }).then((w) => {
-      // 贡献等级重算（fire-and-forget，异常吞掉，绝不阻断提现审批主流程）
-      this.contribution.recomputeProvider(w.providerId).catch(() => {});
-      return w;
     });
+    // 贡献等级重算（fire-and-forget，异常吞掉，绝不阻断提现审批主流程）
+    if (w.providerId) this.contribution.recomputeProvider(w.providerId).catch(() => {});
+    return updated;
   }
 
   /**
@@ -138,6 +149,17 @@ export class WalletService {
     if (!w) throw new NotFoundException('提现记录不存在');
     if (w.status !== 'pending') {
       throw new BadRequestException(`该提现已处理（当前状态：${w.status}）`);
+    }
+    // 代理商自有提现：驳回后退回冻结额度（balance += amount, frozen -= amount）
+    if (w.ownerType === 'AGENT') {
+      await this.prisma.$transaction([
+        this.prisma.withdrawal.update({ where: { id: withdrawalId }, data: { status: 'failed' } }),
+        this.prisma.agentWallet.update({
+          where: { id: w.walletId },
+          data: { balance: { increment: w.amount }, frozen: { decrement: w.amount } },
+        }),
+      ]);
+      return { id: w.id, status: 'failed' };
     }
     return this.prisma.$transaction(async (tx) => {
       await tx.withdrawal.update({

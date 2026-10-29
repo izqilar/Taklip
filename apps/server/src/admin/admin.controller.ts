@@ -13,6 +13,8 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Prisma } from '../../prisma/prisma-client';
@@ -38,6 +40,16 @@ import {
   UpdatePlaceholderDto,
 } from './dto/admin.dto';
 import { CreateStaffDto, UpdateStaffDto } from '../console/dto/staff.dto';
+import { QualificationPipelineService } from '../qualification/qualification-pipeline.service';
+import { QualificationTimeoutService } from '../qualification/qualification-timeout.service';
+import { QualificationOperationalConfigService } from '../qualification/qualification-operational-config.service';
+import {
+  qualificationConfig as qualificationCfg,
+  resetQualificationConfig,
+} from '../qualification/qualification.config';
+import { setSettleFaultAppId } from '../qualification/qualification-settle.service';
+import { QualificationDowngradeService } from '../qualification/qualification-downgrade.service';
+import type { ActorRole, DowngradeReason } from '@h5design/qualification';
 
 type AdminRequest = Express.Request & {
   user: JwtUser;
@@ -50,11 +62,17 @@ const CONSOLE_ORG_ID = 'console';
 @Controller('api/admin')
 @UseGuards(AuthGuard('jwt'))
 export class AdminController {
+  private readonly logger = new Logger(AdminController.name);
+
   constructor(
     private readonly adminService: AdminService,
     private readonly walletService: WalletService,
     private readonly staff: StaffService,
     private readonly prisma: PrismaService,
+    private readonly qualificationPipeline: QualificationPipelineService,
+    private readonly qualificationTimeout: QualificationTimeoutService,
+    private readonly qualificationOps: QualificationOperationalConfigService,
+    private readonly downgrade: QualificationDowngradeService,
   ) {}
 
   /** 手动触发全量贡献等级重算（ADMIN 守卫） */
@@ -63,6 +81,82 @@ export class AdminController {
   @UseGuards(RolesGuard)
   async recomputeTiers() {
     return this.adminService.recomputeTiers();
+  }
+
+  /**
+   * **dev-only** 入驻管线配置热切换（测试辅助）—— 生产环境（NODE_ENV=production）一律拒绝。
+   *
+   * 仅用于 E2E 在单进程内切换策略 / 临时降阈值 / 注入一次落地故障，以验证
+   *  ROLLBACK 策略的"失败即暴露"分支与批量上限守卫。E2E 结束时会调本端点复位默认值。
+   */
+  @Post('_dev/qualification-config')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async devQualificationConfig(
+    @Body()
+    body: {
+      settleStrategy?: 'COMPENSATE' | 'ROLLBACK';
+      maxBatchReview?: number;
+      faultAppId?: string | null;
+    },
+  ) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ForbiddenException('生产环境禁止调用测试配置端点');
+    }
+    const patch: Record<string, unknown> = {};
+    if (body.settleStrategy !== undefined) {
+      if (body.settleStrategy !== 'COMPENSATE' && body.settleStrategy !== 'ROLLBACK') {
+        throw new BadRequestException('settleStrategy 仅支持 COMPENSATE / ROLLBACK');
+      }
+      patch.settleStrategy = body.settleStrategy;
+    }
+    if (body.maxBatchReview !== undefined) {
+      patch.maxBatchReview = Number(body.maxBatchReview);
+    }
+    if (Object.keys(patch).length) resetQualificationConfig(patch as never);
+    // faultAppId 缺省不修改；显式传 null 清除注入，传 id 设置注入
+    if (body.faultAppId !== undefined) setSettleFaultAppId(body.faultAppId);
+    this.logger.warn(
+      `dev 配置切换：settleStrategy=${qualificationCfg.settleStrategy} maxBatchReview=${qualificationCfg.maxBatchReview} fault=${body.faultAppId ?? 'unchanged'}`,
+    );
+    return {
+      settleStrategy: qualificationCfg.settleStrategy,
+      maxBatchReview: qualificationCfg.maxBatchReview,
+      agentResolutionCacheTtlMs: qualificationCfg.agentResolutionCacheTtlMs,
+    };
+  }
+
+  /**
+   * 读取入驻 / 升级管线「运营配置」（SLA / 超时扫描 / 催办家族）。
+   * 返回环境变量基线与数据库覆盖合并后的有效值，以及是否已被运营覆盖（overridden）。
+   */
+  @Get('qualification-config')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async getQualificationConfig() {
+    return this.qualificationOps.getEffective();
+  }
+
+  /**
+   * 部分更新运营配置（运行期生效，无需重启）。
+   * 任一字段越界或类型错误返回 400；未提供的字段保持当前有效值。
+   */
+  @Put('qualification-config')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async updateQualificationConfig(
+    @Req() req: AdminRequest,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.qualificationOps.update(body as never, { id: req.user.id });
+  }
+
+  /** 回落环境变量默认值（删除数据库覆盖行） */
+  @Post('qualification-config/reset')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async resetQualificationOps(@Req() req: AdminRequest) {
+    return this.qualificationOps.reset({ id: req.user.id });
   }
 
   /** 查询某用户的贡献指标明细 + 当前档位（ADMIN 守卫，只读，供运营端展示贡献卡） */
@@ -135,7 +229,7 @@ export class AdminController {
   }
 
   /**
-   * 入驻申请审核队列（总台 ADMIN）——「入驻资格升级」隧道的总台审批台。
+   * 资格申请审核队列（总台 ADMIN）——「入驻资格升级」隧道的总台审批台。
    * 状态含义：FIRST_PENDING 待初审 / FIRST_PASSED 待用户补资料 / FINAL_PENDING 待终审 / APPROVED / REJECTED。
    * 与 provider-review（已有服务商的扩展业务资质）是两条不同的队列，勿混用。
    */
@@ -147,10 +241,13 @@ export class AdminController {
     if (status) where.status = status;
     // 入驻层次筛选（服务商 / 代理商），与代理商侧 kind 过滤同口径
     if (kind) where.kind = kind;
+    // 撤回后上层不可见：仅隐藏「从未被上层审理过就被申请人撤回」的单；
+    // 上层曾作出裁定（通过 / 驳回 / 打回）的单即便最终撤回，仍保留可见以留存审批留痕。
+    where.AND = [this.qualificationPipeline.upperVisibleWhere()];
     const items = await this.prisma.qualificationApplication.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      take: qualificationCfg.adminListTake,
       include: {
         user: {
           select: { id: true, nickname: true, realName: true, phone: true, role: true, regionPath: true },
@@ -159,10 +256,36 @@ export class AdminController {
     });
 
     // 审核人姓名与历史申请数（运营端详情需要「谁审的 / 申请人往期是否多次被拒」）
+    // 收敛：一次批量查询出全部审核人与历史计数，避免在循环里逐条查（N+1）
+    const { reviewerMap, histMap } = await this.loadReviewMeta(items as any[]);
+
+    const data = await Promise.all(
+      items.map(async (i: any) => {
+        const { user, ...rest } = i;
+        const assembled = await this.qualificationPipeline.assemble(rest, {
+          includeTransitions: false,
+          includeStageChecks: false,
+          persistCode: false,
+          historyCount: histMap.get(i.userId) ?? 0,
+          reviewerNames: {
+            first: i.firstReviewedById ? reviewerMap.get(i.firstReviewedById) ?? null : null,
+            final: i.finalReviewedById ? reviewerMap.get(i.finalReviewedById) ?? null : null,
+          },
+        });
+        return { ...assembled, user };
+      }),
+    );
+    return { items: data, total: data.length };
+  }
+
+  /**
+   * 批量加载审核人姓名映射与申请人历史驳回 / 撤回计数（供列表与详情共用，避免重复实现）。
+   */
+  private async loadReviewMeta(items: { userId?: string; firstReviewedById?: string | null; finalReviewedById?: string | null }[]) {
     const reviewerIds = [
       ...new Set(
         items
-          .flatMap((i: any) => [i.firstReviewedById, i.finalReviewedById])
+          .flatMap((i) => [i.firstReviewedById, i.finalReviewedById])
           .filter((x): x is string => !!x),
       ),
     ];
@@ -174,26 +297,31 @@ export class AdminController {
       : [];
     const reviewerMap = new Map(reviewers.map((r) => [r.id, r.realName || r.nickname || '—']));
 
-    const userIds = [...new Set(items.map((i: any) => i.userId).filter(Boolean))];
+    const userIds = [...new Set(items.map((i) => i.userId).filter(Boolean))] as string[];
     const hist = userIds.length
       ? await this.prisma.qualificationApplication.groupBy({
           by: ['userId'],
-          where: { userId: { in: userIds as string[] }, status: { in: ['REJECTED', 'WITHDRAWN'] } },
+          where: { userId: { in: userIds }, status: { in: ['REJECTED', 'WITHDRAWN'] } },
           _count: { _all: true },
         })
       : [];
     const histMap = new Map(hist.map((h: any) => [h.userId, h._count?._all ?? 0]));
-
-    const data = items.map((i: any) => ({
-      ...i,
-      firstReviewerName: i.firstReviewedById ? reviewerMap.get(i.firstReviewedById) ?? null : null,
-      finalReviewerName: i.finalReviewedById ? reviewerMap.get(i.finalReviewedById) ?? null : null,
-      historyCount: histMap.get(i.userId) ?? 0,
-    }));
-    return { items: data, total: data.length };
+    return { reviewerMap, histMap };
   }
 
-  /** 入驻申请详情（总台审核整页用）：完整材料 + 审核人姓名 + 往期被拒次数 */
+  /**
+   * 手动触发一轮审批超时扫描（运维入口，便于超时处理不等定时器周期）。
+   * 语义与定时器一致：**只**写 TIMEOUT_ESCALATE 流转记录并发提醒，
+   * **绝不**自动通过或自动驳回；按「申请单 + 环节 + 日期桶」幂等，同一天重复触发不重复升级。
+   */
+  @Post('qualifications/scan-timeouts')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async scanQualificationTimeouts() {
+    return this.qualificationTimeout.scanOnce();
+  }
+
+  /** 资格申请详情（总台审核整页用）：完整材料 + 审核人姓名 + 往期被拒次数 */
   @Get('qualifications/:id')
   @Roles('ADMIN')
   @UseGuards(RolesGuard)
@@ -208,114 +336,43 @@ export class AdminController {
     });
     if (!app) throw new NotFoundException('申请不存在');
 
-    const reviewerIds = [
-      ...new Set([app.firstReviewedById, app.finalReviewedById].filter((x): x is string => !!x)),
-    ];
-    const reviewers = reviewerIds.length
-      ? await this.prisma.user.findMany({
-          where: { id: { in: reviewerIds } },
-          select: { id: true, nickname: true, realName: true },
-        })
-      : [];
-    const reviewerMap = new Map(reviewers.map((r) => [r.id, r.realName || r.nickname || '—']));
-
-    const hist = await this.prisma.qualificationApplication.count({
-      where: { userId: app.userId, status: { in: ['REJECTED', 'WITHDRAWN'] } },
+    const { reviewerMap } = await this.loadReviewMeta([app]);
+    // 详情走全量装配：含流转记录、阶段校验与五步进度（与申请端详情同构）
+    return this.qualificationPipeline.assemble(app, {
+      historyCount: await this.prisma.qualificationApplication.count({
+        where: { userId: app.userId, status: { in: ['REJECTED', 'WITHDRAWN'] } },
+      }),
+      reviewerNames: {
+        first: app.firstReviewedById ? reviewerMap.get(app.firstReviewedById) ?? null : null,
+        final: app.finalReviewedById ? reviewerMap.get(app.finalReviewedById) ?? null : null,
+      },
     });
-
-    return {
-      ...app,
-      firstReviewerName: app.firstReviewedById ? reviewerMap.get(app.firstReviewedById) ?? null : null,
-      finalReviewerName: app.finalReviewedById ? reviewerMap.get(app.finalReviewedById) ?? null : null,
-      historyCount: hist,
-    };
   }
 
   /**
-   * 入驻申请风险预检（M5 / 方案 §3.3）——**只标记、不自动放行**。
+   * 补发结果回执（运营端「补发回执」按钮）。
+   * 申请人反馈未收到审核结果通知时，由总台手动重发；重发会刷新 notifiedAt 并留存新 Message。
+   * 无结果可发（待审 / 已撤回）返回 resent:false，不报错。
+   */
+  @Post('qualifications/:id/resend-notice')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async resendNotice(@Param('id') id: string, @Req() req: AdminRequest) {
+    return this.qualificationPipeline.resendResultNotice(id, { id: req.user.id, role: 'ADMIN' });
+  }
+
+  /**
+   * 资格申请风险预检 —— **只标记、不自动放行**。
    *
-   * 设计取舍：自动审批一旦误批，不良主体即可开展业务并收取消费者定金，损失不可逆；
-   * 因此本端点只把风险信号结构化呈现给总台审核人（并在终审时写入审计），
-   * 裁定权始终在人工。触发项：重复主体 / 证件过期 / 材料缺失 / 辖区无代理商覆盖 /
-   * 申请人账户异常 / 申请人已有被驳回历史。
+   * 改造：预检实现下沉到管线服务（与提交侧共用统一码表），
+   * 并把每次预检结果落 `QualificationStageCheck`（FINAL_REVIEW 关），
+   * 使详情页可展开查看「校验结果 + 不满足项说明」，而非只在弹窗里闪一下。
    */
   @Get('qualifications/:id/precheck')
   @Roles('ADMIN')
   @UseGuards(RolesGuard)
   async precheckQualification(@Param('id') id: string) {
-    const app = await this.prisma.qualificationApplication.findUnique({
-      where: { id },
-      include: { user: { select: { id: true, status: true, role: true, providerStatus: true, regionPath: true } } },
-    });
-    if (!app) throw new NotFoundException('申请不存在');
-
-    const items: { code: string; level: 'HIGH' | 'MID' | 'LOW'; text: string }[] = [];
-    const push = (code: string, level: 'HIGH' | 'MID' | 'LOW', text: string) => items.push({ code, level, text });
-
-    // ① 重复主体：同证件号命中其它已入驻主体 / 在途申请
-    if (app.certNo) {
-      const dupApproved = await this.prisma.qualificationApplication.count({
-        where: { certNo: app.certNo, userId: { not: app.userId }, status: 'APPROVED' },
-      });
-      if (dupApproved > 0) push('DUPLICATE_SUBJECT', 'HIGH', `证件号 ${app.certNo} 已存在已入驻主体，疑似重复入驻`);
-      else {
-        const dupPending = await this.prisma.qualificationApplication.count({
-          where: {
-            certNo: app.certNo,
-            userId: { not: app.userId },
-            status: { in: ['FIRST_PENDING', 'FIRST_PASSED', 'FINAL_PENDING'] },
-          },
-        });
-        if (dupPending > 0) push('DUPLICATE_PENDING', 'MID', `证件号 ${app.certNo} 存在他人在途申请，需人工比对是否同一主体`);
-      }
-    }
-    // ② 证件过期
-    if (app.certExpire && !app.certLongTerm) {
-      const exp = new Date(app.certExpire);
-      if (!Number.isNaN(exp.getTime()) && exp.getTime() < Date.now()) {
-        push('CERT_EXPIRED', 'HIGH', `证件已于 ${app.certExpire} 过期`);
-      }
-    }
-    // ③ 材料缺失
-    const missing: string[] = [];
-    if (!app.applicantName) missing.push('申请人姓名');
-    if (!app.phone) missing.push('联系手机');
-    if (!app.certNo) missing.push('证件号码');
-    if (!app.certLongTerm && !app.certExpire) missing.push('证件有效期');
-    if (!(app.attachments ?? []).length) missing.push('资质附件');
-    if (missing.length) push('MATERIAL_MISSING', 'HIGH', `资料缺失：${missing.join('、')}`);
-    // ④ 辖区无代理商覆盖（仅服务商）
-    let covered: string | null = null;
-    if (app.kind === 'provider' && app.regionPath) {
-      const agents = await this.prisma.user.findMany({
-        where: { role: 'AGENT', status: 'ACTIVE', regionPath: { not: null } },
-        select: { id: true, regionPath: true },
-      });
-      const hit = agents
-        .filter((a) => a.regionPath && (app.regionPath!.startsWith(`${a.regionPath}/`) || app.regionPath === a.regionPath))
-        .sort((a, b) => (b.regionPath?.length ?? 0) - (a.regionPath?.length ?? 0))[0];
-      if (hit) covered = hit.id;
-      else push('NO_AGENT_COVERAGE', 'MID', '所选区域暂无代理商覆盖，通过后将成为无人一审的孤立主体');
-    }
-    // ⑤ 申请人账户异常
-    if ((app.user as any)?.status && (app.user as any).status !== 'ACTIVE') {
-      push('ACCOUNT_ABNORMAL', 'HIGH', `申请人账户状态为 ${(app.user as any).status}`);
-    }
-    // ⑥ 往期被驳回 / 撤回次数（重提风险）
-    const history = await this.prisma.qualificationApplication.count({
-      where: { userId: app.userId, status: { in: ['REJECTED', 'WITHDRAWN'] } },
-    });
-    if (history > 0) push('RESUBMIT_HISTORY', 'LOW', `该申请人有 ${history} 次历史被驳回 / 撤回记录`);
-
-    const high = items.filter((i) => i.level === 'HIGH').length;
-    return {
-      id: app.id,
-      flags: app.riskFlags ?? [],
-      items,
-      // 人工裁定提示：有 HIGH 项时建议重点核查，但**不阻断**终审（裁定权归人工）
-      suggestion: high > 0 ? 'MANUAL_REQUIRED' : items.length ? 'REVIEW_CAREFULLY' : 'CLEAN',
-      agentIdCovered: covered,
-    };
+    return this.qualificationPipeline.runPrecheck(id);
   }
 
   /**
@@ -331,39 +388,63 @@ export class AdminController {
       where: { role: 'AGENT' },
       select: { id: true, nickname: true, realName: true, regionPath: true },
     });
-    const reviewed = await this.prisma.qualificationApplication.findMany({
-      where: { firstReviewedById: { not: null } },
-      select: {
-        firstReviewedById: true,
-        firstReviewedAt: true,
-        createdAt: true,
-        status: true,
-        finalReviewedAt: true,
-        kind: true,
-      },
-    });
+    // 聚合替代「全量 findMany 到内存过滤」（C5）：一审总量 / 按状态拆分 / 推翻数 用三次 groupBy；
+    // 平均一审时长用单条 SQL 聚合，避免随记录量线性膨胀。
+    const [totalGroup, statusGroup, overturnedGroup] = await Promise.all([
+      this.prisma.qualificationApplication.groupBy({
+        by: ['firstReviewedById'],
+        where: { firstReviewedById: { not: null } },
+        _count: { _all: true },
+      }),
+      this.prisma.qualificationApplication.groupBy({
+        by: ['firstReviewedById', 'status'],
+        where: { firstReviewedById: { not: null } },
+        _count: { _all: true },
+      }),
+      this.prisma.qualificationApplication.groupBy({
+        by: ['firstReviewedById'],
+        where: { firstReviewedById: { not: null }, status: 'REJECTED', finalReviewedAt: { not: null } },
+        _count: { _all: true },
+      }),
+    ]);
+    const totalById = new Map(totalGroup.map((g) => [g.firstReviewedById, g._count._all]));
+    const rejectedById = new Map<string, number>();
+    for (const g of statusGroup) {
+      if (g.status === 'REJECTED' && g.firstReviewedById) {
+        rejectedById.set(g.firstReviewedById, (rejectedById.get(g.firstReviewedById) ?? 0) + g._count._all);
+      }
+    }
+    const overturnedById = new Map(overturnedGroup.map((g) => [g.firstReviewedById, g._count._all]));
+
+    // 平均一审时长：单条聚合查询，SQL 异常时降级为 0（不影响接口可用性）
+    let avgById = new Map<string, number>();
+    try {
+      const avgRows = await this.prisma.$queryRaw<{ agentId: string; avgHours: number | null }[]>`
+        SELECT "first_reviewed_by_id" AS "agentId",
+               AVG(EXTRACT(EPOCH FROM ("first_reviewed_at" - "created_at"))) / 3600.0 AS "avgHours"
+        FROM "qualification_applications"
+        WHERE "first_reviewed_by_id" IS NOT NULL
+        GROUP BY "first_reviewed_by_id"
+      `;
+      avgById = new Map(avgRows.map((r) => [r.agentId, Number(r.avgHours) || 0]));
+    } catch (e: any) {
+      this.logger.warn(`agentReviewQuality 平均时长聚合失败，降级为 0: ${e?.message}`);
+    }
+
     const rows = agents.map((a) => {
-      const mine = reviewed.filter((r) => r.firstReviewedById === a.id);
-      const passed = mine.filter((r) => r.status !== 'REJECTED');
-      const rejected = mine.filter((r) => r.status === 'REJECTED');
-      // 推翻：一审已通过（进入过终审环节）但最终被终审驳回
-      const overturned = mine.filter((r) => r.status === 'REJECTED' && !!r.finalReviewedAt);
-      const durations = mine
-        .map((r) => (r.firstReviewedAt ? r.firstReviewedAt.getTime() - r.createdAt.getTime() : null))
-        .filter((x): x is number => typeof x === 'number' && x >= 0);
-      const avgHours = durations.length
-        ? durations.reduce((s, x) => s + x, 0) / durations.length / 3600_000
-        : 0;
+      const firstReviewed = totalById.get(a.id) ?? 0;
+      const rejected = rejectedById.get(a.id) ?? 0;
+      const overturned = overturnedById.get(a.id) ?? 0;
       return {
         agentId: a.id,
         agentName: a.realName || a.nickname || '—',
         regionPath: a.regionPath,
-        firstReviewed: mine.length,
-        passed: passed.length,
-        rejected: rejected.length,
-        overturned: overturned.length,
-        overturnRate: mine.length ? Number((overturned.length / mine.length).toFixed(3)) : 0,
-        avgFirstReviewHours: Number(avgHours.toFixed(2)),
+        firstReviewed,
+        passed: firstReviewed - rejected,
+        rejected,
+        overturned,
+        overturnRate: firstReviewed ? Number((overturned / firstReviewed).toFixed(3)) : 0,
+        avgFirstReviewHours: Number((avgById.get(a.id) ?? 0).toFixed(2)),
       };
     });
     rows.sort((x, y) => y.firstReviewed - x.firstReviewed);
@@ -439,6 +520,160 @@ export class AdminController {
     @Body() body: { reason?: string },
   ) {
     return this.adminService.softDeleteUser(req.user, id, body?.reason);
+  }
+
+  // ───────────────────────────── 角色降级管线（DOWNGRADE） ─────────────────────────────
+  /** 构造操作人（审计署名用） */
+  private adminActor(req: AdminRequest) {
+    const u = req.user as JwtUser & { realName?: string; nickname?: string };
+    return { id: u.id, role: u.role as ActorRole, name: u.realName ?? u.nickname ?? null };
+  }
+
+  /**
+   * 数据作用域归属强制（复核 P1）。
+   *
+   * `DataScopeInterceptor` **只计算并挂载 `req.dataScope`，不做任何过滤**
+   * （见 data-scope.interceptor.ts），强制必须由各 handler 自行把 scope 合并进 where。
+   * 降级涉及「撤销角色 + 转移资产」且不可逆，故所有降级端点显式校验目标账户在作用域内，
+   * 否则区域 AGENT 可越权发起/审核辖区外账户的降级。
+   */
+  private async assertDowngradeScope(req: AdminRequest, userId: string) {
+    const inScope = await this.prisma.user.findFirst({
+      where: { id: userId, ...(req.dataScope ?? {}) },
+      select: { id: true },
+    });
+    if (!inScope) {
+      throw new ForbiddenException('该账户不在你的数据作用域内，无权对其执行降级操作');
+    }
+  }
+
+  /** 降级申请列表（总台）。DataScope 辖区内可见（ADMIN=ALL 全量）。 */
+  @Get('downgrades')
+  @Roles('ADMIN', 'AGENT')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async listDowngrades(@Req() req: AdminRequest) {
+    const scope = req.dataScope ?? {};
+    const scopedUserIds = (
+      await this.prisma.user.findMany({ where: scope, select: { id: true } })
+    ).map((u) => u.id);
+    return this.downgrade.list({ userId: { in: scopedUserIds } });
+  }
+
+  /** 降级申请详情（含流转记录），供总台「降级处理」面板展示进度 */
+  @Get('downgrades/:id')
+  @Roles('ADMIN', 'AGENT')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async getDowngrade(@Req() req: AdminRequest, @Param('id') id: string) {
+    const app = await this.downgrade.getById(id);
+    await this.assertDowngradeScope(req, app.userId);
+    return this.downgrade.detail(id);
+  }
+
+  /** 按用户查活跃降级单（服务商管理·降级处理弹窗用） */
+  @Get('downgrades/by-user/:userId')
+  @Roles('ADMIN', 'AGENT')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async getActiveDowngradeByUser(@Req() req: AdminRequest, @Param('userId') userId: string) {
+    await this.assertDowngradeScope(req, userId);
+    const app = await this.downgrade.findActive(userId);
+    return app ? this.downgrade.detail(app.id) : null;
+  }
+
+  /** 总台发起降级（管理员代位发起，须指定接管人或转交 Admin）。 */
+  @Post('downgrades')
+  @Roles('ADMIN', 'AGENT')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async createDowngrade(
+    @Req() req: AdminRequest,
+    @Body()
+    body: {
+      userId: string;
+      targetRole: string;
+      reason: DowngradeReason;
+      successorId?: string;
+      toAdmin?: boolean;
+    },
+  ) {
+    const target = await this.prisma.user.findUnique({
+      where: { id: body.userId },
+      select: { id: true, role: true },
+    });
+    if (!target) throw new NotFoundException('目标账户不存在');
+    await this.assertDowngradeScope(req, body.userId);
+    return this.downgrade.submit({
+      userId: body.userId,
+      fromRole: target.role,
+      targetRole: body.targetRole,
+      reason: body.reason,
+      successorId: body.successorId ?? null,
+      toAdmin: body.toAdmin,
+      operator: this.adminActor(req),
+    });
+  }
+
+  /** 指定接管人（冻结态可多次改）。 */
+  @Post('downgrades/:id/successor')
+  @Roles('ADMIN', 'AGENT', 'USER')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async setDowngradeSuccessor(
+    @Req() req: AdminRequest,
+    @Param('id') id: string,
+    @Body() body: { successorId?: string; toAdmin?: boolean },
+  ) {
+    const app = await this.downgrade.getById(id);
+    await this.assertDowngradeScope(req, app.userId);
+    return this.downgrade.setSuccessor(id, this.adminActor(req), body);
+  }
+
+  /** 审核降级（PASS=撤销角色+reassign / REJECT=解除冻结维持）。 */
+  @Post('downgrades/:id/review')
+  @Roles('ADMIN', 'AGENT')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async reviewDowngrade(
+    @Req() req: AdminRequest,
+    @Param('id') id: string,
+    @Body() body: { decision: 'PASS' | 'REJECT'; note?: string },
+  ) {
+    const app = await this.downgrade.getById(id);
+    await this.assertDowngradeScope(req, app.userId);
+    return this.downgrade.review(id, this.adminActor(req), body);
+  }
+
+  /**
+   * 「服务商管理·降级处理」别名入口：provider-review 的 :id 即服务商 User.id。
+   * 等价于 POST /admin/downgrades（body 自带 userId=:id），便于前端在服务商详情页直接发起。
+   */
+  @Post('provider-review/:id/downgrade')
+  @Roles('ADMIN', 'AGENT')
+  @UseGuards(RolesGuard)
+  @UseInterceptors(DataScopeInterceptor)
+  async providerReviewDowngrade(
+    @Req() req: AdminRequest,
+    @Param('id') id: string,
+    @Body()
+    body: { targetRole: string; reason: DowngradeReason; successorId?: string; toAdmin?: boolean },
+  ) {
+    const target = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
+    if (!target) throw new NotFoundException('服务商账户不存在');
+    await this.assertDowngradeScope(req, id);
+    return this.downgrade.submit({
+      userId: id,
+      fromRole: target.role,
+      targetRole: body.targetRole,
+      reason: body.reason,
+      successorId: body.successorId ?? null,
+      toAdmin: body.toAdmin,
+      operator: this.adminActor(req),
+    });
   }
 
   /** 回收站：僵尸用户列表 */

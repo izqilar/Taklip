@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, message } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, Modal, message } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { PreviewCard } from '../components/provider/SettingPage';
 import { authHeaders, API_URL, downloadWithAuth } from '../utility';
 import { T } from '../config/theme';
 import { useSpScope, apiGet, apiPost, apiDelete } from './user/invitationShared';
+import { useLayer } from '../providers/layerContext';
+import type { SharedCircleView } from './user/socialCircleParts';
+import { memberStatusLabel, relationLabel } from './user/socialCircleParts';
 
 /**
  * 服务商端 · 批量请柬（§16.4 触发 B：侧栏「请柬营销」分组）
@@ -185,14 +188,49 @@ function ImportControl({
   );
 }
 
+/** 共享来的社交圈成员行（「查看」只读弹窗内展示） */
+const scTh: React.CSSProperties = {
+  textAlign: 'left',
+  padding: '6px 10px',
+  fontSize: 12,
+  fontWeight: 500,
+  color: T.ink3,
+  background: T.panel2,
+  borderBottom: `1px solid ${T.border}`,
+};
+const scTd: React.CSSProperties = { padding: '6px 10px', fontSize: 12, borderBottom: `1px solid ${T.border}` };
+
+/** 合并表格行：服务商自建/代客名单（list）或用户共享的社交圈名单（shared，只读） */
+type MergedRow =
+  | { kind: 'list'; key: string; listId: string; name: string; recordCount: number; updatedAt: string }
+  | { kind: 'shared'; key: string; sc: SharedCircleView; name: string; recordCount: number; updatedAt: string };
+
 /** 服务商 · 请柬名单（模板下载 / 导入 / 在线编辑入口） */
 export function SPInvitationLists() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { subject, scopeQuery, scopeBody } = useSpScope();
+  const { view } = useLayer();
 
-  /* SP 专属：自营样板（ORG）/ 代客（CLIENT）选择器（必须保留） */
-  const [ownerType, setOwnerType] = useState<OwnerType>('ORG');
-  const [clientId, setClientId] = useState('');
+  /**
+   * 归属单选（2026-10-23 由下拉框改造，对齐设计稿）：
+   *  - 自营名单（ORG）：服务商自建样板名单；
+   *  - 代客名单（CLIENT）：以客户名义创建的名单（org 级总览）+ 用户共享的社交圈名单，
+   *    二者合并进同一张表格（共享名单不再单独分区），名称右侧带红底白字「共享」徽章。
+   * 初值从查询串读（编辑器「保存并返回」时带回归属，保持选中态）。
+   */
+  const [ownerType, setOwnerType] = useState<OwnerType>(() => (searchParams.get('ownerType') === 'CLIENT' ? 'CLIENT' : 'ORG'));
+
+  /**
+   * Feature A：用户共享给本服务商的社交圈名单（shareKind=PROVIDER），只读。
+   * 数据源：GET /social-circles/shared-with-me?kind=PROVIDER
+   * （ADMIN 监督某 SP 时经 subject 改写为被视察 SP 身份）。
+   * 两端同步铁律：门控用 view==='provider'（真实 SP 与 ADMIN+subject 监督窗口共用本页），
+   * 旧实现用 role==='SERVICE_PROVIDER' 会把 ADMIN+subject 视角漏掉导致两端数据不同步。
+   */
+  const [sharedCircles, setSharedCircles] = useState<SharedCircleView[]>([]);
+  /** 「查看」只读成员弹窗的目标共享圈（共享名单对服务商只读，禁编辑/克隆/删除） */
+  const [viewSc, setViewSc] = useState<SharedCircleView | null>(null);
 
   /* 对齐 web：模板选择 / 文件格式 / 名单名称（行内） */
   const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
@@ -208,7 +246,11 @@ export function SPInvitationLists() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
 
-  const clientIdForScope = ownerType === 'CLIENT' ? clientId : undefined;
+  const switchOwner = (next: OwnerType) => {
+    setOwnerType(next);
+    // URL 同步（replace，不堆历史）：深链 / 编辑器返回后可还原归属选中态
+    setSearchParams(next === 'CLIENT' ? { ownerType: 'CLIENT' } : {}, { replace: true });
+  };
 
   /* 模板列表：按 subject/effUser 维度，不挂 ownerType */
   const loadTemplates = useCallback(async () => {
@@ -228,10 +270,31 @@ export function SPInvitationLists() {
     void loadTemplates();
   }, [loadTemplates]);
 
+  /* 共享社交圈名单（代客）：真实 SP 与 ADMIN+subject 监督窗口同一管线 */
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}${scopeQuery('/social-circles/shared-with-me?kind=PROVIDER')}`, {
+          headers: authHeaders(),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        if (alive) setSharedCircles(Array.isArray(d) ? d : []);
+      } catch {
+        /* 拉取失败不阻断主名单页，合并表退化为纯名单行 */
+        if (alive) setSharedCircles([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [scopeQuery]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await apiGet<ListRow[]>(scopeQuery('/guest-lists', ownerType, clientIdForScope));
+      const data = await apiGet<ListRow[]>(scopeQuery('/guest-lists', ownerType));
       setRows(Array.isArray(data) ? data : []);
       setError('');
     } catch (e) {
@@ -239,17 +302,39 @@ export function SPInvitationLists() {
     } finally {
       setLoading(false);
     }
-  }, [scopeQuery, ownerType, clientIdForScope]);
+  }, [scopeQuery, ownerType]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  /* 模板下载：scopeQuery 携带 ownerType/clientId + subject；templateId 单独追加 */
+  /* 合并行：代客模式 = CLIENT 名单 + 共享社交圈名单（按更新时间倒序）；自营模式 = 仅 ORG 名单 */
+  const merged = useMemo<MergedRow[]>(() => {
+    const listRows: MergedRow[] = rows.map((r) => ({
+      kind: 'list',
+      key: `l-${r.id}`,
+      listId: r.id,
+      name: r.name,
+      recordCount: r.recordCount,
+      updatedAt: r.updatedAt,
+    }));
+    if (ownerType !== 'CLIENT') return listRows;
+    const sharedRows: MergedRow[] = sharedCircles.map((sc) => ({
+      kind: 'shared',
+      key: `s-${sc.shareId}`,
+      sc,
+      name: sc.circle.name,
+      recordCount: sc.members.length,
+      updatedAt: sc.sharedAt,
+    }));
+    return [...listRows, ...sharedRows].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  }, [rows, sharedCircles, ownerType]);
+
+  /* 模板下载：scopeQuery 携带 ownerType + subject；templateId 单独追加 */
   const downloadTemplate = useCallback(
     async (format: 'csv' | 'xlsx') => {
       try {
-        const base = scopeQuery('/guest-lists/template', ownerType, clientIdForScope);
+        const base = scopeQuery('/guest-lists/template', ownerType);
         const sep = base.includes('?') ? '&' : '?';
         const tail = [templateId ? `templateId=${encodeURIComponent(templateId)}` : ''].filter(Boolean).join('');
         const qs = `${sep}format=${format}${tail ? `&${tail}` : ''}`;
@@ -268,7 +353,7 @@ export function SPInvitationLists() {
         message.error(`模板下载失败：${e instanceof Error ? e.message : '未知错误'}`);
       }
     },
-    [scopeQuery, ownerType, clientIdForScope, templateId],
+    [scopeQuery, ownerType, templateId],
   );
 
   const create = useCallback(async () => {
@@ -276,18 +361,20 @@ export function SPInvitationLists() {
     if (!name) return;
     setCreating(true);
     try {
-      const created = await apiPost<{ id: string }>(
-        scopeQuery('/guest-lists', ownerType, clientIdForScope),
-        { name, templateId: templateId || undefined, ...scopeBody },
-      );
+      const created = await apiPost<{ id: string }>(scopeQuery('/guest-lists', ownerType), {
+        name,
+        templateId: templateId || undefined,
+        ...scopeBody,
+      });
       setNewName('');
-      navigate(`/sp/invitations/lists/${created.id}`);
+      // 带 ownerType 跳编辑页：编辑器按归属作用域查询（修复 SP 视角编辑 404）
+      navigate(`/sp/invitations/lists/${created.id}?ownerType=${ownerType}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setCreating(false);
     }
-  }, [scopeQuery, scopeBody, ownerType, clientIdForScope, templateId, newName, navigate]);
+  }, [scopeQuery, scopeBody, ownerType, templateId, newName, navigate]);
 
   const upload = useCallback(async () => {
     const file = fileRef.current?.files?.[0];
@@ -298,11 +385,12 @@ export function SPInvitationLists() {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('mode', importMode);
+    fd.append('ownerType', ownerType);
     if (importTarget) fd.append('listId', importTarget);
     else if (templateId) fd.append('templateId', templateId);
     if (subject) fd.append('subject', subject);
     try {
-      const res = await fetch(`${API_URL}${scopeQuery('/guest-lists/import', ownerType, clientIdForScope)}`, {
+      const res = await fetch(`${API_URL}${scopeQuery('/guest-lists/import', ownerType)}`, {
         method: 'POST',
         headers: authHeaders(),
         body: fd,
@@ -320,19 +408,19 @@ export function SPInvitationLists() {
     } catch (e) {
       setError(e instanceof Error ? e.message : '导入失败');
     }
-  }, [scopeQuery, ownerType, clientIdForScope, importMode, importTarget, templateId, subject, load]);
+  }, [scopeQuery, ownerType, importMode, importTarget, templateId, subject, load]);
 
   const remove = useCallback(
     async (id: string) => {
       if (!window.confirm('确定删除该名单？名单及其记录将一并删除，且不可恢复。')) return;
       try {
-        await apiDelete(scopeQuery(`/guest-lists/${id}`, ownerType, clientIdForScope), scopeBody);
+        await apiDelete(scopeQuery(`/guest-lists/${id}`, ownerType), scopeBody);
         void load();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
     },
-    [scopeQuery, scopeBody, ownerType, clientIdForScope, load],
+    [scopeQuery, scopeBody, ownerType, load],
   );
 
   const inputStyle: React.CSSProperties = {
@@ -371,16 +459,19 @@ export function SPInvitationLists() {
     fontSize: 14,
     cursor: 'pointer',
   };
+  const linkBtn: React.CSSProperties = { border: 'none', background: 'none', padding: 0, fontSize: 14, cursor: 'pointer' };
 
   return (
     <>
       <PageHead title="宾客名单制作" />
+
       <Panel>
-        {/* 服务商专属：自营样板 / 代客 选择器（保留） */}
+        {/* 归属单选（2026-10-23：原「自营样板(ORG)/代客(CLIENT)」下拉框改为单选按钮） */}
         <div
+          data-testid="owner-switch"
           style={{
             display: 'flex',
-            gap: 8,
+            gap: 16,
             alignItems: 'center',
             padding: 12,
             flexWrap: 'wrap',
@@ -388,22 +479,28 @@ export function SPInvitationLists() {
           }}
         >
           <span style={{ fontSize: 13, color: T.ink3 }}>归属</span>
-          <select
-            value={ownerType}
-            onChange={(e) => setOwnerType(e.target.value as OwnerType)}
-            style={{ ...inputStyle, flexShrink: 0 }}
-          >
-            <option value="ORG">自营样板（ORG）</option>
-            <option value="CLIENT">代客（CLIENT）</option>
-          </select>
-          {ownerType === 'CLIENT' && (
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: T.ink1, cursor: 'pointer' }}>
             <input
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-              placeholder="客户 id"
-              style={{ ...inputStyle, minWidth: 180, flexShrink: 0 }}
+              type="radio"
+              name="sp-owner-type"
+              data-testid="owner-org"
+              checked={ownerType === 'ORG'}
+              onChange={() => switchOwner('ORG')}
+              style={{ accentColor: T.accent }}
             />
-          )}
+            自营名单
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: T.ink1, cursor: 'pointer' }}>
+            <input
+              type="radio"
+              name="sp-owner-type"
+              data-testid="owner-client"
+              checked={ownerType === 'CLIENT'}
+              onChange={() => switchOwner('CLIENT')}
+              style={{ accentColor: T.accent }}
+            />
+            代客名单
+          </label>
         </div>
 
         {/*
@@ -510,31 +607,51 @@ export function SPInvitationLists() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td style={{ ...cell, color: T.ink1 }}>{r.name}</td>
-                  <td style={{ ...cell, color: T.ink3 }}>{r.recordCount}</td>
-                  <td style={{ ...cell, color: T.ink3 }}>{new Date(r.updatedAt).toLocaleString()}</td>
+              {merged.map((m) => (
+                <tr key={m.key}>
+                  <td style={{ ...cell, color: T.ink1 }}>
+                    <span style={{ fontWeight: 500 }}>{m.name}</span>
+                    {m.kind === 'shared' && (
+                      <span
+                        data-testid={`shared-badge-${m.sc.shareId}`}
+                        style={{ marginLeft: 8, background: '#fc2217', color: '#fff', borderRadius: 4, padding: '1px 6px', fontSize: 10, fontWeight: 500 }}
+                      >
+                        共享
+                      </span>
+                    )}
+                  </td>
+                  <td style={{ ...cell, color: T.ink3 }}>{m.recordCount}</td>
+                  <td style={{ ...cell, color: T.ink3 }}>{new Date(m.updatedAt).toLocaleString()}</td>
                   <td style={cell}>
-                    <button
-                      onClick={() => navigate(`/sp/invitations/lists/${r.id}`)}
-                      style={{ marginRight: 12, border: 'none', background: 'none', padding: 0, fontSize: 14, color: T.accent, cursor: 'pointer' }}
-                    >
-                      编辑
-                    </button>
-                    <button
-                      onClick={() => void remove(r.id)}
-                      style={{ border: 'none', background: 'none', padding: 0, fontSize: 14, color: T.ink3, cursor: 'pointer' }}
-                    >
-                      删除
-                    </button>
+                    {m.kind === 'shared' ? (
+                      /* 共享名单只读：仅「查看」，禁编辑 / 克隆 / 删除 */
+                      <button
+                        data-testid={`shared-view-${m.sc.shareId}`}
+                        onClick={() => setViewSc(m.sc)}
+                        style={{ ...linkBtn, color: T.accent }}
+                      >
+                        查看
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => navigate(`/sp/invitations/lists/${m.listId}?ownerType=${ownerType}`)}
+                          style={{ marginRight: 12, ...linkBtn, color: T.accent }}
+                        >
+                          编辑
+                        </button>
+                        <button onClick={() => void remove(m.listId)} style={{ ...linkBtn, color: T.ink3 }}>
+                          删除
+                        </button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
-              {!rows.length && (
+              {!merged.length && (
                 <tr>
                   <td colSpan={4} style={{ ...cell, textAlign: 'center', color: T.ink3, padding: 40 }}>
-                    暂无名单，可下载模板填写后导入，或直接新建
+                    {ownerType === 'CLIENT' ? '暂无代客名单，可新建以客户名义创建的名单' : '暂无名单，可下载模板填写后导入，或直接新建'}
                   </td>
                 </tr>
               )}
@@ -542,6 +659,51 @@ export function SPInvitationLists() {
           </table>
         )}
       </Panel>
+
+      {/* 共享名单「查看」只读弹窗（成员信息：姓名 / 关系 / 单位 / 联系电话 / 状态） */}
+      <Modal
+        title={viewSc ? `共享名单 · ${viewSc.circle.name}` : '共享名单'}
+        open={!!viewSc}
+        onCancel={() => setViewSc(null)}
+        footer={null}
+        width={640}
+      >
+        {viewSc && (
+          <div>
+            <div style={{ marginBottom: 10, fontSize: 12, color: T.ink3 }}>
+              归属：
+              {viewSc.owner?.realName || viewSc.owner?.nickname || (viewSc.owner ? viewSc.owner.id : '—')} · {viewSc.members.length} 位成员 ·
+              <span style={{ marginLeft: 4, color: T.warnInk }}>只读（不可编辑 / 克隆 / 删除）</span>
+            </div>
+            {viewSc.members.length === 0 ? (
+              <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 12, color: T.ink3 }}>—</div>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    <th style={scTh}>姓名</th>
+                    <th style={scTh}>关系</th>
+                    <th style={scTh}>单位</th>
+                    <th style={scTh}>联系电话</th>
+                    <th style={scTh}>状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {viewSc.members.map((mm) => (
+                    <tr key={mm.id}>
+                      <td style={{ ...scTd, color: T.ink1 }}>{mm.memberName || mm.id || '—'}</td>
+                      <td style={{ ...scTd, color: T.ink2 }}>{relationLabel(mm.relation)}</td>
+                      <td style={{ ...scTd, color: T.ink2 }}>{mm.unit || '—'}</td>
+                      <td style={{ ...scTd, color: T.ink2 }}>{mm.phoneMasked || '—'}</td>
+                      <td style={{ ...scTd, color: T.ink2 }}>{memberStatusLabel(mm.status)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </Modal>
     </>
   );
 }

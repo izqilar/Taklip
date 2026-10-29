@@ -1068,7 +1068,7 @@ export const SPNotices = () => {
   return (
     <GenericListPage
       title="通知公告"
-      sub="平台公告 / 通知 · 管理总台与代理商权威发布"
+      sub="平台权威公告 · 管理总台与代理商发布（一般消息归「业务消息」）"
       chip={CHIP}
       resource="provider/notices"
       rowKey="id"
@@ -1078,9 +1078,10 @@ export const SPNotices = () => {
       searchPlaceholder="搜索公告标题…"
       chipFilters={[
         { label: '全部', value: 'all' },
-        { label: '权威公告', value: 'ANNOUNCEMENT', test: (r: any) => r.type === 'ANNOUNCEMENT' },
-        { label: '一般消息', value: 'NOTICE', test: (r: any) => r.type === 'NOTICE' },
+        // 通道互斥后本页恒为权威公告（ANNOUNCEMENT），不再提供「一般消息」筛选
+        // —— 那类记录已归「业务消息」页，留着只会得到一个永远为空的筛选项。
         { label: '未读', value: 'unread', test: (r: any) => r.status === '未读' },
+        { label: '已读', value: 'read', test: (r: any) => r.status === '已读' },
       ]}
       columns={[
         { title: '编号', dataIndex: 'code', width: 110 },

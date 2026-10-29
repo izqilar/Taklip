@@ -51,9 +51,9 @@ function canSeeByRole(resource: string | undefined, role: string | undefined, st
   const inLayer = (layer: StaffMembershipLite['orgType']) => (staff ?? []).some((s) => s.orgType === layer);
   // 总台根 / 财务中心 / 系统级资源（字体、模板审核、角色权限、系统设置、操作日志）：
   // 仅 ADMIN。员工（含总台员工）即便有 CONSOLE 成员关系也不开放系统级菜单（R-03 防越权）。
+  // ⚠️ D1：原白名单含 'admin/finance'，该资源已从 resources.tsx 删除（无 list 的死资源），此处同步移除。
   if (
     resource === 'admin/console' ||
-    resource === 'admin/finance' ||
     resource === 'admin/fonts' ||
     resource === 'admin/templates' ||
     // 占位符管理：v2 占位符真相源，运营端独占写，仅总台 ADMIN 可访问

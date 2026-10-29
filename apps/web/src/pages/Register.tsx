@@ -72,7 +72,7 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 账户类型：注册只建 USER；成为服务商/代理商须走「提交入驻申请 → 代理一审 → 总台终审」 */}
+          {/* 账户类型：注册只建 USER；成为服务商/代理商须走「提交资格申请 → 代理一审 → 总台终审」 */}
           <div>
             <label className="mb-1 block text-sm text-gray-600">{t('errors:register.accountType')}</label>
             <div className="grid grid-cols-3 gap-2">

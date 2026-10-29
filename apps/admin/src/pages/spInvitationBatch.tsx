@@ -7,6 +7,10 @@
  *    复用 admin 已有的 `UserInvitationCenter`（与 web 端已对齐）；
  *  - 所有 API 调用经 `UserInvitationCenter` 内部的 `useSpScope()` 拼 subject + ownerType + clientId，
  *    修复旧 SP 页硬编码 ownerType 却不带 subject 导致的 HTTP 400（FORBIDDEN_OWNER_TYPE）根因。
+ *
+ * 2026-10-24：宾客名单弹窗内新增「归属」单选（自营/代客），切换经 onOwnerTypeChange 回写本页
+ * 选择器，保证弹窗取数、配对记录、任务队列与页面作用域一致（修复弹窗不传 ownerType 回落
+ * SELF 域导致名单为空、控件全失效的根因）。
  */
 import { useState } from 'react';
 import { PageHead } from '../components/ui/PageHead';
@@ -44,7 +48,11 @@ export function SPInvitationBatch() {
           )}
         </div>
 
-        <UserInvitationCenter ownerType={ownerType} clientId={clientId} />
+        <UserInvitationCenter
+          ownerType={ownerType}
+          clientId={clientId}
+          onOwnerTypeChange={setOwnerType}
+        />
       </Panel>
     </>
   );

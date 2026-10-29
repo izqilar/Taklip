@@ -11,22 +11,15 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, Descriptions, Input, Modal, Select, Tag, message as antdMessage } from 'antd';
+import { Button, Descriptions, Input, Modal, Select, Space, Tag, message as antdMessage } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { T } from '../config/theme';
 import { useLayer } from '../providers/layerContext';
 import { t } from '../i18n/t';
 import { dataProvider } from '../providers/dataProvider';
-
-const STATUS_TEXT: Record<string, string> = {
-  FIRST_PENDING: '待初审',
-  FIRST_PASSED: '待补资料',
-  FINAL_PENDING: '待终审',
-  APPROVED: '已通过',
-  REJECTED: '已驳回',
-  WITHDRAWN: '已撤回',
-};
+import { statusLabel, riskLabel, statusTone, LEVEL_COLOR } from '../components/qualification/terms';
+import { UpgradeProgressTracker, TransitionTimeline, StageRequirementsPanel } from '@h5design/qualification-ui';
 
 const CERT_TEXT: Record<string, string> = {
   ID_CARD: '身份证',
@@ -34,26 +27,8 @@ const CERT_TEXT: Record<string, string> = {
   OTHER: '其它',
 };
 
-const RISK_TEXT: Record<string, string> = {
-  DUPLICATE_CERT_NO: '重复证件号',
-  MATERIAL_MISSING: '材料缺失',
-  NO_REGION: '未选区域',
-  NO_AGENT_COVERAGE: '辖区无代理商覆盖',
-};
-
-const LEVEL_COLOR: Record<string, string> = {
-  HIGH: '#8f1d24',
-  MID: '#7a4d07',
-  LOW: '#6e5f4a',
-};
-
 const statusPill = (s: string) => {
-  const tone =
-    s === 'APPROVED'
-      ? { bg: 'rgba(29,122,107,0.12)', fg: '#0f5a4e' }
-      : s === 'REJECTED'
-        ? { bg: 'rgba(192,43,51,0.12)', fg: '#8f1d24' }
-        : { bg: 'rgba(183,122,22,0.14)', fg: '#7a4d07' };
+  const tone = statusTone(s);
   return (
     <span
       style={{
@@ -67,7 +42,7 @@ const statusPill = (s: string) => {
         color: tone.fg,
       }}
     >
-      {STATUS_TEXT[s] ?? s}
+      {statusLabel(s)}
     </span>
   );
 };
@@ -88,6 +63,7 @@ export const QualificationDetailPage = () => {
   const [acting, setActing] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectNote, setRejectNote] = useState('');
+  const [resending, setResending] = useState(false);
 
   // 可编辑的纠正字段（仅审核模式下可改）
   const [fApplicantName, setFApplicantName] = useState('');
@@ -127,6 +103,26 @@ export const QualificationDetailPage = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  /** 补发结果回执（申请人反馈未收到通知时，总台手动重发） */
+  const resendNotice = async () => {
+    if (!id) return;
+    setResending(true);
+    try {
+      const r: any = await dataProvider.custom!({ url: `admin/qualifications/${id}/resend-notice`, method: 'post' });
+      const data = r?.data ?? r;
+      if (data?.resent) {
+        antdMessage.success(t('qual.resendOk', '已补发结果回执'));
+        await load();
+      } else {
+        antdMessage.info(t('qual.resendNone', '当前状态无需补发回执'));
+      }
+    } catch (e: any) {
+      antdMessage.error(e?.message || t('qual.resendFailed', '补发失败'));
+    } finally {
+      setResending(false);
+    }
+  };
 
   const startReview = () => {
     if (readonly) return;
@@ -330,11 +326,18 @@ export const QualificationDetailPage = () => {
                 {app.historyCount ?? 0} {t('qual.unit', '条')}
               </Descriptions.Item>
               <Descriptions.Item label={t('qual.dNotified', '结果通知')}>
-                {app.notifiedAt ? (
-                  <Tag color="green">{`${t('qual.notified', '已通知')} · ${fmtTime(app.notifiedAt)}`}</Tag>
-                ) : (
-                  t('qual.notNotified', '未通知')
-                )}
+                <Space>
+                  {app.notifiedAt ? (
+                    <Tag color="green">{`${t('qual.notified', '已通知')} · ${fmtTime(app.notifiedAt)}`}</Tag>
+                  ) : (
+                    t('qual.notNotified', '未通知')
+                  )}
+                  {!readonly && (
+                    <Button size="small" loading={resending} onClick={resendNotice}>
+                      {t('qual.resend', '补发回执')}
+                    </Button>
+                  )}
+                </Space>
               </Descriptions.Item>
             </Descriptions>
           </Panel>
@@ -375,6 +378,39 @@ export const QualificationDetailPage = () => {
                 ))}
               </div>
             )}
+          </Panel>
+
+          <Panel title={t('qual.progress', '入驻进度')}>
+            <div style={{ padding: '12px 14px' }}>
+              {app.progress ? (
+                <UpgradeProgressTracker progress={app.progress} />
+              ) : (
+                <span style={{ fontSize: 12.5, color: T.ink3 }}>{t('status.loading', '加载中…')}</span>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title={t('qual.stageReq', '当前阶段要求')}>
+            <div style={{ padding: '12px 14px' }}>
+              {(() => {
+                const st = app.progress?.steps?.[(app.progress?.currentStep ?? 1) - 1]?.stage;
+                return st ? (
+                  <StageRequirementsPanel
+                    stage={st}
+                    kind={app.kind === 'agent' ? 'agent' : 'provider'}
+                    stageChecks={app.stageChecks ?? []}
+                  />
+                ) : (
+                  <span style={{ fontSize: 12.5, color: T.ink3 }}>—</span>
+                );
+              })()}
+            </div>
+          </Panel>
+
+          <Panel title={t('qual.timeline', '流转记录')}>
+            <div style={{ padding: '12px 14px' }}>
+              <TransitionTimeline transitions={app.transitions ?? []} />
+            </div>
           </Panel>
 
           {editing && (

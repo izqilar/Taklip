@@ -80,3 +80,7 @@ apps/web/parity-text.tsx
 
 # project working memory (contains dev credentials; keep local only)
 .workbuddy/memory/
+# 一次性调试脚本（tmp_*.py 等，用完即弃）
+.workbuddy/tmp_*
+# 构建校验临时产物（vite build --outDir .verify-dist，用于绕开构建目录占用校验）
+.verify-dist/

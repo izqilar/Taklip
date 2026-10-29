@@ -173,6 +173,17 @@ export default function UserSocialCircles() {
                             {tt('circle.action.leave', '退出')}
                           </button>
                         )}
+                        {/* Feature A：共享给服务商（代客制作）—— 仅圈主可发起，位于操作列末位；2026-10-23 改为跳详情页 */}
+                        {canWrite && c.myRole === 'CREATOR' && (
+                          <button
+                            type="button"
+                            data-testid={`share-btn-${c.id}`}
+                            style={btnGhost}
+                            onClick={() => navigate(`/user/social-circles/${c.id}/share`)}
+                          >
+                            {tt('circle.action.share', '共享')}
+                          </button>
+                        )}
                       </div>
                     </Td>
                   </tr>

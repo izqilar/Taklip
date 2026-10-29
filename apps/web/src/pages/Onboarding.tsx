@@ -2,10 +2,10 @@
  * 入驻资料填写页（注册即入驻的第二步）
  *
  * 前置：注册页选择了「入驻服务商 / 入驻代理商」，此时已是登录态（role 仍为 USER）。
- * 本页只做「提交入驻申请」，**不变更身份** —— 身份落地由总台终审 APPROVED 执行
+ * 本页只做「提交资格申请」，**不变更身份** —— 身份落地由总台终审 APPROVED 执行
  * （入驻管线单一真源：申请 → 代理一审 → 总台终审）。
  *
- * 接口：POST /api/user/qualifications（与用户中心「入驻申请」同一端点同一模型）
+ * 接口：POST /api/user/qualifications（与用户中心「资格申请」同一端点同一模型）
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -139,7 +139,7 @@ export default function Onboarding() {
         if (flags.includes('NO_AGENT_COVERAGE')) setNotice(t('onboarding.warn.noAgentCoverage'));
         else if (flags.includes('DUPLICATE_CERT_NO')) setNotice(t('onboarding.warn.dupCertNo'));
 
-        // 注册流 → 入驻申请：把本页已填资料一并带过去预填。
+        // 注册流 → 资格申请：把本页已填资料一并带过去预填。
         // 原实现 `navigate('/user/apply')` 不带任何数据，用户在申请页看到空表单会误以为资料丢失。
         const prefill: ApplyPrefill = {
           applicationId: res?.id ?? null,
@@ -158,7 +158,7 @@ export default function Onboarding() {
           attachments,
         };
         writeApplyPrefill(prefill);
-        navigate('/user/apply', { replace: true, state: { prefill } });
+        navigate('/user/apply-form', { replace: true, state: { prefill } });
       } catch (err: any) {
         setError(err?.message ?? t('errors:error.requestFailed'));
       } finally {

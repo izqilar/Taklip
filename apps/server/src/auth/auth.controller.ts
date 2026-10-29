@@ -93,9 +93,20 @@ export class AuthController {
   @UseGuards(AuthGuard('jwt'), new RateLimitGuard(5, 60_000, 'apply-provider'))
   applyProvider(
     @Req() req: Express.Request & { user: { id: string } },
-    @Body() body: { serviceRoles?: ServiceRole[] },
+    @Body()
+    body: {
+      serviceRoles?: ServiceRole[];
+      /** 【P1 收敛】区域与理由必填，与正规入口 /api/user/qualifications 同口径 */
+      regionPath?: string;
+      regionLabel?: string;
+      reason?: string;
+    },
   ) {
-    return this.authService.applyForProvider(req.user.id, body.serviceRoles ?? []);
+    return this.authService.applyForProvider(req.user.id, body.serviceRoles ?? [], {
+      regionPath: body.regionPath,
+      regionLabel: body.regionLabel,
+      reason: body.reason,
+    });
   }
 
   // ⚠️ `POST /api/auth/submit-provider-review`（自助把 providerStatus 置 APPROVED）已下线 —— 安全缺口 P-A。

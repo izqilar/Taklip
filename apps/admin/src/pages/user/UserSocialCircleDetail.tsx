@@ -133,13 +133,17 @@ export default function UserSocialCircleDetail() {
   };
 
   const isCreator = detail?.circle.myRole === 'CREATOR';
+  /** Feature B：共享给他人（仅圈主 + SHARED 可见范围 + 可写）才显示「共享」列与每成员复选框 */
+  const showShareCol = isCreator && canWrite && detail?.circle.visibility === 'SHARED';
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     setSelected(new Set());
     try {
-      const res = await fetch(`${API_URL}/social-circles/${circleId}${q}`, { headers: authHeaders() });
+      // includeHidden=1：编辑页需要看到隐藏成员（带 hidden 标记）才能取消隐藏；
+      // 其余下游场景（共享详情页 / 从圈建名单 / 人员选取器）走缺省口径，服务端统一过滤。
+      const res = await fetch(`${API_URL}/social-circles/${circleId}${q}${q ? '&' : '?'}includeHidden=1`, { headers: authHeaders() });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setDetail(await res.json());
     } catch (e) {
@@ -227,6 +231,36 @@ export default function UserSocialCircleDetail() {
       return next;
     });
 
+  /**
+   * Feature B：切换成员的「对宾客共享可见」（guestVisible）。
+   * 勾选后该成员即出现在对应宾客「我的社交圈 → 已加入」记录里；取消即下架。
+   * 静默刷新本地数据（不走 load()，避免清空批量勾选态与表格 loading 抖动）。
+   */
+  const toggleGuestVisible = async (memberId: string, value: boolean) => {
+    const payload = await api(`members/${memberId}`, 'PATCH', { guestVisible: value });
+    if (payload) {
+      setDetail((prev) =>
+        prev ? { ...prev, members: prev.members.map((m) => (m.id === memberId ? { ...m, guestVisible: value } : m)) } : prev,
+      );
+    }
+  };
+
+  /**
+   * 成员隐藏（2026-10-24）：勾选后该成员在批量生成 / 共享 / 成员端等下游场景不可见且不参与选择；
+   * 过滤在服务端名单查询与批量任务成员筛选环节统一完成（非仅前端隐藏）。
+   * 乐观更新先本地置位（与 web 端同口径，避免 PATCH 在途期间复选框回弹抖动）；
+   * 失败由 api() 兜错并重拉服务端真值回滚。
+   */
+  const toggleHidden = async (memberId: string, value: boolean) => {
+    setDetail((prev) =>
+      prev ? { ...prev, members: prev.members.map((m) => (m.id === memberId ? { ...m, hidden: value } : m)) } : prev,
+    );
+    const payload = await api(`members/${memberId}`, 'PATCH', { hidden: value });
+    if (!payload) {
+      await load(); // 失败回滚：以服务端真值为准
+    }
+  };
+
   const openDraft = (m: MemberView) =>    setDraft({
       id: m.id, isNew: false, memberName: m.memberName, memberTitle: m.memberTitle ?? '',
       relation: m.relation ?? '', gender: m.gender ?? '', phone: '', unit: m.unit ?? '',
@@ -282,7 +316,7 @@ export default function UserSocialCircleDetail() {
     [memberCols, visibleColIds, isCreator],
   );
   const fixedVisibleCount = ['seq', 'name', 'status', 'joinedAt'].filter((id) => visibleColIds.has(id)).length;
-  const colCount = (isCreator && canWrite ? 1 : 0) + fixedVisibleCount + visibleCols.length + 1; // [复选框] + 序号/姓名/状态/加入时间 + 动态列 + 操作
+  const colCount = (isCreator && canWrite ? 1 : 0) + fixedVisibleCount + visibleCols.length + 1 + (showShareCol ? 1 : 0); // [复选框] + 序号/姓名/状态/加入时间 + 动态列 + [共享] + 操作
 
   /** 圈内名单单元格渲染（按列种类取值；敏感列仅圈主开启开关时可见，已在外层过滤） */
   const renderMemberCell = (m: MemberView, c: MemberListColumn): ReactNode => {
@@ -725,6 +759,10 @@ export default function UserSocialCircleDetail() {
               ))}
               {colVisible('status') && <Th>{tt('circle.col.status', '状态')}</Th>}
               {colVisible('joinedAt') && <Th>{tt('circle.col.joinedAt', '加入时间')}</Th>}
+              {/* Feature B：共享给他人（仅 SHARED 圈 + 圈主）末位「共享」列 */}
+              {showShareCol && (
+                <Th style={{ width: 56, whiteSpace: 'nowrap' }}>{tt('circle.col.share', '共享')}</Th>
+              )}
               <Th>{tt('circle.col.actions', '操作')}</Th>
             </tr>
           }
@@ -747,12 +785,41 @@ export default function UserSocialCircleDetail() {
                   </Td>
                 )}
                 {colVisible('seq') && <Td style={{ color: C.ink4 }}>{i + 1}</Td>}
-                {colVisible('name') && <Td style={{ color: C.ink1, fontWeight: 500 }}>{m.memberName || '—'}</Td>}
+                {colVisible('name') && (
+                  <Td style={{ color: C.ink1, fontWeight: 500 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      {m.memberName || '—'}
+                      {/* 成员隐藏（2026-10-24）：隐藏行加弱提示徽章，避免误以为记录丢失 */}
+                      {m.hidden && (
+                        <span
+                          title={tt('circle.hide.badgeHint', '该成员已被隐藏：批量生成、共享等下游场景不可见，取消勾选「隐藏」即恢复')}
+                          style={{ background: '#f3f4f6', color: C.ink4, borderRadius: 4, padding: '1px 8px', fontSize: 12, fontWeight: 400 }}
+                        >
+                          {tt('circle.hide.badge', '已隐藏')}
+                        </span>
+                      )}
+                    </span>
+                  </Td>
+                )}
                 {visibleCols.map((c) => (
                   <Td key={c.id}>{renderMemberCell(m, c)}</Td>
                 ))}
                 {colVisible('status') && <Td><MemberStatusBadge status={m.status} /></Td>}
                 {colVisible('joinedAt') && <Td style={{ color: C.ink4 }}>{fmtDateTime(m.joinedAt)}</Td>}
+                {/* Feature B：共享给他人复选框（SHARED 圈 + 圈主）：勾选即对该宾客可见 */}
+                {showShareCol && (
+                  <Td>
+                    <input
+                      type="checkbox"
+                      checked={!!m.guestVisible}
+                      disabled={busy}
+                      onChange={(e) => void toggleGuestVisible(m.id, e.target.checked)}
+                      aria-label={tt('circle.share.toGuest', '共享给他人')}
+                      title={tt('circle.share.toGuestHint', '勾选后该成员对已共享宾客可见')}
+                      style={{ cursor: busy ? 'not-allowed' : 'pointer', accentColor: '#16a34a' }}
+                    />
+                  </Td>
+                )}
                 <Td>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {isCreator && canWrite ? (
@@ -775,6 +842,22 @@ export default function UserSocialCircleDetail() {
                             {tt('circle.action.removeMember', '移除')}
                           </button>
                         )}
+                        {/* 成员隐藏（2026-10-24）：操作列末位复选框；对普通成员与发起人记录同样生效 */}
+                        <label
+                          title={tt('circle.hide.hint', '勾选后该成员在批量生成、共享等下游场景不可见且不参与选择')}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: C.ink3, cursor: 'pointer', userSelect: 'none' }}
+                        >
+                          <input
+                            type="checkbox"
+                            data-testid={`hide-${m.id}`}
+                            checked={!!m.hidden}
+                            disabled={busy}
+                            onChange={(e) => void toggleHidden(m.id, e.target.checked)}
+                            aria-label={tt('circle.hide.aria', '隐藏成员 {{name}}').replace('{{name}}', m.memberName || '')}
+                            style={{ cursor: busy ? 'not-allowed' : 'pointer', accentColor: '#0089e6' }}
+                          />
+                          {tt('circle.action.hide', '隐藏')}
+                        </label>
                       </>
                     ) : (
                       <span style={{ fontSize: 12, color: C.ink4 }}>—</span>

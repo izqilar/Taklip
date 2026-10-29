@@ -410,52 +410,81 @@ export class ConsoleDashboardController {
     let onboardingFinal = 0;
     let qualification = 0;
     let templateReview = 0;
+    /** 总台·作品审核：全平台待审(PENDING)模板数（D2 新增；仅 ADMIN 视角统计，代理商视角恒为 0） */
+    let workReview = 0;
     let serviceReview = 0;
     let agentComplaints = 0;
     let withdrawReview = 0;
     let investPending = 0;
     let agentMessages = 0;
     if (rp) {
-      const [onb, onbFirst, onbFinal, qual, tplRev, svcRev, comp, wdRev, msg] = await this.prisma.$transaction([
-        // 入驻审批（onboarding）：辖区待初审/复审的「入驻 / 资格升级」申请（QualificationApplication）
-        // 口径与「入驻审批」页(agent/apply)一致：辖区内全部入驻层次（代理商 / 服务商）的待审申请
-        this.prisma.qualificationApplication.count({
-          where: { kind: { in: ['provider', 'agent'] }, status: { in: ['FIRST_PENDING', 'FINAL_PENDING'] }, regionPath: { startsWith: rp } },
-        }),
-        // 待本辖区一审（FIRST_PENDING）—— 代理商自己的活
-        this.prisma.qualificationApplication.count({
-          where: { kind: { in: ['provider', 'agent'] }, status: 'FIRST_PENDING', regionPath: { startsWith: rp } },
-        }),
-        // 本辖区已进入终审（FINAL_PENDING）—— 总台的活，代理商可查看进度
-        this.prisma.qualificationApplication.count({
-          where: { kind: { in: ['provider', 'agent'] }, status: 'FINAL_PENDING', regionPath: { startsWith: rp } },
-        }),
-        // 资质审核（qualification）：辖区服务商资质待审（providerStatus=PENDING），
-        // 与「服务商资质审核队列」admin/provider-review 的辖区子集严格同口径（点进去总数 ≥ 角标）
-        this.prisma.user.count({
-          where: { ...userRp, role: 'SERVICE_PROVIDER', providerStatus: 'PENDING' },
-        }),
-        // 模板审核：本辖区待审(PENDING)模板数
-        this.prisma.template.count({
-          where: { status: 'PENDING', author: { regionPath: { startsWith: rp } } },
-        }),
-        // 服务审核：本辖区待代理商审核(review_pending)的服务/作品数（v2 新上架管线）
-        this.prisma.project.count({
-          where: { reviewStatus: 'review_pending', user: { regionPath: { startsWith: rp } } },
-        }),
-        // 意见反馈：辖区待处理（未关闭）工单数（与 feedback 的辖区子集同口径）
-        this.prisma.ticket.count({
-          where: { status: { not: 'CLOSED' }, OR: [{ regionPath: { startsWith: rp } }, { assigneeId: me.id }] },
-        }),
-        // 提现初审：辖区服务商提现待初审(pending)数
-        this.prisma.withdrawal.count({
-          where: { status: 'pending', provider: { regionPath: { startsWith: rp } } },
-        }),
-        // 业务消息：辖区 REGION 作用域、待审核(PENDING)的业务消息数
-        this.prisma.message.count({
-          where: { status: 'PENDING', scope: 'REGION', regionPath: { startsWith: rp } },
-        }),
-      ]);
+      // 业务消息角标口径：与运营端「业务消息」列表（GET /api/messages?kind=business）严格一致，
+      // 避免出现「角标说有 N 条、点进去却为空 / 列表有内容角标却是 0」的不一致。
+      // 列表 = 已发布业务消息收件箱（双向 REGION 可见）+ 辖区待审 REGION 业务消息；
+      // 角标 = 其中「未读（已发布）+ 待审核（PENDING）」的条数（即点进去需关注的子集）。
+      // 双向 REGION 可见：user.rp 是 m.rp 前缀（上级发布给下级）或反之（下级提交上级初审），
+      // 与 message.service.visibleTo 的 REGION 双向判定对齐。
+      const ancestors = rp.split('/').reduce((acc: string[], seg: string) => {
+        const prev = acc.length ? acc[acc.length - 1] + '/' : '';
+        acc.push(prev + seg);
+        return acc;
+      }, []);
+      const [onb, onbFirst, onbFinal, qual, tplRev, svcRev, comp, wdRev, bizUnread, bizPending] =
+        await this.prisma.$transaction([
+          // 入驻审批（onboarding）：辖区待初审/复审的「入驻 / 资格升级」申请（QualificationApplication）
+          // 口径与「入驻审批」页(agent/apply)一致：辖区内全部入驻层次（代理商 / 服务商）的待审申请
+          this.prisma.qualificationApplication.count({
+            where: { kind: { in: ['provider', 'agent'] }, status: { in: ['FIRST_PENDING', 'FINAL_PENDING'] }, regionPath: { startsWith: rp } },
+          }),
+          // 待本辖区一审（FIRST_PENDING）—— 代理商自己的活
+          this.prisma.qualificationApplication.count({
+            where: { kind: { in: ['provider', 'agent'] }, status: 'FIRST_PENDING', regionPath: { startsWith: rp } },
+          }),
+          // 本辖区已进入终审（FINAL_PENDING）—— 总台的活，代理商可查看进度
+          this.prisma.qualificationApplication.count({
+            where: { kind: { in: ['provider', 'agent'] }, status: 'FINAL_PENDING', regionPath: { startsWith: rp } },
+          }),
+          // 资质审核（qualification）：辖区服务商资质待审（providerStatus=PENDING），
+          // 与「服务商资质审核队列」admin/provider-review 的辖区子集严格同口径（点进去总数 ≥ 角标）
+          this.prisma.user.count({
+            where: { ...userRp, role: 'SERVICE_PROVIDER', providerStatus: 'PENDING' },
+          }),
+          // 模板审核：本辖区待审(PENDING)模板数
+          this.prisma.template.count({
+            where: { status: 'PENDING', author: { regionPath: { startsWith: rp } } },
+          }),
+          // 服务审核：本辖区待代理商审核(review_pending)的服务/作品数（v2 新上架管线）
+          this.prisma.project.count({
+            where: { reviewStatus: 'review_pending', user: { regionPath: { startsWith: rp } } },
+          }),
+          // 意见反馈：辖区待处理（未关闭）工单数（与 feedback 的辖区子集同口径）
+          this.prisma.ticket.count({
+            where: { status: { not: 'CLOSED' }, OR: [{ regionPath: { startsWith: rp } }, { assigneeId: me.id }] },
+          }),
+          // 提现初审：辖区服务商提现待初审(pending)数
+          this.prisma.withdrawal.count({
+            where: { status: 'pending', provider: { regionPath: { startsWith: rp } } },
+          }),
+          // 业务消息·未读：已发布、非公告、双向 REGION 可见、且本人未读
+          this.prisma.message.count({
+            where: {
+              status: 'PUBLISHED',
+              type: { not: 'ANNOUNCEMENT' },
+              NOT: { reads: { some: { userId: me.id } } },
+              OR: [
+                { scope: 'GLOBAL' },
+                { scope: 'REGION', regionPath: { startsWith: rp } }, // 下级提交 / 上级下发到本辖区
+                { scope: 'REGION', regionPath: { in: ancestors } }, // 上级发布到更宽泛区域（user.rp 是 m.rp 前缀）
+                { scope: 'OWN', targetRole: me.role },
+                { scope: 'USER', recipientId: me.id },
+              ],
+            },
+          }),
+          // 业务消息·待审：辖区 REGION、待审核(PENDING)、非公告（与 inbox 的 PENDING 分支同口径）
+          this.prisma.message.count({
+            where: { status: 'PENDING', scope: 'REGION', type: { not: 'ANNOUNCEMENT' }, regionPath: { startsWith: rp } },
+          }),
+        ]);
       onboarding = onb;
       onboardingFirst = onbFirst;
       onboardingFinal = onbFinal;
@@ -464,7 +493,7 @@ export class ConsoleDashboardController {
       serviceReview = svcRev;
       agentComplaints = comp;
       withdrawReview = wdRev;
-      agentMessages = msg;
+      agentMessages = bizUnread + bizPending;
       // 招商申请：辖区内 stage=NEW 的招商意向数（与「招商申请 / 意向池」登记口径一致）
       investPending = await this.prisma.recruitLead.count({
         where: { stage: 'NEW', regionPath: { startsWith: rp } },
@@ -475,6 +504,14 @@ export class ConsoleDashboardController {
         where: { kind: { in: ['provider', 'agent'] }, status: 'FINAL_PENDING' },
       });
       onboarding = onboardingFinal;
+      // 作品审核（workReview）：全平台待审(PENDING)模板数，与 admin/work-review 页面
+      // （AgentTemplateReview variant=admin → agent/templates?status=PENDING，ADMIN 作用域为全平台）同口径。
+      // ⚠️ 与「模板审核」(admin/templates → templates/admin?status=all) 当前读的是同一张 Template 表，
+      //    两个菜单共用同一待审队列，属既有产品问题（角标语义重叠），见文档待确认项 Q7。
+      //    注：admin/templates 的 badgeKey 是 `templates`，本接口不统计（恒 0），故此处不与 workReview 重复。
+      if (isAdmin) {
+        workReview = await this.prisma.template.count({ where: { status: 'PENDING' } });
+      }
     }
 
     return {
@@ -494,6 +531,7 @@ export class ConsoleDashboardController {
       onboardingFinal,
       qualification,
       templateReview,
+      workReview,
       serviceReview,
       agentComplaints,
       withdrawReview,

@@ -19,6 +19,7 @@ import {
   CreatePlaceholderDto,
   UpdatePlaceholderDto,
 } from './dto/admin.dto';
+import { invalidateAgentResolution } from '../qualification/agent-resolution.cache';
 
 /** 平台分账费率全局单例行的固定主键 */
 const FEE_CONFIG_ID = 'default';
@@ -189,11 +190,16 @@ export class AdminService {
     if (role === 'ADMIN') {
       throw new BadRequestException('禁止将用户提升为管理员');
     }
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: targetId },
       data: { role },
       select: userListSelect,
     });
+    // 角色变更会改变「ACTIVE 代理商」集合，失效归属解析缓存（TTL 兜底，旧值最多残留 60s）
+    if (target.role === 'AGENT' || role === 'AGENT') {
+      invalidateAgentResolution();
+    }
+    return updated;
   }
 
   /**
@@ -885,12 +891,35 @@ export class AdminService {
           provider: {
             select: { id: true, nickname: true, phone: true, avatar: true },
           },
-          wallet: { select: { id: true, balance: true } },
         },
       }),
       this.prisma.withdrawal.count({ where }),
     ]);
-    return { items, total };
+    // walletId 为纯字符串引用（不再走 wallet 关系）；按 ownerType 补查对应钱包余额
+    const providerIds = items
+      .filter((it: any) => it.ownerType !== 'AGENT' && it.providerId)
+      .map((it: any) => it.providerId);
+    const agentIds = items
+      .filter((it: any) => it.ownerType === 'AGENT' && it.agentId)
+      .map((it: any) => it.agentId);
+    const [pWallets, aWallets] = await this.prisma.$transaction([
+      this.prisma.providerWallet.findMany({
+        where: { providerId: { in: providerIds } },
+        select: { providerId: true, balance: true },
+      }),
+      this.prisma.agentWallet.findMany({
+        where: { agentId: { in: agentIds } },
+        select: { agentId: true, balance: true },
+      }),
+    ]);
+    const pMap = new Map(pWallets.map((w: any) => [w.providerId, w.balance]));
+    const aMap = new Map(aWallets.map((w: any) => [w.agentId, w.balance]));
+    const itemsWithWallet = items.map((it: any) => ({
+      ...it,
+      walletBalanceCents:
+        it.ownerType === 'AGENT' ? (aMap.get(it.agentId) ?? 0) : (pMap.get(it.providerId) ?? 0),
+    }));
+    return { items: itemsWithWallet, total };
   }
 
   /** 批准提现（调用 WalletService 业务规则，并写审计留痕） */

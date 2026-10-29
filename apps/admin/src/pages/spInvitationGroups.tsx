@@ -225,7 +225,7 @@ export function SPInvitationGroups() {
         onOk={onOk}
         okText="保存"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           <Form.Item name="name" label="分组名称" rules={[{ required: true, message: '请输入分组名称' }]}>
@@ -609,7 +609,7 @@ export function SPInvitationGroupDetail() {
         okText="确认添加"
         cancelText="取消"
         confirmLoading={addLoading}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form layout="vertical">
           <Form.Item label="成员类型" required>
@@ -642,7 +642,7 @@ export function SPInvitationGroupDetail() {
         okText="开始生成"
         cancelText="取消"
         confirmLoading={genLoading}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form layout="vertical">
           <Form.Item label="请柬模板" required extra="仅显示您名下的作品；首次生成后模板将锁定，更换模板需新建分组">

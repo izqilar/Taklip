@@ -147,6 +147,15 @@ export default function SocialCircles() {
                   {t('common:userCenter.circle.action.leave', { defaultValue: '退出' })}
                 </GhostButton>
               )}
+              {c.myRole === 'CREATOR' && (
+                <Link
+                  to={`/user/social-circles/${c.id}/share`}
+                  data-testid={`share-btn-${c.id}`}
+                  className="rounded border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  {t('common:userCenter.circle.action.share', { defaultValue: '共享' })}
+                </Link>
+              )}
             </>
           )}
           {zone === 'pending' &&

@@ -61,7 +61,10 @@
     "regionops": "Region Ops",
     "recruit": "Recruitment",
     "recycle": "Recycle Bin",
-    "contract": "Contract Hub"
+    "contract": "Contract Hub",
+    "resourcecenter": "Resource Center",
+    "invitationcenter": "Invitation Center",
+    "invitation": "Invitation Center"
   },
   "status": {
     "ACTIVE": "Active",
@@ -144,14 +147,16 @@
       "withdraw-review": "Withdrawal Review",
       "notices": "Notices",
       "center": "Agent Center",
-      "dashboard": "Region Overview",
+      "dashboard": "Region Business Overview",
       "users": "Region Users",
       "providers": "Region Providers",
       "orders": "Region Orders",
       "wallet": "Settlement & Wallet",
-      "feedback": "Feedback Center",
-      "messages": "Message Center",
-      "roles": "Staff Roles"
+      "feedback": "Service Reviews",
+      "messages": "Business Messages",
+      "roles": "Staff Roles",
+      "gallery": "My Gallery",
+      "walletOwn": "My Wallet"
     },
     "sp": {
       "center": "Service Center",
@@ -160,7 +165,7 @@
       "orders": "My Orders",
       "qualification": "Qualification",
       "wallet": "My Wallet",
-      "feedback": "My Reviews",
+      "feedback": "Service Reviews",
       "messages": "Messages",
       "roles": "Staff Roles",
       "schedule": "Schedule",
@@ -172,25 +177,44 @@
       "withdraw": "Withdrawals",
       "notices": "Notices",
       "team": "Team Management",
-      "clients": "My Clients"
+      "clients": "My Clients",
+      "gallery": "My Gallery",
+      "works": "My Invitations",
+      "recycle": "Recycle Bin",
+      "invitations": {
+        "fields": "List Template",
+        "lists": "Guest List",
+        "generate": "Batch Generate",
+        "groups": "Marketing Groups"
+      }
     },
     "user": {
-      "center": "用户视角",
-      "dashboard": "我的工作台",
-      "orders": "我的订单",
-      "providers": "我的服务商",
-      "coupons": "优惠与权益",
-      "wallet": "我的钱包",
-      "messages": "业务消息",
-      "reviews": "我的评价",
-      "complaints": "我的反馈",
-      "notices": "通知公告",
-      "apply": "Join or Settle In"
+      "center": "User View",
+      "dashboard": "Dashboard",
+      "orders": "My Orders",
+      "providers": "My Providers",
+      "coupons": "Coupons & Benefits",
+      "wallet": "My Wallet",
+      "messages": "Business Messages",
+      "reviews": "My Reviews",
+      "complaints": "My Feedback",
+      "notices": "Announcements",
+      "apply": "Join or Settle In",
+      "gallery": "My Gallery",
+      "works": "My Invitations",
+      "social-circles": "My Circles",
+      "recycle": "Recycle Bin",
+      "invitations": {
+        "fields": "List Template",
+        "lists": "Guest List",
+        "jobs": "Batch Generate"
+      }
     },
     "account": {
-      "profile-user": "账户详情",
+      "profile-user": "Account Details",
       "profile-provider": "Account Details",
-      "profile": "Account Details"
+      "profile": "Account Details",
+      "profile-agent": "Account Details"
     }
   },
   "pages": {
@@ -936,10 +960,9 @@
       "countdown": "Redirecting to the sign-in page in {{sec}}s",
       "confirm": "Sign in now"
     }
-  }
-,
+  },
   "placeholders": {
-    "colLabel": "Label",
+    "colLabel": "Label",
     "colSort": "Order",
     "sortTip": "Reorder (insert mode): entering 3 puts the record at position 3 and shifts every record from position 3 onward one place down. Order numbers stay unique and continuous. Leave empty on create to append at the end.",
     "sortPh": "Leave empty to append",
@@ -969,6 +992,59 @@
       "rerenderContinue": "Continue",
       "rerenderCancel": "Cancel",
       "rerenderClose": "Close"
+    }
+  },
+  "flow": {
+    "adminTitle": "Flow Tickets",
+    "adminSub": "Multi-role orchestration · audit trail & unified entry",
+    "listTitle": "Tickets",
+    "detailTitle": "Ticket Detail",
+    "emptyDetail": "Select a ticket to view details",
+    "loadFailed": "Failed to load tickets",
+    "actionOk": "Success",
+    "actionFailed": "Action failed",
+    "reasonPlaceholder": "Enter a reason (recorded in the timeline)",
+    "reasonRequired": "A reason is required for this action",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "userTitle": "My Tickets",
+    "userSub": "Orchestration · progress & timeline",
+    "empty": "No tickets yet",
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "IN_REVIEW": "In Review",
+      "SUPPLEMENT_REQUIRED": "Supplement Needed",
+      "SUPPLEMENTING": "Supplementing",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "SIGNING": "Signing",
+      "SIGNED": "Signed",
+      "COMPLETED": "Completed",
+      "WITHDRAWN": "Withdrawn",
+      "VOIDED": "Voided",
+      "CLOSED": "Closed"
+    },
+    "action": {
+      "CREATE": "Create",
+      "EDIT": "Edit",
+      "SUBMIT": "Submit",
+      "REASSIGN": "Reassign",
+      "CLAIM": "Claim",
+      "REQUEST_SUPPLEMENT": "Request Supplement",
+      "SUBMIT_SUPPLEMENT": "Submit Supplement",
+      "RE_REVIEW": "Re-review",
+      "APPROVE": "Approve",
+      "REJECT": "Reject",
+      "WITHDRAW": "Withdraw",
+      "START_SIGNING": "Start Signing",
+      "SIGN": "Sign",
+      "DECLINE_SIGN": "Decline",
+      "COMPLETE": "Complete",
+      "EXPIRE": "Expire",
+      "VOID": "Void",
+      "CLOSE": "Close",
+      "REOPEN": "Reopen"
     }
   }
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GUEST_FIELD_DEFS, type GuestData, type GuestFieldDef } from '@h5design/core';
 import { API_URL, authHeaders } from '../../utility';
 import { useLayer } from '../../providers/layerContext';
+import { useSpScope } from './invitationShared';
 
 /**
  * 运营端（用户视角）· 名单在线编辑（§9.2）
@@ -21,6 +22,12 @@ import { useLayer } from '../../providers/layerContext';
  * ★ 空行判据与字段设计解耦：只看该行所有已登记列是否全空，不硬编码 guest_name。
  * ★「保存并返回」按钮**不可**用 disabled 表达「保存中」（mousedown 失焦 → saving 置真 → 按钮禁用 →
  *    mouseup 丢弃 click，表现为「点了没反应」）；用 leaving ref + aria-busy 防重入。
+ *
+ * ★ SP 视角（`sp` prop，2026-10-23 修复运营端服务商视角编辑 404）：
+ *   路由 `/sp/invitations/lists/:id?ownerType=ORG|CLIENT`。旧实现所有请求都不带 ownerType，
+ *   服务端 resolveScope 回落 SELF 作用域 → SP 的 ORG/CLIENT 名单一律 404（无记录）。
+ *   SP 模式下 url() 统一走 useSpScope().scopeQuery 拼 ownerType(+subject)，
+ *   「保存并返回」回 `/sp/invitations/lists?ownerType=...`（保留归属单选状态）。
  */
 
 interface Row {
@@ -46,7 +53,7 @@ const C = {
   warnBg: '#fef2f2',
 };
 
-export default function UserGuestListEditor() {
+export default function UserGuestListEditor({ sp = false }: { sp?: boolean } = {}) {
   /*
    * ★ 路由参数名：运营端路由是 `/user/invitations/lists/:id`（App.tsx），
    *   而 web 端是 `invitations/lists/:listId`。本组件当初照抄基准页的
@@ -58,19 +65,31 @@ export default function UserGuestListEditor() {
   const params = useParams();
   const listId = params.id ?? params.listId ?? '';
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { objectScope, isOwnView, readonly } = useLayer();
+  const { scopeQuery } = useSpScope();
   const subject = isOwnView ? undefined : objectScope?.id;
   const canWrite = isOwnView || !readonly;
+  /** SP 模式归属：从查询串读（列表页跳转时带 ?ownerType=ORG|CLIENT），缺省 ORG */
+  const spOwnerType: 'ORG' | 'CLIENT' = searchParams.get('ownerType') === 'CLIENT' ? 'CLIENT' : 'ORG';
 
-  /** 作用域查询串（GET 从 query 读取） */
+  /**
+   * 作用域查询串（GET 从 query 读取）。
+   * SP 模式：走 useSpScope().scopeQuery 追加 ownerType(+subject)，使服务端 resolveScope
+   * 落在 ORG/CLIENT 组织域（修复 404 根因）；用户视角：仅 subject。
+   */
   const url = useCallback(
     (path: string, extra?: string) => {
+      if (sp) {
+        const withExtra = extra ? `${path}${path.includes('?') ? '&' : '?'}${extra}` : path;
+        return `${API_URL}${scopeQuery(withExtra, spOwnerType)}`;
+      }
       const parts = [subject ? `subject=${encodeURIComponent(subject)}` : '', extra]
         .filter(Boolean)
         .join('&');
       return `${API_URL}${path}${parts ? `?${parts}` : ''}`;
     },
-    [subject],
+    [subject, sp, scopeQuery, spOwnerType],
   );
   const subjBody = subject ? { subject } : {};
 
@@ -398,6 +417,7 @@ export default function UserGuestListEditor() {
     fd.append('file', file);
     fd.append('listId', listId);
     fd.append('mode', 'append');
+    if (sp) fd.append('ownerType', spOwnerType);
     if (subject) fd.append('subject', subject);
     try {
       const res = await fetch(`${API_URL}/guest-lists/import`, {
@@ -462,12 +482,13 @@ export default function UserGuestListEditor() {
         setError((prev) => prev || '部分记录保存失败，请修正后重试（为避免丢失数据，未离开本页）');
         return;
       }
-      navigate('/user/invitations/lists');
+      // SP 视角回到「宾客名单制作」页并保留归属单选状态（不得跳普通用户宾客名单页）
+      navigate(sp ? `/sp/invitations/lists?ownerType=${spOwnerType}` : '/user/invitations/lists');
     } finally {
       leaving.current = false;
       setSavingCount((c) => Math.max(0, c - 1));
     }
-  }, [commitTempRow, isRowEmpty, navigate, putRow, rename]);
+  }, [commitTempRow, isRowEmpty, navigate, putRow, rename, sp, spOwnerType]);
 
   /** 标红：非空行但缺少必填字段（空行不标红；不硬编码 guest_name） */
   const invalidRows = useMemo(() => {
@@ -639,3 +660,12 @@ export default function UserGuestListEditor() {
 
 const th: React.CSSProperties = { background: C.head, textAlign: 'left', color: C.ink3, fontWeight: 500, padding: '8px 8px' };
 const td: React.CSSProperties = { padding: '4px 8px', borderBottom: `1px solid ${C.lineSoft}` };
+
+/**
+ * 服务商视角薄包装（2026-10-23 修复运营端 SP 视角编辑名单 404）。
+ * 路由 `/sp/invitations/lists/:id` 经 App.tsx 指向本包装；`sp` 模式使编辑器
+ * 所有请求带 ownerType（列表页跳转时以 ?ownerType=ORG|CLIENT 传递归属）。
+ */
+export function SPGuestListEditor() {
+  return <UserGuestListEditor sp />;
+}

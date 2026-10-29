@@ -27,8 +27,10 @@ const MSG_SCOPE: Record<string, string> = {
 
 /**
  * 代理商 · 通知公告（只读收件箱）。
- * 复用 GET /api/messages 收件箱：后端已按代理商 regionPath 强制隔离可见范围，
- * 与「该代理商账号登录」看到的收件箱严格一致；本页仅展示权威公告 / 一般消息，纯查看。
+ *
+ * 通道互斥：显式传 kind=announcement，服务端只回 ANNOUNCEMENT（权威公告）。
+ * 一般消息（NOTICE）/ 诉求（APPEAL）归「业务消息」页（/agent/messages，取 kind=business），
+ * 两页互不交叉；可见范围仍由后端按代理商 regionPath 强制隔离。
  */
 export const AgentNotices = () => {
   const me = getStoredUser<{ role: string; regionPath?: string | null; id: string }>();
@@ -42,10 +44,14 @@ export const AgentNotices = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const { data } = await dataProvider.custom!({ url: 'messages', method: 'get' });
+      // kind=announcement：只取权威公告，与「业务消息」页严格互斥
+      const { data } = await dataProvider.custom!({
+        url: 'messages?kind=announcement',
+        method: 'get',
+      });
       const all = Array.isArray(data) ? data : [];
-      // 仅展示权威公告 / 一般消息（与 agent/messages 发布中心的审核/发布职能区分）
-      const notices = all.filter((m: any) => m.type === 'ANNOUNCEMENT' || m.type === 'NOTICE' || m.type === 'ANNOUNCED');
+      // 兜底防御：服务端已按通道过滤，这里再校验一次，杜绝任何非公告混入
+      const notices = all.filter((m: any) => m.type === 'ANNOUNCEMENT');
       setRows(notices);
     } finally {
       setLoading(false);

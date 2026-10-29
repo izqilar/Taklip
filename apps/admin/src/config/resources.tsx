@@ -1,4 +1,5 @@
 import type { ResourceProps } from '@refinedev/core';
+import { t } from '../i18n/t';
 import type { ReactNode } from 'react';
 import {
   AppstoreOutlined,
@@ -37,12 +38,25 @@ import {
 import type { LayerKey } from './permGroups';
 
 /**
- * 四层资源注册（文档 §7，共 59 项；含总台系统设置下的「字体管理」）。
+ * 四层资源注册（共 96 项；渲染菜单 92 项 + 4 个视角根）。
+ * 2026-10-27：下线 `admin/finance`（无 list 的死资源，D1），故由 97 → 96、视角根由 5 → 4。
  * - resource.name 即 dataProvider 拼接的 /api 路径（与后端端点一致）
  * - meta.layer  决定视角投影（侧栏按当前视角渲染）
  * - meta.group  侧栏分组标签
  * - meta.icon / meta.badgeKey 角标（待办数语义键）
  * - meta.home   该层首页路由（视角切换落点）
+ *
+ * ── 命名与分组铁律（见 docs/请柬云Teklip_多角色工作台菜单项规范化命名与分组优化开发文档_v2.md）──
+ * 1. `name` 是菜单稳定标识，**永不因展示名变更而重建**；改名只动 meta.label + i18n `menu.*`。
+ * 2. `meta.group` 是 MenuGroupKey 枚举引用，不是可路由父菜单；顺序由 GROUP_ORDER 决定。
+ * 3. 权限编码 `<域>:<动作>` 不从菜单名推导（见 accessControlProvider.permFor / auth.service.getAccess）。
+ *
+ * ── ⚠️ 前端路由前缀 ≠ 服务端 API 前缀（N5 登记）──
+ * 服务商层菜单/路由前缀是 `sp/*`，但服务端 API 前缀是 `api/provider/*`。
+ * 已知例外（新增服务商资源时必须显式登记，不要假设 name 等于 API 路径）：
+ *   - `sp/team`   → 读写均走 `api/provider/team`（accessControlProvider 已双写兼容）
+ *   - `sp/roles`  → 员工岗位/权限配置同样走 `api/provider/team`
+ * 其余 `sp/*` 资源走 `api/{name}`（如 `sp/income` → `api/sp/income`）。
  */
 
 /**
@@ -68,6 +82,9 @@ export type BadgeKey =
   | 'onboarding' // 代理商·入驻审批：辖区待初审/复审的入驻申请数
   | 'qualification' // 代理商·资质审核：辖区资质待审数
   | 'templateReview' // 代理商·模板审核：本辖区待审(PENDING)模板数（仅 regionPath，区别于总台 templates）
+  // 总台·作品审核：全平台待审作品数（D2 新增）。与 templateReview 分离——后者是「代理商辖区」口径，
+  // 在 ADMIN 视角恒为 0，曾导致总台「作品审核」角标永远不显示。
+  | 'workReview'
   | 'serviceReview' // 代理商·服务审核：本辖区待审(REVIEW_PENDING)服务/作品数
   | 'agentComplaints' // 代理商·意见反馈：辖区待处理投诉/建议工单数
   | 'withdrawReview' // 代理商·提现初审：辖区服务商提现待初审(pending)数
@@ -157,12 +174,15 @@ export const GROUP_LABEL: Record<MenuGroupKey, string> = {
   // ── 资源中心（用户/代理商图库与作品入口）──
   resourcecenter: '资源中心',
   // ── 请柬事务中心（独立一级分组，名称与 web 端 USER_CENTER_NAV 分组同名）──
+  // ⚠️ N3 双键同展示名：invitationcenter（用户视角）与下方 invitation（服务商）默认标题**必须保持一致**，
+  //    改一处必须同步另一处；两键不会出现在同一层，但 i18n group.* 也需同步改 6 个语言包。
   invitationcenter: '请柬事务中心',
   // ── 服务商视角七组（原型 MENU.provider）──
   databoard: '数据看板',
   orderfulfill: '订单履约',
   servicecontent: '服务与内容',
   // ── 批量请柬（服务商代客/自营：名单管理 + 生成任务）──
+  // ⚠️ N3 双键同展示名：与上方 invitationcenter 同标题，改一处必须同步另一处。
   invitation: '请柬事务中心',
   qualification: '资质中心',
   teamsetting: '工作台设置',
@@ -243,10 +263,8 @@ export const resources: ResourceProps[] = [
     list: '/admin/orders',
     meta: META('订单管理', 'console', { group: 'ops', icon: <ShoppingOutlined /> }),
   },
-  {
-    name: 'admin/finance',
-    meta: META('财务中心', 'console', { group: 'finance', icon: <WalletOutlined /> }),
-  },
+  // ⚠️ D1：原此处注册过「admin/finance」（财务中心，无 list → LayerSider 永不渲染，属死资源），
+  //    已在本次规范化中删除。总台「财务中心」分组标题由 group.finance 提供，删除无运行期副作用。
   {
     name: 'admin/wallets',
     list: '/admin/wallets',
@@ -273,6 +291,12 @@ export const resources: ResourceProps[] = [
     name: 'admin/qualifications',
     list: '/admin/qualifications',
     meta: META('入驻审批', 'console', { group: 'ops', icon: <FileDoneOutlined /> }),
+  },
+  // 流转工单中心（总台 ADMIN）：多层角色交互流转状态机的编排留痕与统一入口（T31）
+  {
+    name: 'admin/flow-tickets',
+    list: '/admin/flow-tickets',
+    meta: META('流转工单', 'console', { group: 'ops', icon: <TransactionOutlined /> }),
   },
   {
     name: 'admin/regions',
@@ -323,7 +347,9 @@ export const resources: ResourceProps[] = [
   {
     name: 'admin/work-review',
     list: '/admin/work-review',
-    meta: META('作品审核', 'console', { group: 'contentreview', icon: <FileTextOutlined />, badgeKey: 'templateReview' }),
+    // D2：角标改为独立语义键 workReview（全平台待审作品数）。原用 templateReview，
+    // 该键仅按代理商辖区口径统计，ADMIN 视角恒为 0，导致总台作品审核角标从不显示。
+    meta: META('作品审核', 'console', { group: 'contentreview', icon: <FileTextOutlined />, badgeKey: 'workReview' }),
   },
   // ── 招商拓展（总台全量 oversight）：招商申请 / 意向池 ──
   {
@@ -436,6 +462,11 @@ export const resources: ResourceProps[] = [
     meta: META('意向池', 'agent', { group: 'recruit', icon: <BankOutlined /> }),
   },
   // ── 财务中心 ──
+  {
+    name: 'agent/wallet-own',
+    list: '/agent/wallet-own',
+    meta: META(t('menu.agent.walletOwn'), 'agent', { group: 'finance', icon: <WalletOutlined /> }),
+  },
   {
     name: 'agent/settle',
     list: '/agent/settle',
@@ -560,7 +591,9 @@ export const resources: ResourceProps[] = [
   {
     name: 'sp/feedback',
     list: '/sp/feedback',
-    meta: META('我的评价', 'provider', { group: 'feedback', icon: <StarOutlined /> }),
+    // N1：原名「我的评价」→「服务评价」。本页是服务商【收到的】评价，与代理商 agent/feedback
+    // 同语义；保留"我的"会与用户端「我的评价（我发出的评价）」混淆。name/路由/权限均未变更。
+    meta: META('服务评价', 'provider', { group: 'feedback', icon: <StarOutlined /> }),
   },
   {
     name: 'sp/complaints',
@@ -725,12 +758,12 @@ export const resources: ResourceProps[] = [
     list: '/user/coupons',
     meta: META('优惠与权益', 'user', { group: 'personal', icon: <GiftOutlined /> }),
   },
-  // 入驻申请：与 web 端个人中心分组对齐（2026-09-24 新增 —— JOIN 加入 / SETTLE 入驻双隧道）
-  // 位置同 web 端：我的钱包 → 优惠与权益 → 入驻申请 → 账户详情
+  // 资格申请：与 web 端个人中心分组对齐（2026-09-24 新增 —— JOIN 加入 / SETTLE 入驻双隧道）
+  // 位置同 web 端：我的钱包 → 优惠与权益 → 资格申请 → 账户详情
   {
     name: 'user/apply',
     list: '/user/apply',
-    meta: META('入驻申请', 'user', { group: 'personal', icon: <UserAddOutlined /> }),
+    meta: META('资格申请', 'user', { group: 'personal', icon: <UserAddOutlined /> }),
   },
   {
     name: 'account/profile-user',

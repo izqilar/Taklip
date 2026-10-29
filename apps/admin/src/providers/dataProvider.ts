@@ -34,8 +34,10 @@ export function withSubject(path: string, method?: string): string {
   if (role === 'ADMIN' && subject) {
     const p = path.replace(/^\//, '');
     const isGet = (method ?? 'GET').toUpperCase() === 'GET';
+    // 「messages」原本严格相等匹配，一旦带上 ?kind= 通道参数就不再命中、subject 丢失，
+    // ADMIN 视察视角会退回成总台自身数据。改为前缀匹配，兼容 messages / messages?kind=…
     const matched = isGet
-      ? /^(provider|wallet|export|agent)\//.test(p) || p === 'messages'
+      ? /^(provider|wallet|export|agent)\//.test(p) || /^messages(\?|$)/.test(p)
       : /^(provider|export)\//.test(p);
     if (matched) {
       const sep = path.includes('?') ? '&' : '?';

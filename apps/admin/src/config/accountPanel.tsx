@@ -91,7 +91,10 @@ export const ACCOUNT_NAV: Record<LayerKey, { links: AccountLink[]; tools: Accoun
   },
   agent: {
     links: [
-      { label: '财务中心', icon: <WalletOutlined />, to: '/agent/wallet' },
+      // ⚠️ 2026-10-27：原指向 `/agent/wallet`，该路由与菜单项 `agent/settle`（结算总览）
+      // 渲染的是同一个组件 AgentSettleOverview（App.tsx:399 / :420），属遗留别名而非独立页面。
+      // 统一到规范菜单路径，避免同一页面出现两个入口。
+      { label: '财务中心', icon: <WalletOutlined />, to: '/agent/settle' },
       { label: '消息中心', icon: <NotificationOutlined />, to: '/agent/messages' },
     ],
     tools: [

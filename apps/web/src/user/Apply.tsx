@@ -1,28 +1,30 @@
 /**
- * 入驻申请（原型 u-apply）
+ * 资格申请 · 业务申请流水（原型 u-apply，路由 /user/apply）
+ *
+ * 定位调整：原「申请方式」+「申请说明」两个模块已**合并打包**为独立页面「业务申请表单」
+ * （/user/apply-form，见 ApplyForm.tsx）。本页保留：
+ *  身份卡（头像 / 账号编号 / 手机号 / 当前身份徽章 / 已加入团队）
+ *  → 我的申请（业务申请流水：在途可撤回，含驳回意见、进度详情、补充资料提交）
+ *  → 「新建业务申请」入口（跳转表单页）
  *
  * 双隧道入口（用户→服务商/代理商的资格通道）：
- *  ① 加入（JOIN）：加入已有服务商 / 代理商团队，**身份仍是普通用户**，
- *     审批通过后在目标组织获得员工关系（OrgStaff），参与该团队的活动。
- *     数据：GET /api/user/join-targets → POST /api/user/join-applications
- *  ② 入驻（SETTLE）：资格升级，成为服务商 / 代理商主体，**平台身份 User.role 变更**，
- *     由总台 ADMIN 做初审 / 终审。
- *     数据：POST /api/user/qualifications（既有 QualificationApplication 双阶段模型）
+ *  ① 加入（JOIN）：加入已有服务商 / 代理商团队，**身份仍是普通用户**
+ *  ② 入驻（SETTLE）：资格升级，成为服务商 / 代理商主体，**平台身份 User.role 变更**
  *
  * ⚠️ 术语：正式文案统一用「入驻」（settle in），不用「入住」（hotel check-in）。
- *
- * 页面结构（对齐交互草图）：
- *  身份卡（头像 / 账号编号 / 手机号 / 当前身份徽章 / 已加入团队）
- *  → 我的申请（在途可撤回，含拒绝详情）
- *  → Panel「申请方式」（类型单选 + 层次单选 + 省/市/区三联动 + 归所团队检索）
- *  → Panel「申请说明」（≤500 字）
- *  → 提交
  */
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
+import { statusMeta, DOWNGRADE_REASON_LABELS, ROLE_LEVEL, isValidDowngradeTarget } from '@h5design/qualification';
+import {
+  UpgradeProgressTracker,
+  TransitionTimeline,
+  StageRequirementsPanel,
+  responsibleLabel,
+} from '@h5design/qualification-ui';
 import {
   PageHead,
   Panel,
@@ -32,27 +34,8 @@ import {
   cleanCode,
 } from './shared';
 import { CertUpload } from './CertUpload';
-import { clearApplyPrefill, readApplyPrefill, type ApplyPrefill } from './applyPrefill';
 
-type ApplyMode = 'JOIN' | 'SETTLE';
 type OrgLayer = 'PROVIDER' | 'AGENT';
-
-interface RegionNode {
-  id: string;
-  code: string;
-  name: string;
-  level: number;
-  regionPath: string | null;
-  children: RegionNode[];
-}
-
-interface JoinTarget {
-  id: string;
-  name: string;
-  phone: string | null;
-  regionLabel: string | null;
-  regionPath: string | null;
-}
 
 interface MyApplication {
   id: string;
@@ -64,220 +47,204 @@ interface MyApplication {
   status: string;
   createdAt: string;
   reviewNote?: string | null;
+  /** 提交时身份快照（升级前以 USER 发起的申请，升级后仍可见，便于区分历史归属） */
+  roleSnapshot?: string | null;
   /** 原始记录（重提时回填材料用） */
   raw?: any;
 }
 
-/** 6 种服务类型（与 admin SERVICE_ROLE_KEYS 同一语义，键指向 userCenter.svc.*） */
-const SERVICE_SCOPES: { value: string; key: string }[] = [
-  { value: 'DESIGN', key: 'userCenter.svc.design' },
-  { value: 'PHOTO', key: 'userCenter.svc.photo' },
-  { value: 'VENUE', key: 'userCenter.svc.venue' },
-  { value: 'FLORAL', key: 'userCenter.svc.floral' },
-  { value: 'STEWARD', key: 'userCenter.svc.steward' },
-  { value: 'PERFORM', key: 'userCenter.svc.perform' },
-];
+/**
+ * 状态链（状态机数据缺失时的降级展示，如 JOIN 隧道没有五步管线）。
+ *
+ * 节点文案与配色**全部取自共享内核 `statusMeta`**，仅是对现有 status 字段的投影，
+ * 不新增状态、不新增流转规则 —— 与「不重复实现状态机」一致。
+ */
+function StatusChain({
+  t,
+  status,
+  createdAt,
+  reviewedAt,
+}: {
+  t: any;
+  status: string;
+  createdAt: string;
+  reviewedAt?: string | null;
+}) {
+  const meta = statusMeta(status);
+  const DOT: Record<string, string> = {
+    DONE: 'border-[#14676b] bg-[#14676b] text-white',
+    ACTIVE: 'border-[#D24830] bg-[#D24830] text-white',
+    FAILED: 'border-[#c02b33] bg-[#c02b33] text-white',
+    MUTED: 'border-[#c9bda8] bg-[#e6ded0] text-[#6e5f4a]',
+  };
+  const resultState =
+    status === 'APPROVED' ? 'DONE' : status === 'REJECTED' ? 'FAILED' : 'MUTED';
+  const nodes = [
+    {
+      key: 'submit',
+      label: t('userCenter.apply.chainSubmitted', { defaultValue: '已提交' }),
+      state: 'DONE',
+      at: createdAt ?? null,
+    },
+    {
+      key: 'waiting',
+      label: t('userCenter.apply.chainWaiting', { defaultValue: '待受理' }),
+      state: reviewedAt ? 'DONE' : status === 'PENDING' ? 'ACTIVE' : 'MUTED',
+      at: reviewedAt ?? null,
+    },
+    ...(meta.terminal
+      ? [
+          {
+            key: 'result',
+            label: statusText(t, status),
+            state: resultState,
+            at: reviewedAt ?? null,
+          },
+        ]
+      : []),
+  ];
+  /** 当前所处节点：终态为结果节点，否则为「待受理」节点 —— 高亮展示 */
+  const currentKey = meta.terminal ? 'result' : 'waiting';
 
-/** 证件类型（与运营端 / 注册即入驻资料页同一枚举） */
-const CERT_TYPES: { value: string; key: string }[] = [
-  { value: 'ID_CARD', key: 'userCenter.apply.material.cert.idCard' },
-  { value: 'BUSINESS_LICENSE', key: 'userCenter.apply.material.cert.license' },
-  { value: 'OTHER', key: 'userCenter.apply.material.cert.other' },
-];
+  return (
+    <div className="flex flex-wrap items-start">
+      {nodes.map((n, i) => (
+        <div key={n.key} className="flex items-start">
+          <div className="w-[66px] shrink-0 text-center">
+            <div
+              className={`mx-auto flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 text-[12px] font-bold ${
+                DOT[n.state] ?? DOT.MUTED
+              } ${n.key === currentKey ? 'ring-2 ring-[#D24830]/25' : ''}`}
+            >
+              {n.state === 'DONE' ? '✓' : n.state === 'FAILED' ? '✕' : i + 1}
+            </div>
+            <div
+              className={`mt-1 text-[12px] font-semibold ${
+                n.key === currentKey ? 'text-[#2a2118]' : 'text-[#4c4236]'
+              }`}
+            >
+              {n.label}
+            </div>
+            {n.at ? (
+              <div className="mt-0.5 text-[10.5px] text-[#8b7c68]">
+                {new Date(n.at).toLocaleString('zh-CN', {
+                  hour12: false,
+                  month: '2-digit',
+                  day: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </div>
+            ) : null}
+          </div>
+          {i < nodes.length - 1 && (
+            <div className="mt-[12px] h-[2px] w-[26px] shrink-0 bg-[rgba(74,60,42,0.18)]" />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
-const MAX_REASON = 500;
+/**
+ * 可「编辑原申请内容并重新提交」的状态集合 —— **双隧道统一口径**。
+ *
+ * ⚠️ 历史缺陷：此前编辑按钮外层加了 `m.kind === 'SETTLE'` 门禁，导致 JOIN 隧道
+ * （加入团队申请）即便处于「已撤回 / 已驳回」也**完全不渲染按钮**，
+ * 用户看到的是「无入口」而非「置灰」，业务卡死（见截图红框 JA-* 记录）。
+ * 现 JOIN / SETTLE 共用同一判断，且两端 resubmit 接口的状态守卫与此完全一致。
+ *
+ * · WITHDRAWN：用户提交后上层未处理即主动撤回 → 必须可编辑，否则流程终止
+ * · REJECTED ：上层驳回并给出意见 → 依意见修改后再次提交
+ * · 其余（PENDING / FIRST_PENDING 审核中、FIRST_PASSED / FINAL_PENDING 审批中、
+ *        APPROVED 已通过、ACCEPTED 已接收）→ 置灰不可点
+ */
+const EDITABLE_STATUSES = ['REJECTED', 'WITHDRAWN'];
 
 /** 申请 / 入驻状态 → 徽章色（与运营端 StatusBadge tone 同口径） */
 const statusTone = (s?: string): 'warn' | 'ok' | 'bad' | 'mut' => {
   if (!s) return 'mut';
-  if (['APPROVED', 'FIRST_PASSED'].includes(s)) return 'ok';
-  if (['REJECTED', 'WITHDRAWN'].includes(s)) return 'bad';
-  return 'warn';
+  // tone 口径同样取自共享内核，避免两端对同一状态配色不一致
+  switch (statusMeta(s).tone) {
+    case 'ok':
+      return 'ok';
+    case 'bad':
+      return 'bad';
+    case 'muted':
+      return 'mut';
+    default:
+      return 'warn';
+  }
 };
 
+/**
+ * 状态文案 —— 单一真源来自共享内核 `@h5design/qualification` 的 `STATUS_META`。
+ * 历史缺陷：申请端 / 审批端各自维护状态文案 map（共 4 份），
+ * 新增状态或改术语时必然漏改，导致「同一状态两种叫法」。
+ * 现在只做 key → 文案解析，术语以共享内核为准。
+ */
 const statusText = (t: any, s?: string): string => {
-  const map: Record<string, string> = {
-    PENDING: 'userCenter.apply.status.pending',
-    APPROVED: 'userCenter.apply.status.approved',
-    REJECTED: 'userCenter.apply.status.rejected',
-    WITHDRAWN: 'userCenter.apply.status.withdrawn',
-    FIRST_PENDING: 'userCenter.apply.status.firstPending',
-    FIRST_PASSED: 'userCenter.apply.status.firstPassed',
-    FINAL_PENDING: 'userCenter.apply.status.finalPending',
-  };
-  return s && map[s] ? t(map[s]) : s ?? '—';
+  if (!s) return '—';
+  const meta = statusMeta(s);
+  if (meta.raw !== s) return s; // 未知状态原样展示
+  return t(meta.i18nKey, { defaultValue: meta.label });
 };
-
-/** 根据 regionPath（如 "65/6501/650105"）反查三级联动的 provinceId/cityId/districtId。
- *  区域树异步加载完成后调用；select 的 value 是节点 id，故需从树里按 regionPath 索引找出对应 id。 */
-function resolveRegionByPath(
-  tree: RegionNode[],
-  regionPath: string,
-): { provinceId: string; cityId: string; districtId: string } | null {
-  const byPath = new Map<string, RegionNode>();
-  const walk = (nodes: RegionNode[]) => {
-    for (const n of nodes) {
-      if (n.regionPath) byPath.set(n.regionPath, n);
-      if (n.children?.length) walk(n.children);
-    }
-  };
-  walk(tree);
-  const segs = regionPath.split('/').filter(Boolean);
-  if (segs.length === 0) return null;
-  const province = byPath.get(segs[0]);
-  if (!province) return null;
-  const city = segs[1] ? byPath.get(`${segs[0]}/${segs[1]}`) : undefined;
-  const district = segs[2] ? byPath.get(regionPath) : undefined;
-  return {
-    provinceId: province.id,
-    cityId: city?.id ?? '',
-    districtId: district?.id ?? '',
-  };
-}
 
 export default function Apply() {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
 
-  /* ── 表单状态 ── */
-  const [mode, setMode] = useState<ApplyMode>('JOIN');
-  const [layer, setLayer] = useState<OrgLayer>('PROVIDER');
-  const [tree, setTree] = useState<RegionNode[]>([]);
-  const [provinceId, setProvinceId] = useState('');
-  const [cityId, setCityId] = useState('');
-  const [districtId, setDistrictId] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [targets, setTargets] = useState<JoinTarget[]>([]);
-  const [targetId, setTargetId] = useState('');
-  const [scopes, setScopes] = useState<string[]>([]);
-  /* ── 主体资质材料（M3 材料前置：与注册即入驻资料页同口径，提交即随申请落库） ── */
-  const [applicantName, setApplicantName] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [certType, setCertType] = useState('ID_CARD');
-  const [certNo, setCertNo] = useState('');
-  const [certExpire, setCertExpire] = useState('');
-  const [certLongTerm, setCertLongTerm] = useState(false);
-  const [issuer, setIssuer] = useState('');
-  /** 资质附件：身份证 / 营业执照等，上传后回填 URL 数组（替代原「证件 URL 文本域」） */
-  const [attachments, setAttachments] = useState<string[]>([]);
-  /** 驳回 / 撤回后重提：指向原申请（生成新申请，旧单保留为历史） */
-  const [resubmitOfId, setResubmitOfId] = useState<string | null>(null);
-  const [fallbackRegion, setFallbackRegion] = useState<{ regionPath: string | null; label: string | null } | null>(
-    null,
-  );
-  const [reason, setReason] = useState('');
   const [mine, setMine] = useState<MyApplication[]>([]);
   const [teams, setTeams] = useState<string[]>([]);
   const [loadingMine, setLoadingMine] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  /** 注册即入驻（/onboarding）带入的预填资料；非空时展示「已带入」提示条 */
-  const [prefill, setPrefill] = useState<ApplyPrefill | null>(null);
-  /** 区域三级反查只执行一次（区域树异步加载完成后触发） */
-  const [prefillRegionDone, setPrefillRegionDone] = useState(false);
+  /** 详情面板内的「补充资料」上传态 */
+  const [supplementFiles, setSupplementFiles] = useState<string[]>([]);
+  const [submittingSupplement, setSubmittingSupplement] = useState(false);
+  /** 角色降级（DOWNGRADE）：我的降级申请列表 + 发起弹窗态 */
+  const [downgrades, setDowngrades] = useState<any[]>([]);
+  const [loadingDowngrades, setLoadingDowngrades] = useState(false);
+  const [showDgModal, setShowDgModal] = useState(false);
+  const [dgTargetRole, setDgTargetRole] = useState('');
+  const [dgReason, setDgReason] = useState<keyof typeof DOWNGRADE_REASON_LABELS | ''>('');
+  const [dgSuccessor, setDgSuccessor] = useState('');
+  const [dgToAdmin, setDgToAdmin] = useState(false);
+  const [dgSubmitting, setDgSubmitting] = useState(false);
+  const [dgError, setDgError] = useState('');
+  /** 降级进度详情展开：记录展开的降级 id 与详情数据 */
+  const [dgDetailId, setDgDetailId] = useState<string | null>(null);
+  const [dgDetail, setDgDetail] = useState<any | null>(null);
+  const [dgDetailLoading, setDgDetailLoading] = useState(false);
+  /** 申请进度详情展开：记录当前展开的 SETTLE 申请 id 与详情数据 */
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
-  const provinces = tree.filter((r) => r.level === 1);
-  const cities = provinces.find((p) => p.id === provinceId)?.children ?? [];
-  const districts = cities.find((c) => c.id === cityId)?.children ?? [];
-
-  /** 当前已选区域（取最末一级） */
-  const selectedRegion = useMemo<{ id: string; label: string; regionPath: string | null } | null>(() => {
-    const p = provinces.find((x) => x.id === provinceId);
-    if (!p) return null;
-    const c = cities.find((x) => x.id === cityId);
-    const d = districts.find((x) => x.id === districtId);
-    const last = d ?? c ?? p;
-    const names = [p.name, c?.name, d?.name].filter(Boolean) as string[];
-    return { id: last.id, label: names.join(' / '), regionPath: last.regionPath };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tree, provinceId, cityId, districtId]);
-
-  const isJoin = mode === 'JOIN';
-
-  /* ── 初始化：区域树 + 我的申请 ── */
+  /* ── 初始化 ── */
   useEffect(() => {
-    api.get<any[]>('/api/regions/tree').then((r) => setTree(r ?? [])).catch(() => setTree([]));
-    // 预填实名与手机号，减少重复录入
-    if (user?.realName) setApplicantName(user.realName);
-    if ((user as any)?.phone) setContactPhone((user as any).phone);
+    // 注册即入驻（/onboarding）带入的预填资料：表单已迁至独立页，此处转交过去渲染。
+    // 仅认**导航 state**（即时交接），不读 sessionStorage —— 否则残留预填会让每次进入
+    // 本列表页都被重定向到表单页，导致用户无法停留在申请流水页。
+    const incoming = (location.state as any)?.prefill;
+    if (incoming) {
+      navigate('/user/apply-form', { replace: true, state: { prefill: incoming } });
+      return;
+    }
     loadMine();
+    loadDowngrades();
+    // 提交 / 重提完成后由表单页带回来的回执提示
+    const back = (location.state as any)?.toast;
+    if (back) setToast(back);
     // 当前已加入的团队（身份卡徽章展示）
     api
       .get<any>('/api/user/dashboard')
       .then((d: any) => setTeams(Array.isArray(d?.teams) ? d.teams.map((x: any) => x.name ?? x.orgName) : []))
       .catch(() => setTeams([]));
-  }, []);
-
-  /* ── 注册即入驻（/onboarding）带入的预填资料：一次性渲染为表单字段 ──
-   * 注意：Onboarding 提交时已经落单；这里的预填只是「回显」用户在注册流里已填的内容，
-   * 让用户确认资料已带入，而非重复提交（重复提交会生成新申请，旧单保留为历史）。 */
-  useEffect(() => {
-    const incoming = (location.state as any)?.prefill ?? readApplyPrefill();
-    if (!incoming) return;
-    setPrefill(incoming);
-    setMode('SETTLE');
-    setLayer(incoming.kind === 'agent' ? 'AGENT' : 'PROVIDER');
-    if (incoming.reason != null) setReason(incoming.reason);
-    if (Array.isArray(incoming.serviceScopes)) setScopes(incoming.serviceScopes);
-    if (incoming.applicantName != null) setApplicantName(incoming.applicantName);
-    if (incoming.phone != null) setContactPhone(incoming.phone);
-    if (incoming.certType) setCertType(incoming.certType);
-    if (incoming.certNo != null) setCertNo(incoming.certNo);
-    if (incoming.certExpire != null) setCertExpire(incoming.certExpire);
-    setCertLongTerm(!!incoming.certLongTerm);
-    if (incoming.issuer != null) setIssuer(incoming.issuer ?? '');
-    if (Array.isArray(incoming.attachments)) setAttachments(incoming.attachments);
-    // 区域（依赖区域树）交给下方 effect 处理
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  /* ── 区域树加载完成后，用预填 regionPath 反查三级联动 ──
-   * 注意：挂载首帧 prefill 仍为 null（上方消费 effect 的 setState 尚未提交），
-   * 此时绝不能置 prefillRegionDone=true —— 否则区域树/预填稍后就绪时本 effect
-   * 会被 `if (prefillRegionDone) return` 直接短路，三级联动永远填不上。
-   * 正确做法：prefill 未就绪时先返回（不标记完成），等 prefill 与区域树都到位再反查。 */
-  useEffect(() => {
-    if (prefillRegionDone) return;
-    if (!prefill) return; // 等待「消费预填资料」effect 提交
-    if (prefill.regionPath && tree.length === 0) return; // 需要区域时等待树加载
-    if (prefill.regionPath) {
-      const r = resolveRegionByPath(tree, prefill.regionPath);
-      if (r) {
-        setProvinceId(r.provinceId);
-        setCityId(r.cityId);
-        setDistrictId(r.districtId);
-      }
-    }
-    setPrefillRegionDone(true);
-  }, [tree, prefill, prefillRegionDone]);
-
-  /* ── 层次 / 区域变化 → 重新检索可加入团队 ── */
-  useEffect(() => {
-    if (!isJoin) {
-      setTargets([]);
-      setTargetId('');
-      return;
-    }
-    let alive = true;
-    api
-      .get<JoinTarget[]>('/api/user/join-targets', {
-        orgType: layer,
-        regionId: selectedRegion?.id ?? '',
-        keyword: keyword || '',
-      })
-      .then((rows) => {
-        if (!alive) return;
-        setTargets(rows ?? []);
-        if (!rows?.some((r) => r.id === targetId)) setTargetId('');
-      })
-      .catch(() => alive && setTargets([]));
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layer, selectedRegion?.id, keyword, isJoin]);
 
   async function loadMine() {
     setLoadingMine(true);
@@ -295,6 +262,7 @@ export default function Apply() {
         status: j.status,
         createdAt: j.createdAt,
         reviewNote: j.reviewNote,
+        raw: j,
       })),
       ...(quals ?? []).map((q) => ({
         id: q.id,
@@ -305,215 +273,217 @@ export default function Apply() {
         status: q.status,
         createdAt: q.createdAt,
         reviewNote: q.reviewNote,
+        roleSnapshot: (q as any).applicantRoleAtSubmission ?? null,
         raw: q,
       })),
     ]);
     setLoadingMine(false);
   }
 
-  async function submit() {
-    setError('');
-    setToast('');
-    if (!reason.trim()) {
-      setError(t('userCenter.apply.reasonRequired'));
+  /** 角色降级列表（本人） */
+  async function loadDowngrades() {
+    if ((user as any)?.role === 'USER') {
+      setDowngrades([]);
       return;
     }
-    if (isJoin && !targetId) {
-      setError(t('userCenter.apply.needTarget'));
-      return;
-    }
-    // 入驻：区域必填（服务商区域决定归属代理商，留空会产出无人管辖的孤立主体）
-    // 重提时若未重新选择，沿用原申请区域
-    const region = selectedRegion ?? fallbackRegion;
-    if (!isJoin && !region) {
-      setError(t('userCenter.apply.needRegionAny'));
-      return;
-    }
-    if (!isJoin && layer === 'AGENT' && !districtId && !resubmitOfId) {
-      setError(t('userCenter.apply.needRegion'));
-      return;
-    }
-    if (!isJoin && layer === 'PROVIDER' && scopes.length === 0) {
-      setError(t('userCenter.apply.needScope'));
-      return;
-    }
-    // 入驻：主体资质材料（M3 材料前置，让代理一审能看到真实材料）
-    if (!isJoin) {
-      if (!applicantName.trim()) {
-        setError(t('userCenter.apply.material.err.applicantName'));
-        return;
-      }
-      if (!contactPhone.trim()) {
-        setError(t('userCenter.apply.material.err.phone'));
-        return;
-      }
-      if (!certNo.trim()) {
-        setError(t('userCenter.apply.material.err.certNo'));
-        return;
-      }
-      if (!certLongTerm && !certExpire) {
-        setError(t('userCenter.apply.material.err.certExpire'));
-        return;
-      }
-      if (attachments.length === 0) {
-        setError(t('userCenter.apply.material.err.attachments'));
-        return;
-      }
-    }
-    setSubmitting(true);
+    setLoadingDowngrades(true);
     try {
-      if (isJoin) {
-        await api.post('/api/user/join-applications', {
-          orgType: layer,
-          orgId: targetId,
-          regionPath: selectedRegion?.regionPath ?? null,
-          regionLabel: selectedRegion?.label ?? null,
-          reason: reason.trim(),
-        });
-      } else {
-        await api.post('/api/user/qualifications', {
-          kind: layer === 'AGENT' ? 'agent' : 'provider',
-          reason: reason.trim(),
-          serviceScopes: layer === 'PROVIDER' ? scopes : [],
-          regionPath: region?.regionPath ?? null,
-          regionLabel: region?.label ?? null,
-          // 重提溯源：新申请指向旧单，旧单保留为历史
-          ...(resubmitOfId ? { resubmitOfId } : {}),
-          applicantName: applicantName.trim(),
-          phone: contactPhone.trim(),
-          certType,
-          certNo: certNo.trim(),
-          certExpire: certLongTerm ? '' : certExpire,
-          certLongTerm,
-          issuer: issuer.trim() || null,
-          attachments,
-        });
-      }
-      setToast(t('userCenter.apply.submitted'));
-      setReason('');
-      setScopes([]);
-      setTargetId('');
-      setCertNo('');
-      setCertExpire('');
-      setCertLongTerm(false);
-      setIssuer('');
-      setAttachments([]);
-      setResubmitOfId(null);
-      setFallbackRegion(null);
+      const list = await api.get<any[]>('/api/user/downgrades').catch(() => [] as any[]);
+      setDowngrades(Array.isArray(list) ? list : []);
+    } finally {
+      setLoadingDowngrades(false);
+    }
+  }
+
+  /** 当前角色可降级到的目标层级（低于当前 role 的全部 lower 层级） */
+  function downgradeTargetOptions(): { value: string; label: string }[] {
+    const cur = ROLE_LEVEL[(user as any)?.role];
+    if (cur === undefined) return [];
+    return (['AGENT', 'SERVICE_PROVIDER', 'USER'] as const)
+      .filter((r) => ROLE_LEVEL[r] < cur)
+      .map((r) => ({ value: r, label: r === 'USER' ? t('userCenter.apply.identityUser', { defaultValue: '普通用户' }) : r }));
+  }
+
+  /** 发起自愿降级（三步：发起冻结 → 指定接管人/转交Admin → 总台审核） */
+  async function submitDowngrade() {
+    setDgError('');
+    const fromRole = (user as any)?.role;
+    if (!dgTargetRole || !isValidDowngradeTarget(fromRole, dgTargetRole)) {
+      setDgError(t('userCenter.apply.dgTargetInvalid', { defaultValue: '请选择低于当前角色的目标层级' }));
+      return;
+    }
+    if (!dgReason) {
+      setDgError(t('userCenter.apply.dgReasonRequired', { defaultValue: '请选择降级原因' }));
+      return;
+    }
+    if (!dgSuccessor && !dgToAdmin) {
+      setDgError(t('userCenter.apply.dgSuccessorRequired', { defaultValue: '须指定接管人或选择转交总台接管' }));
+      return;
+    }
+    setDgSubmitting(true);
+    try {
+      await api.post('/api/user/downgrades', {
+        targetRole: dgTargetRole,
+        reason: dgReason,
+        successorId: dgToAdmin ? undefined : dgSuccessor || undefined,
+        toAdmin: dgToAdmin,
+      });
+      setShowDgModal(false);
+      setDgTargetRole('');
+      setDgReason('');
+      setDgSuccessor('');
+      setDgToAdmin(false);
+      setToast(t('userCenter.apply.dgSubmitted', { defaultValue: '降级申请已提交：账户已冻结，待总台审核通过后撤销角色' }));
+      await loadDowngrades();
       await loadMine();
     } catch (e: any) {
-      setError(e?.message || t('userCenter.apply.submitFailed'));
+      setDgError(e?.message || t('userCenter.apply.submitFailed'));
     } finally {
-      setSubmitting(false);
+      setDgSubmitting(false);
     }
   }
 
-  /** 驳回 / 撤回后重新提交：预填原申请材料，生成新申请并指向旧单（保留历史与整改轨迹） */
-  function resubmit(m: MyApplication) {
-    const q = m.raw ?? {};
-    setMode('SETTLE');
-    setLayer(m.layer);
-    setScopes(Array.isArray(q.serviceScopes) ? q.serviceScopes : []);
-    setApplicantName(q.applicantName ?? applicantName);
-    setContactPhone(q.phone ?? contactPhone);
-    setCertType(q.certType ?? 'ID_CARD');
-    setCertNo(q.certNo ?? '');
-    setCertExpire(q.certExpire ?? '');
-    setCertLongTerm(!!q.certLongTerm);
-    setIssuer(q.issuer ?? '');
-    setAttachments(Array.isArray(q.attachments) ? q.attachments : []);
-    setFallbackRegion({ regionPath: q.regionPath ?? null, label: q.regionLabel ?? null });
-    setResubmitOfId(m.id);
-    setError('');
-    setToast('');
+  /** 展开/收起某条降级申请的进度详情 */
+  async function loadDgDetail(id: string) {
+    if (dgDetailId === id) {
+      setDgDetailId(null);
+      setDgDetail(null);
+      return;
+    }
+    setDgDetailId(id);
+    setDgDetail(null);
+    setDgDetailLoading(true);
+    try {
+      const r = await api.get<any>(`/api/user/downgrades/${id}`);
+      setDgDetail(r ?? null);
+    } catch {
+      setDgDetail(null);
+    } finally {
+      setDgDetailLoading(false);
+    }
   }
 
+  /** 驳回 / 撤回后「编辑原申请内容并重新提交」：跳转独立表单页并锁定原申请（就地重提，不新建） */
+  function editResubmit(m: MyApplication) {
+    navigate(`/user/apply-form?edit=${encodeURIComponent(m.id)}&kind=${m.kind}`);
+  }
+
+  /**
+   * 撤回（仅「待上层处理」阶段可撤，服务端两级守卫同口径）。
+   * 撤回是终止性操作（会消解上层待办且上层列表不再展示），故**必须二次确认**。
+   */
   async function withdraw(id: string, kind: 'JOIN' | 'SETTLE') {
+    const confirmed = window.confirm(
+      t('userCenter.apply.withdrawConfirm', {
+        defaultValue:
+          '确认撤回该申请？\n\n撤回后：\n· 本单不再进入上层审批，上层待办 / 历史列表中不再显示\n· 你仍可点击「编辑并重新提交」，修改内容后沿用原单号再次提交',
+      }),
+    );
+    if (!confirmed) return;
+    setError('');
+    setToast('');
     try {
       if (kind === 'JOIN') {
         await api.del<{ ok: boolean }>(`/api/user/join-applications/${id}`);
       } else {
         await api.del<{ ok: boolean }>(`/api/user/qualifications/${id}`);
       }
+      setToast(
+        t('userCenter.apply.withdrawnHint', {
+          defaultValue: '已撤回：该申请不再进入上层审批，可点击「编辑并重新提交」修改后再次提交（沿用原单号）',
+        }),
+      );
       await loadMine();
     } catch (e: any) {
       setError(e?.message || t('userCenter.apply.withdrawFailed'));
     }
   }
 
-  const Radio = ({
-    checked,
-    label,
-    desc,
-    onClick,
-  }: {
-    checked: boolean;
-    label: string;
-    desc?: string;
-    onClick: () => void;
-  }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex w-full items-start gap-2.5 rounded-[10px] border px-3 py-2.5 text-left transition ${
-        checked
-          ? 'border-[#D24830] bg-[rgba(210,72,48,0.06)]'
-          : 'border-[rgba(74,60,42,0.14)] bg-[#fffefb] hover:border-[#D24830]/40'
-      }`}
-    >
-      <span
-        className={`mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-          checked ? 'border-[#D24830]' : 'border-[rgba(74,60,42,0.30)]'
-        }`}
-      >
-        {checked && <span className="h-2 w-2 rounded-full bg-[#D24830]" />}
-      </span>
-      <span className="min-w-0">
-        <span className={`block text-[13.5px] ${checked ? 'font-semibold text-[#D24830]' : 'font-medium text-[#2a2118]'}`}>
-          {label}
-        </span>
-        {desc && <span className="mt-0.5 block text-[12px] leading-snug text-[#6e5f4a]">{desc}</span>}
-      </span>
-    </button>
-  );
+  /**
+   * 在「状态机相关记录」（详情面板）内直接提交补充资料：仅追加 attachments，
+   * 复用 `/resubmit` 端点（服务端从原单合并其余字段），提交后随原申请重新进入审核。
+   */
+  async function submitSupplement(m: MyApplication) {
+    if (supplementFiles.length === 0) return;
+    const existing = Array.isArray(m.raw?.attachments) ? (m.raw.attachments as string[]) : [];
+    const merged = Array.from(new Set([...existing, ...supplementFiles])).filter(Boolean);
+    setSubmittingSupplement(true);
+    try {
+      await api.post(`/api/user/qualifications/${m.id}/resubmit`, { attachments: merged });
+      setSupplementFiles([]);
+      setToast(t('userCenter.apply.supplementSubmitted', { defaultValue: '补充资料已提交，申请已重新进入审核' }));
+      await loadMine();
+      const r = await api.get<any>(`/api/user/qualifications/${m.id}`).catch(() => null);
+      if (r) setDetail(r);
+    } catch (e: any) {
+      setError(e?.message || t('userCenter.apply.submitFailed'));
+    } finally {
+      setSubmittingSupplement(false);
+    }
+  }
 
-  const Label = ({ children }: { children: React.ReactNode }) => (
-    <div className="mb-1.5 text-[12.5px] font-semibold text-[#6e5f4a]">{children}</div>
-  );
-
-  const selectCls =
-    'h-[36px] w-full rounded-md border border-[rgba(74,60,42,0.16)] bg-[#fffefb] px-2.5 text-[13.5px] text-[#2a2118] outline-none focus:border-[#D24830]';
-  const inputCls =
-    'h-[36px] w-full rounded-md border border-[rgba(74,60,42,0.16)] bg-[#fffefb] px-2.5 text-[13.5px] text-[#2a2118] outline-none focus:border-[#D24830]';
+  /**
+   * 展开 / 收起某条申请的进度详情（懒加载全量装配数据）。
+   *
+   * 两条隧道共用：SETTLE 走 `pipeline.assemble()` 详情（含 progress / stageChecks / transitions）；
+   * JOIN 走加入申请详情（同构响应体，progress 为 null、transitions 由审计字段装配）。
+   */
+  async function loadDetail(id: string, kind: 'JOIN' | 'SETTLE') {
+    if (detailId === id) {
+      setDetailId(null);
+      setDetail(null);
+      return;
+    }
+    setDetailId(id);
+    setDetail(null);
+    setDetailLoading(true);
+    try {
+      const url =
+        kind === 'JOIN' ? `/api/user/join-applications/${id}` : `/api/user/qualifications/${id}`;
+      const r = await api.get<any>(url);
+      setDetail(r ?? null);
+    } catch {
+      setDetail(null);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <PageHead
-        title={t('common:userCenter.menu.apply')}
-        sub={t('userCenter.apply.sub')}
-        chip={user?.nickname || maskPhone((user as any)?.phone)}
-      />
-
-      {/* ── 注册即入驻带入提示条 ── */}
-      {prefill && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D24830]/40 bg-[rgba(210,72,48,0.06)] px-3 py-2.5 text-[12.5px] text-[#8f1d24]">
-          <span>
-            {t('userCenter.apply.prefillTip', {
-              defaultValue: '已从「注册即入驻」带入已提交的入驻资料，可在下方「我的申请」查看进度',
-            })}
-            {prefill.regionLabel ? ` · ${prefill.regionLabel}` : ''}
-            {prefill.applicationId ? ` · ${t('userCenter.apply.prefillCode', { defaultValue: '申请已提交' })}` : ''}
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHead
+          title={t('common:userCenter.menu.apply')}
+          sub={t('userCenter.apply.sub')}
+          chip={user?.nickname || maskPhone((user as any)?.phone)}
+        />
+        <button
+          type="button"
+          onClick={() => navigate('/user/apply-form')}
+          className="rounded-lg bg-[#D24830] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#B23A22]"
+        >
+          {t('userCenter.apply.newApply', { defaultValue: '新建业务申请' })}
+        </button>
+        {(user as any)?.role && (user as any).role !== 'USER' && (
           <button
             type="button"
-            onClick={() => {
-              clearApplyPrefill();
-              setPrefill(null);
-            }}
-            className="shrink-0 rounded-md border border-[#D24830]/40 px-2.5 py-1 transition hover:bg-[rgba(210,72,48,0.12)]"
+            disabled={downgrades.some((d) => d.status === 'DOWNGRADE_PENDING')}
+            onClick={() => setShowDgModal(true)}
+            className="rounded-lg border border-[rgba(74,60,42,0.18)] px-4 py-2 text-sm font-medium text-[#4c4236] transition hover:border-[#D24830]/40 hover:text-[#D24830] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {t('userCenter.apply.prefillClear', { defaultValue: '清除预填' })}
+            {t('userCenter.apply.dgApply', { defaultValue: '申请降级' })}
           </button>
+        )}
+      </div>
+
+      {toast && (
+        <div className="rounded-[10px] border border-[#14676b]/30 bg-[rgba(20,103,107,0.06)] px-3 py-2.5 text-[12.5px] text-[#0f5a4e]">
+          {toast}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-[10px] border border-[#c02b33]/30 bg-[rgba(192,43,51,0.06)] px-3 py-2.5 text-[12.5px] text-[#8f1d24]">
+          {error}
         </div>
       )}
 
@@ -553,7 +523,7 @@ export default function Apply() {
         </div>
       </Panel>
 
-      {/* ── 我的申请 ── */}
+      {/* ── 我的申请（业务申请流水） ── */}
       <Panel title={t('userCenter.apply.myTitle')} hint={t('userCenter.apply.myHint')}>
         <div className="px-4 py-3">
           {loadingMine ? (
@@ -572,11 +542,26 @@ export default function Apply() {
                     <span className="text-[13px] text-[#2a2118]">
                       {m.orgName} · {t(`userCenter.apply.layer.${m.layer === 'AGENT' ? 'agent' : 'provider'}`)}
                     </span>
+                    {/* 提交时身份快照：升级前以 USER 发起的申请，升级后仍以原身份归属展示，
+                        直观区分「这份申请是我当初以什么身份提交的」（账户中心聚合视图口径）。 */}
+                    {m.roleSnapshot && m.roleSnapshot !== (user as any)?.role && (
+                      <StatusBadge tone="mut">
+                        {t('userCenter.apply.submitRole', { defaultValue: '提交身份' })}：
+                        {m.roleSnapshot === 'USER'
+                          ? t('userCenter.apply.identityUser', { defaultValue: '普通用户' })
+                          : m.roleSnapshot}
+                      </StatusBadge>
+                    )}
                     <StatusBadge tone={statusTone(m.status)}>{statusText(t, m.status)}</StatusBadge>
                     <span className="ml-auto text-[12px] text-[#6e5f4a]">
                       {new Date(m.createdAt).toLocaleString('zh-CN', { hour12: false })}
                     </span>
-                    {['PENDING', 'FIRST_PENDING', 'FIRST_PASSED'].includes(m.status) && (
+                    {/*
+                      撤回按钮：SETTLE 仅在 FIRST_PENDING（待上层处理）可撤 —— 与服务端的
+                      两级守卫（状态 + 本轮未被上层审理）同口径；已被上层处理的单不再提供撤回入口。
+                      JOIN 隧道仍按原状态（PENDING）判定。
+                    */}
+                    {(m.kind === 'JOIN' ? m.status === 'PENDING' : m.status === 'FIRST_PENDING') && (
                       <button
                         type="button"
                         onClick={() => withdraw(m.id, m.kind)}
@@ -585,19 +570,198 @@ export default function Apply() {
                         {t('userCenter.apply.withdraw')}
                       </button>
                     )}
-                    {m.kind === 'SETTLE' && ['REJECTED', 'WITHDRAWN'].includes(m.status) && (
-                      <button
-                        type="button"
-                        onClick={() => resubmit(m)}
-                        className="rounded-lg border border-[#D24830]/40 px-3 py-1 text-[12.5px] text-[#D24830] transition hover:bg-[rgba(210,72,48,0.08)]"
-                      >
-                        {t('userCenter.apply.resubmit')}
-                      </button>
-                    )}
+                    {/*
+                      编辑入口（JOIN / SETTLE 双隧道同口径）：
+                      仅「已驳回 / 已撤回」可点；审核中、审批中、已通过、已接收一律置灰。
+                      ⚠️ 此前本按钮外层有 `m.kind === 'SETTLE'` 门禁，JOIN 隧道的已撤回记录
+                      连置灰按钮都不渲染（表现为「无编辑入口」），现已统一。
+                    */}
+                    {(() => {
+                      const canEditResubmit = EDITABLE_STATUSES.includes(m.status);
+                      const tip = canEditResubmit
+                        ? m.status === 'WITHDRAWN'
+                          ? t('userCenter.apply.editResubmitTipWithdrawn', {
+                              defaultValue: '已撤回：修改内容后重新提交，沿用原单号与审批流',
+                            })
+                          : t('userCenter.apply.editResubmitTip', {
+                              defaultValue: '依据驳回意见修改原申请内容并重新提交',
+                            })
+                        : t('userCenter.apply.editResubmitDisabled', {
+                            defaultValue: '仅被驳回 / 已撤回的申请可编辑并重新提交',
+                          });
+                      return (
+                        <button
+                          type="button"
+                          disabled={!canEditResubmit}
+                          onClick={() => canEditResubmit && editResubmit(m)}
+                          title={tip}
+                          className={
+                            canEditResubmit
+                              ? 'rounded-lg border border-[#D24830]/40 px-3 py-1 text-[12.5px] text-[#D24830] transition hover:bg-[rgba(210,72,48,0.08)]'
+                              : 'cursor-not-allowed rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1 text-[12.5px] text-[#9a8e7c] opacity-60'
+                          }
+                        >
+                          {canEditResubmit
+                            ? t('userCenter.apply.edit', { defaultValue: '编辑' })
+                            : t('userCenter.apply.editResubmit', { defaultValue: '编辑并重新提交' })}
+                        </button>
+                      );
+                    })()}
+                    {/*
+                      查看进度：每条业务记录都提供（JOIN / SETTLE 双隧道），
+                      点击后按钮变「收起进度」，并在本行下方展开状态机（状态 / 当前阶段要求 / 流转记录）。
+                      ⚠️ 此前该按钮仅对 SETTLE 渲染，JOIN 记录没有进度入口。
+                    */}
+                    <button
+                      type="button"
+                      onClick={() => loadDetail(m.id, m.kind)}
+                      className={`rounded-lg border px-3 py-1 text-[12.5px] transition hover:border-[#D24830]/40 hover:text-[#D24830] ${
+                        detailId === m.id
+                          ? 'border-[#D24830]/40 text-[#D24830]'
+                          : 'border-[rgba(74,60,42,0.16)] text-[#4c4236]'
+                      }`}
+                    >
+                      {detailId === m.id
+                        ? t('userCenter.apply.progressCollapse', { defaultValue: '收起进度' })
+                        : t('userCenter.apply.progressView', { defaultValue: '查看进度' })}
+                    </button>
                   </div>
                   {m.reviewNote && (
                     <div className="mt-1.5 rounded-md bg-[rgba(192,43,51,0.06)] px-2.5 py-1.5 text-[12.5px] text-[#8f1d24]">
                       {t('userCenter.apply.reviewNote')}：{m.reviewNote}
+                    </div>
+                  )}
+                  {detailId === m.id && (
+                    <div className="mt-2 space-y-2.5">
+                      {detailLoading ? (
+                        <div className="py-3 text-center text-[12.5px] text-[#6e5f4a]">
+                          {t('common:userCenter.loading')}
+                        </div>
+                      ) : detail ? (
+                        <>
+                          {/* ① 状态：状态流转链路（高亮当前节点）。
+                              有 progress 用原五步链路组件；无（如 JOIN 隧道）回落到状态链，
+                              节点文案取自共享内核 statusMeta，不另建状态机。 */}
+                          <Panel title={t('userCenter.apply.progressStatusTitle', { defaultValue: '状态' })}>
+                            <div className="px-3 py-2.5">
+                              {detail.progress ? (
+                                <div className="-mx-1 overflow-x-auto px-1 pb-1">
+                                  <UpgradeProgressTracker progress={detail.progress} />
+                                </div>
+                              ) : (
+                                <StatusChain
+                                  t={t}
+                                  status={detail.status ?? m.status}
+                                  createdAt={detail.createdAt ?? m.createdAt}
+                                  reviewedAt={detail.reviewedAt ?? null}
+                                />
+                              )}
+                            </div>
+                          </Panel>
+
+                          {/* ② 当前阶段要求：事项 + 责任人 + 截止时间（数据均来自服务端 progress） */}
+                          <Panel
+                            title={t('userCenter.apply.progressStageReq', {
+                              defaultValue: '当前阶段要求',
+                            })}
+                          >
+                            <div className="px-3 py-2.5">
+                              {detail.progress ? (
+                                <>
+                                  <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-snug text-[#6e5f4a]">
+                                    <span>
+                                      {t('userCenter.apply.stageResponsible', { defaultValue: '当前处理方' })}：
+                                      <span className="font-semibold text-[#2a2118]">
+                                        {responsibleLabel(detail.progress.responsible)}
+                                      </span>
+                                    </span>
+                                    {(() => {
+                                      const cur = detail.progress.steps?.[detail.progress.currentStep - 1];
+                                      if (!cur?.dueAt) return null;
+                                      return (
+                                        <span>
+                                          {t('userCenter.apply.stageDueAt', { defaultValue: '截止时间' })}：
+                                          <span className="tabular-nums">
+                                            {new Date(cur.dueAt).toLocaleString('zh-CN', { hour12: false })}
+                                          </span>
+                                          {cur.overdue ? (
+                                            <span className="ml-1 text-[#c02b33]">
+                                              {t('userCenter.apply.stageOverdue', { defaultValue: '已超时' })}
+                                            </span>
+                                          ) : null}
+                                        </span>
+                                      );
+                                    })()}
+                                  </div>
+                                  <StageRequirementsPanel
+                                    stage={detail.progress.steps?.[detail.progress.currentStep - 1]?.stage}
+                                    kind={m.layer === 'AGENT' ? 'agent' : 'provider'}
+                                    stageChecks={detail.stageChecks ?? []}
+                                  />
+                                </>
+                              ) : (
+                                <div className="py-1 text-[12.5px] leading-snug text-[#6e5f4a]">
+                                  {t('userCenter.apply.stageReqEmpty', {
+                                    defaultValue: '该类型申请无阶段校验要求，等待受理方处理即可',
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </Panel>
+
+                          {/* ③ 流转记录：操作人 / 时间 / 动作 / 意见 */}
+                          <Panel
+                            title={t('userCenter.apply.progressTimeline', { defaultValue: '流转记录' })}
+                          >
+                            <div className="px-3 py-2.5">
+                              {(detail.transitions ?? []).length ? (
+                                <TransitionTimeline transitions={detail.transitions ?? []} />
+                              ) : (
+                                <div className="py-1 text-[12.5px] text-[#6e5f4a]">
+                                  {t('userCenter.apply.transitionEmpty', { defaultValue: '暂无流转记录' })}
+                                </div>
+                              )}
+                            </div>
+                          </Panel>
+                          {/* 补充资料：仅入驻隧道，驳回态与撤回态同走「原单编辑重提」通道（服务端 /resubmit） */}
+                          {m.kind === 'SETTLE' && EDITABLE_STATUSES.includes(m.status) && (
+                            <Panel
+                              title={t('userCenter.apply.supplementTitle', { defaultValue: '补充资料提交' })}
+                            >
+                              <div className="space-y-2.5 px-3 py-2.5">
+                                <p className="text-[12px] leading-snug text-[#6e5f4a]">
+                                  {t('userCenter.apply.supplementHint', {
+                                    defaultValue: '可补充资质图片、Word、PDF 等材料；提交后将随原申请重新进入审核',
+                                  })}
+                                </p>
+                                <CertUpload
+                                  value={supplementFiles}
+                                  onChange={setSupplementFiles}
+                                  tone="light"
+                                  accept="image/*,.pdf,.doc,.docx"
+                                  hint={t('userCenter.apply.supplementHintPh', { defaultValue: '支持图片 / Word / PDF' })}
+                                />
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    disabled={supplementFiles.length === 0 || submittingSupplement}
+                                    onClick={() => submitSupplement(m)}
+                                    className="rounded-lg bg-[#D24830] px-4 py-1.5 text-[13px] font-medium text-white transition hover:bg-[#B23A22] disabled:opacity-50"
+                                  >
+                                    {submittingSupplement
+                                      ? t('common:userCenter.loading')
+                                      : t('userCenter.apply.supplementSubmit', { defaultValue: '提交补充资料' })}
+                                  </button>
+                                </div>
+                              </div>
+                            </Panel>
+                          )}
+                        </>
+                      ) : (
+                        <div className="py-3 text-center text-[12.5px] text-[#8f1d24]">
+                          {t('userCenter.apply.progressLoadFailed', { defaultValue: '进度加载失败' })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>
@@ -607,291 +771,201 @@ export default function Apply() {
         </div>
       </Panel>
 
-      {/* ── 申请方式 ── */}
-      <Panel title={t('userCenter.apply.wayTitle')}>
-        <div className="space-y-4 px-4 py-4">
-          {resubmitOfId && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D24830]/40 bg-[rgba(210,72,48,0.06)] px-3 py-2 text-[12.5px] text-[#8f1d24]">
-              <span>
-                {t('userCenter.apply.resubmitTip')}
-                {fallbackRegion?.label ? ` · ${t('userCenter.apply.resubmitRegion')}：${fallbackRegion.label}` : ''}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setResubmitOfId(null);
-                  setFallbackRegion(null);
-                }}
-                className="rounded-md border border-[#D24830]/40 px-2.5 py-1 text-[12.5px]"
-              >
-                {t('userCenter.apply.resubmitCancel')}
+      {/* ── 角色降级（DOWNGRADE）：仅当前角色高于普通用户可见 ── */}
+      {(user as any)?.role && (user as any).role !== 'USER' && (
+        <Panel
+          title={t('userCenter.apply.dgTitle', { defaultValue: '角色降级' })}
+          hint={t('userCenter.apply.dgHint', {
+            defaultValue: '如需自愿降级、工作调动或关闭业务，可申请撤销当前角色；须先指定接管人或转交总台，审核通过后生效',
+          })}
+        >
+          <div className="px-4 py-3">
+            {loadingDowngrades ? (
+              <div className="py-6 text-center text-[13px] text-[#6e5f4a]">{t('common:userCenter.loading')}</div>
+            ) : downgrades.length === 0 ? (
+              <EmptyState text={t('userCenter.apply.dgEmpty', { defaultValue: '暂无降级申请' })} />
+            ) : (
+              <ul className="space-y-2">
+                {downgrades.map((d) => (
+                  <li
+                    key={d.id}
+                    className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[12.5px] text-[#4c4236]">{d.code}</span>
+                      <span className="text-[13px] text-[#2a2118]">
+                        {d.fromRole}
+                        {' → '}
+                        {d.targetRole}
+                      </span>
+                      <StatusBadge tone={d.status === 'APPROVED' ? 'ok' : d.status === 'REJECTED' ? 'bad' : 'warn'}>
+                        {d.status === 'DOWNGRADE_PENDING'
+                          ? t('userCenter.apply.dgPending', { defaultValue: '待审核·已冻结' })
+                          : d.status === 'APPROVED'
+                            ? t('userCenter.apply.dgApproved', { defaultValue: '已降级' })
+                            : t('userCenter.apply.dgRejected', { defaultValue: '已驳回·维持原角色' })}
+                      </StatusBadge>
+                      <StatusBadge tone="mut">{DOWNGRADE_REASON_LABELS[d.reason as keyof typeof DOWNGRADE_REASON_LABELS] ?? d.reason}</StatusBadge>
+                      {d.toAdmin ? (
+                        <StatusBadge tone="mut">{t('userCenter.apply.dgToAdmin', { defaultValue: '转交总台接管' })}</StatusBadge>
+                      ) : d.successorId ? (
+                        <StatusBadge tone="mut">{t('userCenter.apply.dgSuccessor', { defaultValue: '接管人' })}：{d.successorId}</StatusBadge>
+                      ) : null}
+                      <span className="ml-auto text-[12px] text-[#6e5f4a]">
+                        {new Date(d.createdAt).toLocaleString('zh-CN', { hour12: false })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => loadDgDetail(d.id)}
+                        className={`rounded-lg border px-3 py-1 text-[12.5px] transition hover:border-[#D24830]/40 hover:text-[#D24830] ${
+                          dgDetailId === d.id
+                            ? 'border-[#D24830]/40 text-[#D24830]'
+                            : 'border-[rgba(74,60,42,0.16)] text-[#4c4236]'
+                        }`}
+                      >
+                        {dgDetailId === d.id
+                          ? t('userCenter.apply.progressCollapse', { defaultValue: '收起进度' })
+                          : t('userCenter.apply.progressView', { defaultValue: '查看进度' })}
+                      </button>
+                    </div>
+                    {dgDetailId === d.id && (
+                      <div className="mt-2">
+                        {dgDetailLoading ? (
+                          <div className="py-3 text-center text-[12.5px] text-[#6e5f4a]">{t('common:userCenter.loading')}</div>
+                        ) : dgDetail ? (
+                          dgDetail.transitions?.length ? (
+                            <TransitionTimeline transitions={dgDetail.transitions ?? []} />
+                          ) : (
+                            <div className="py-1 text-[12.5px] text-[#6e5f4a]">
+                              {t('userCenter.apply.transitionEmpty', { defaultValue: '暂无流转记录' })}
+                            </div>
+                          )
+                        ) : (
+                          <div className="py-3 text-center text-[12.5px] text-[#8f1d24]">
+                            {t('userCenter.apply.progressLoadFailed', { defaultValue: '进度加载失败' })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Panel>
+      )}
+
+      {/* ── 申请降级弹窗 ── */}
+      {showDgModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={() => setShowDgModal(false)}>
+          <div
+            className="w-full max-w-[440px] rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-[15px] font-semibold text-[#2a2118]">
+                {t('userCenter.apply.dgModalTitle', { defaultValue: '申请角色降级' })}
+              </h3>
+              <button type="button" onClick={() => setShowDgModal(false)} className="text-[20px] leading-none text-[#9a8e7c]">
+                ×
               </button>
             </div>
-          )}
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <Label>{t('userCenter.apply.mode.label')}</Label>
-              <div className="space-y-2">
-                <Radio
-                  checked={mode === 'JOIN'}
-                  label={t('userCenter.apply.mode.join')}
-                  desc={t('userCenter.apply.mode.joinDesc')}
-                  onClick={() => setMode('JOIN')}
-                />
-                <Radio
-                  checked={mode === 'SETTLE'}
-                  label={t('userCenter.apply.mode.settle')}
-                  desc={t('userCenter.apply.mode.settleDesc')}
-                  onClick={() => setMode('SETTLE')}
-                />
+            <p className="mb-4 text-[12.5px] leading-snug text-[#6e5f4a]">
+              {t('userCenter.apply.dgModalHint', {
+                defaultValue: '降级将先冻结账户并阻断新业务，待总台审核通过后撤销当前角色。须先选择接管人或转交总台，避免资产与在途业务成为孤儿。',
+              })}
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-[12.5px] font-medium text-[#4c4236]">
+                  {t('userCenter.apply.dgTarget', { defaultValue: '目标层级' })}
+                </label>
+                <select
+                  value={dgTargetRole}
+                  onChange={(e) => setDgTargetRole(e.target.value)}
+                  className="w-full rounded-lg border border-[rgba(74,60,42,0.20)] px-3 py-2 text-[13px] text-[#2a2118]"
+                >
+                  <option value="">{t('userCenter.apply.dgTargetPlaceholder', { defaultValue: '请选择降级到的层级' })}</option>
+                  {downgradeTargetOptions().map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </div>
-            <div>
-              <Label>{t('userCenter.apply.layer.label')}</Label>
-              <div className="space-y-2">
-                <Radio
-                  checked={layer === 'PROVIDER'}
-                  label={t('userCenter.apply.layer.provider')}
-                  desc={t('userCenter.apply.layer.providerDesc')}
-                  onClick={() => setLayer('PROVIDER')}
-                />
-                <Radio
-                  checked={layer === 'AGENT'}
-                  label={t('userCenter.apply.layer.agent')}
-                  desc={t('userCenter.apply.layer.agentDesc')}
-                  onClick={() => setLayer('AGENT')}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <Label>
-              {t('userCenter.apply.region.label')}
-              {isJoin ? (
-                <span className="ml-1.5 font-normal text-[#6e5f4a]">（{t('userCenter.apply.region.optional')}）</span>
-              ) : (
-                <span className="ml-1 text-[#D24830]">*</span>
-              )}
-            </Label>
-            <div className="grid gap-2.5 md:grid-cols-3">
-              <select className={selectCls} value={provinceId} onChange={(e) => {
-                setProvinceId(e.target.value);
-                setCityId('');
-                setDistrictId('');
-              }}>
-                <option value="">{t('userCenter.apply.region.province')}</option>
-                {provinces.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={selectCls}
-                value={cityId}
-                disabled={!provinceId}
-                onChange={(e) => {
-                  setCityId(e.target.value);
-                  setDistrictId('');
-                }}
-              >
-                <option value="">{t('userCenter.apply.region.city')}</option>
-                {cities.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={selectCls}
-                value={districtId}
-                disabled={!cityId}
-                onChange={(e) => setDistrictId(e.target.value)}
-              >
-                <option value="">{t('userCenter.apply.region.district')}</option>
-                {districts.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* 归所：仅「加入」隧道可见（「入驻」为资格升级，无需选择目标团队） */}
-          {isJoin && (
-            <div>
-              <Label>{t('userCenter.apply.target.label')}</Label>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder={t('userCenter.apply.target.search')}
-                  className="h-[36px] w-full max-w-[320px] rounded-md border border-[rgba(74,60,42,0.16)] px-2.5 text-[13.5px] outline-none focus:border-[#D24830]"
-                />
-                <span className="text-[12px] text-[#6e5f4a]">
-                  {t('userCenter.apply.target.count')}：{targets.length}
-                </span>
-              </div>
-              <select className={selectCls} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-                <option value="">{t('userCenter.apply.target.placeholder')}</option>
-                {targets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                    {o.regionLabel ? ` · ${o.regionLabel}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* 服务类型：仅「入驻服务商」需要（资质必填项） */}
-          {!isJoin && layer === 'PROVIDER' && (
-            <div>
-              <Label>{t('userCenter.apply.scope.label')}</Label>
-              <div className="flex flex-wrap gap-2">
-                {SERVICE_SCOPES.map((s) => {
-                  const on = scopes.includes(s.value);
-                  return (
-                    <button
-                      key={s.value}
-                      type="button"
-                      onClick={() => setScopes(on ? scopes.filter((x) => x !== s.value) : [...scopes, s.value])}
-                      className={`rounded-full border px-3 py-1 text-[12.5px] transition ${
-                        on
-                          ? 'border-[#D24830] bg-[rgba(210,72,48,0.10)] font-semibold text-[#D24830]'
-                          : 'border-[rgba(74,60,42,0.14)] text-[#4c4236] hover:border-[#D24830]/40'
-                      }`}
-                    >
-                      {t(`common:${s.key}`)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 主体资质材料：仅「入驻」隧道需要（材料前置，代理一审据此审核真实资质） */}
-          {!isJoin && (
-            <div className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] p-3">
-              <Label>{t('userCenter.apply.material.title')}</Label>
-              <p className="mb-3 text-[12px] leading-snug text-[#6e5f4a]">
-                {t('userCenter.apply.material.hint')}
-              </p>
-              <div className="grid gap-2.5 md:grid-cols-3">
-                <div>
-                  <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.applicantNameLabel')}</div>
-                  <input
-                    className={inputCls}
-                    value={applicantName}
-                    onChange={(e) => setApplicantName(e.target.value)}
-                    placeholder={t('userCenter.apply.material.applicantNamePh')}
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.phoneLabel')}</div>
-                  <input
-                    className={inputCls}
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
-                    placeholder={t('userCenter.apply.material.phonePh')}
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.certTypeLabel')}</div>
-                  <select className={selectCls} value={certType} onChange={(e) => setCertType(e.target.value)}>
-                    {CERT_TYPES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {t(c.key)}
+              <div>
+                <label className="mb-1 block text-[12.5px] font-medium text-[#4c4236]">
+                  {t('userCenter.apply.dgReason', { defaultValue: '降级原因（必填）' })}
+                </label>
+                <select
+                  value={dgReason}
+                  onChange={(e) => setDgReason(e.target.value as keyof typeof DOWNGRADE_REASON_LABELS)}
+                  className="w-full rounded-lg border border-[rgba(74,60,42,0.20)] px-3 py-2 text-[13px] text-[#2a2118]"
+                >
+                  <option value="">{t('userCenter.apply.dgReasonPlaceholder', { defaultValue: '请选择降级原因' })}</option>
+                  {(Object.keys(DOWNGRADE_REASON_LABELS) as (keyof typeof DOWNGRADE_REASON_LABELS)[])
+                    .filter((r) => r !== 'DISCIPLINE')
+                    .map((r) => (
+                      <option key={r} value={r}>
+                        {DOWNGRADE_REASON_LABELS[r]}
                       </option>
                     ))}
-                  </select>
-                </div>
-                <div>
-                  <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.certNoLabel')}</div>
-                  <input
-                    className={inputCls}
-                    value={certNo}
-                    onChange={(e) => setCertNo(e.target.value)}
-                    placeholder={t('userCenter.apply.material.certNoPh')}
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.certExpireLabel')}</div>
-                  <input
-                    type="date"
-                    className={inputCls}
-                    value={certExpire}
-                    disabled={certLongTerm}
-                    onChange={(e) => setCertExpire(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.issuerLabel')}</div>
-                  <input
-                    className={inputCls}
-                    value={issuer}
-                    onChange={(e) => setIssuer(e.target.value)}
-                    placeholder={t('userCenter.apply.material.issuerPh')}
-                  />
-                </div>
+                </select>
               </div>
-              <label className="mt-2 flex items-center gap-2 text-[12.5px] text-[#4c4236]">
+              <div>
+                <label className="mb-1 block text-[12.5px] font-medium text-[#4c4236]">
+                  {t('userCenter.apply.dgSuccessor', { defaultValue: '接管人（可选）' })}
+                </label>
+                <input
+                  value={dgSuccessor}
+                  onChange={(e) => {
+                    setDgSuccessor(e.target.value);
+                    if (e.target.value) setDgToAdmin(false);
+                  }}
+                  disabled={dgToAdmin}
+                  placeholder={t('userCenter.apply.dgSuccessorPh', { defaultValue: '接管人账户 ID' })}
+                  className="w-full rounded-lg border border-[rgba(74,60,42,0.20)] px-3 py-2 text-[13px] text-[#2a2118] disabled:bg-[#f1ede5]"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-[13px] text-[#4c4236]">
                 <input
                   type="checkbox"
-                  className="h-3.5 w-3.5"
-                  checked={certLongTerm}
-                  onChange={(e) => setCertLongTerm(e.target.checked)}
+                  checked={dgToAdmin}
+                  onChange={(e) => {
+                    setDgToAdmin(e.target.checked);
+                    if (e.target.checked) setDgSuccessor('');
+                  }}
                 />
-                {t('userCenter.apply.material.certLongTerm')}
+                {t('userCenter.apply.dgToAdmin', { defaultValue: '转交总台接管（无指定接管人时）' })}
               </label>
-              <div className="mt-2.5">
-                <div className="mb-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.material.attachmentsLabel')}</div>
-                <CertUpload
-                  value={attachments}
-                  onChange={setAttachments}
-                  tone="light"
-                  accept="image/*,.pdf"
-                  hint={t('userCenter.apply.material.attachmentsPh')}
-                />
-              </div>
             </div>
-          )}
-        </div>
-      </Panel>
-
-      {/* ── 申请说明 ── */}
-      <Panel title={t('userCenter.apply.reasonTitle')}>
-        <div className="px-4 py-4">
-          <textarea
-            value={reason}
-            maxLength={MAX_REASON}
-            onChange={(e) => setReason(e.target.value)}
-            rows={5}
-            placeholder={t('userCenter.apply.reasonPlaceholder')}
-            className="w-full rounded-[10px] border border-[rgba(74,60,42,0.16)] p-3 text-[13.5px] outline-none focus:border-[#D24830]"
-          />
-          <div className="mt-1 flex items-center justify-between text-[12px] text-[#6e5f4a]">
-            <span>{t('userCenter.apply.reasonHint')}</span>
-            <span className="tabular-nums">
-              {reason.length} / {MAX_REASON}
-            </span>
-          </div>
-          {error && <p className="mt-2 text-[13px] text-[#8f1d24]">{error}</p>}
-          {toast && <p className="mt-2 text-[13px] text-[#0f5a4e]">{toast}</p>}
-          <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={submit}
-              className="rounded-lg bg-[#D24830] px-5 py-2 text-sm font-medium text-white transition hover:bg-[#B23A22] disabled:opacity-50"
-            >
-              {submitting ? t('common:userCenter.loading') : t('userCenter.apply.submit')}
-            </button>
+            {dgError && (
+              <div className="mt-3 rounded-[10px] border border-[#c02b33]/30 bg-[rgba(192,43,51,0.06)] px-3 py-2.5 text-[12.5px] text-[#8f1d24]">
+                {dgError}
+              </div>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDgModal(false)}
+                className="rounded-lg border border-[rgba(74,60,42,0.16)] px-4 py-2 text-[13px] text-[#4c4236] transition hover:bg-[#f1ede5]"
+              >
+                {t('userCenter.apply.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={dgSubmitting}
+                onClick={submitDowngrade}
+                className="rounded-lg bg-[#D24830] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-[#B23A22] disabled:opacity-50"
+              >
+                {dgSubmitting
+                  ? t('common:userCenter.loading')
+                  : t('userCenter.apply.dgSubmit', { defaultValue: '提交降级申请' })}
+              </button>
+            </div>
           </div>
         </div>
-      </Panel>
+      )}
     </div>
   );
 }

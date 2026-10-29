@@ -169,6 +169,9 @@ exports.Prisma.UserScalarFieldEnum = {
   status: 'status',
   isZombie: 'isZombie',
   zombieAt: 'zombieAt',
+  suspendedAt: 'suspendedAt',
+  suspendedReason: 'suspendedReason',
+  pendingRoleChangeId: 'pendingRoleChangeId',
   agentTier: 'agentTier',
   providerTier: 'providerTier',
   tierScore: 'tierScore',
@@ -269,6 +272,8 @@ exports.Prisma.AssetScalarFieldEnum = {
   derivedFrom: 'derivedFrom',
   status: 'status',
   deletedAt: 'deletedAt',
+  durationMs: 'durationMs',
+  origin: 'origin',
   size: 'size',
   width: 'width',
   height: 'height',
@@ -295,6 +300,8 @@ exports.Prisma.TemplateOrderScalarFieldEnum = {
   designerIncome: 'designerIncome',
   status: 'status',
   serviceStatus: 'serviceStatus',
+  agentId: 'agentId',
+  agentIncome: 'agentIncome',
   createdAt: 'createdAt'
 };
 
@@ -310,7 +317,9 @@ exports.Prisma.ProviderWalletScalarFieldEnum = {
 
 exports.Prisma.WithdrawalScalarFieldEnum = {
   id: 'id',
+  ownerType: 'ownerType',
   providerId: 'providerId',
+  agentId: 'agentId',
   walletId: 'walletId',
   amount: 'amount',
   currency: 'currency',
@@ -422,8 +431,41 @@ exports.Prisma.QualificationApplicationScalarFieldEnum = {
   resubmitOfId: 'resubmitOfId',
   riskFlags: 'riskFlags',
   notifiedAt: 'notifiedAt',
+  code: 'code',
+  settleStatus: 'settleStatus',
+  settleError: 'settleError',
+  settledAt: 'settledAt',
+  stageEnteredAt: 'stageEnteredAt',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  applicantRoleAtSubmission: 'applicantRoleAtSubmission',
+  supersededById: 'supersededById'
+};
+
+exports.Prisma.QualificationTransitionScalarFieldEnum = {
+  id: 'id',
+  applicationId: 'applicationId',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  action: 'action',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  actorName: 'actorName',
+  reason: 'reason',
+  snapshot: 'snapshot',
+  idempotencyKey: 'idempotencyKey',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.QualificationStageCheckScalarFieldEnum = {
+  id: 'id',
+  applicationId: 'applicationId',
+  stage: 'stage',
+  itemCode: 'itemCode',
+  passed: 'passed',
+  level: 'level',
+  detail: 'detail',
+  checkedAt: 'checkedAt'
 };
 
 exports.Prisma.RecruitLeadScalarFieldEnum = {
@@ -446,6 +488,28 @@ exports.Prisma.WalletLogScalarFieldEnum = {
   amount: 'amount',
   balanceAfter: 'balanceAfter',
   status: 'status',
+  note: 'note',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.AgentWalletScalarFieldEnum = {
+  id: 'id',
+  agentId: 'agentId',
+  balance: 'balance',
+  frozen: 'frozen',
+  totalIncome: 'totalIncome',
+  withdrawn: 'withdrawn',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AgentWalletLogScalarFieldEnum = {
+  id: 'id',
+  agentId: 'agentId',
+  type: 'type',
+  amount: 'amount',
+  balanceAfter: 'balanceAfter',
+  refType: 'refType',
+  refId: 'refId',
   note: 'note',
   createdAt: 'createdAt'
 };
@@ -543,7 +607,63 @@ exports.Prisma.TeamJoinApplicationScalarFieldEnum = {
   reviewedAt: 'reviewedAt',
   staffId: 'staffId',
   createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  applicantRoleAtSubmission: 'applicantRoleAtSubmission'
+};
+
+exports.Prisma.RoleDowngradeApplicationScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  fromRole: 'fromRole',
+  targetRole: 'targetRole',
+  reason: 'reason',
+  successorId: 'successorId',
+  toAdmin: 'toAdmin',
+  status: 'status',
+  frozenAt: 'frozenAt',
+  code: 'code',
+  createdAt: 'createdAt',
   updatedAt: 'updatedAt'
+};
+
+exports.Prisma.RoleDowngradeTransitionScalarFieldEnum = {
+  id: 'id',
+  applicationId: 'applicationId',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  action: 'action',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  actorName: 'actorName',
+  reason: 'reason',
+  snapshot: 'snapshot',
+  idempotencyKey: 'idempotencyKey',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.RoleDowngradeStageCheckScalarFieldEnum = {
+  id: 'id',
+  applicationId: 'applicationId',
+  stage: 'stage',
+  itemCode: 'itemCode',
+  passed: 'passed',
+  level: 'level',
+  detail: 'detail',
+  checkedAt: 'checkedAt'
+};
+
+exports.Prisma.RoleHistoryScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  action: 'action',
+  fromRole: 'fromRole',
+  toRole: 'toRole',
+  reason: 'reason',
+  operatorId: 'operatorId',
+  operatorRole: 'operatorRole',
+  refId: 'refId',
+  snapshot: 'snapshot',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.ProviderClientScalarFieldEnum = {
@@ -630,6 +750,7 @@ exports.Prisma.GuestListScalarFieldEnum = {
   clientId: 'clientId',
   name: 'name',
   columnDefs: 'columnDefs',
+  sourceCircleId: 'sourceCircleId',
   deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -797,6 +918,8 @@ exports.Prisma.CircleMemberScalarFieldEnum = {
   address: 'address',
   extra: 'extra',
   isCreator: 'isCreator',
+  guestVisible: 'guestVisible',
+  hidden: 'hidden',
   joinSource: 'joinSource',
   remark: 'remark',
   status: 'status',
@@ -890,6 +1013,139 @@ exports.Prisma.RecycleItemScalarFieldEnum = {
   deletedAt: 'deletedAt',
   meta: 'meta',
   createdAt: 'createdAt'
+};
+
+exports.Prisma.CircleShareScalarFieldEnum = {
+  id: 'id',
+  circleId: 'circleId',
+  shareKind: 'shareKind',
+  targetId: 'targetId',
+  ownerId: 'ownerId',
+  ownerType: 'ownerType',
+  orgId: 'orgId',
+  clientId: 'clientId',
+  fieldKeys: 'fieldKeys',
+  memberIds: 'memberIds',
+  sharedAt: 'sharedAt',
+  revokedAt: 'revokedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.QualificationOperationalConfigScalarFieldEnum = {
+  id: 'id',
+  slaFirstReviewHours: 'slaFirstReviewHours',
+  slaFinalReviewHours: 'slaFinalReviewHours',
+  scanEnabled: 'scanEnabled',
+  scanIntervalMs: 'scanIntervalMs',
+  scanPageSize: 'scanPageSize',
+  escalateToAdmin: 'escalateToAdmin',
+  remindCooldownHours: 'remindCooldownHours',
+  updatedAt: 'updatedAt',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.FlowTicketScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  kind: 'kind',
+  status: 'status',
+  defVersion: 'defVersion',
+  version: 'version',
+  title: 'title',
+  summary: 'summary',
+  initiatorId: 'initiatorId',
+  initiatorRole: 'initiatorRole',
+  counterpartRole: 'counterpartRole',
+  handlerId: 'handlerId',
+  regionPath: 'regionPath',
+  priority: 'priority',
+  reviewRound: 'reviewRound',
+  signCursor: 'signCursor',
+  bizDomain: 'bizDomain',
+  bizId: 'bizId',
+  riskFlags: 'riskFlags',
+  stageEnteredAt: 'stageEnteredAt',
+  expiresAt: 'expiresAt',
+  closedReason: 'closedReason',
+  remindedAt: 'remindedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.FlowTransitionScalarFieldEnum = {
+  id: 'id',
+  ticketId: 'ticketId',
+  seq: 'seq',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  action: 'action',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  actorRegionPath: 'actorRegionPath',
+  reason: 'reason',
+  reasonCode: 'reasonCode',
+  attachmentIds: 'attachmentIds',
+  snapshot: 'snapshot',
+  idempotencyKey: 'idempotencyKey',
+  notifyStatus: 'notifyStatus',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.FlowAttachmentScalarFieldEnum = {
+  id: 'id',
+  ticketId: 'ticketId',
+  transitionId: 'transitionId',
+  assetId: 'assetId',
+  ownerId: 'ownerId',
+  ownerRole: 'ownerRole',
+  category: 'category',
+  label: 'label',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.FlowParticipantScalarFieldEnum = {
+  id: 'id',
+  ticketId: 'ticketId',
+  userId: 'userId',
+  role: 'role',
+  seat: 'seat',
+  signOrder: 'signOrder',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.FlowSignRecordScalarFieldEnum = {
+  id: 'id',
+  ticketId: 'ticketId',
+  transitionId: 'transitionId',
+  signerId: 'signerId',
+  signerRole: 'signerRole',
+  order: 'order',
+  contentHash: 'contentHash',
+  assetId: 'assetId',
+  signedAt: 'signedAt',
+  method: 'method',
+  ip: 'ip',
+  userAgent: 'userAgent'
+};
+
+exports.Prisma.FlowOperationalConfigScalarFieldEnum = {
+  id: 'id',
+  scanEnabled: 'scanEnabled',
+  scanIntervalMs: 'scanIntervalMs',
+  scanPageSize: 'scanPageSize',
+  scanMaxActionsPerRun: 'scanMaxActionsPerRun',
+  expireScanEnabled: 'expireScanEnabled',
+  escalateToAdmin: 'escalateToAdmin',
+  remindCooldownHours: 'remindCooldownHours',
+  orphanTtlHours: 'orphanTtlHours',
+  defaultPageSize: 'defaultPageSize',
+  maxPageSize: 'maxPageSize',
+  maxBatchReview: 'maxBatchReview',
+  notifyStrict: 'notifyStrict',
+  slaOverrides: 'slaOverrides',
+  updatedAt: 'updatedAt',
+  updatedBy: 'updatedBy'
 };
 
 exports.Prisma.SortOrder = {
@@ -1007,6 +1263,67 @@ exports.MessageStatus = exports.$Enums.MessageStatus = {
   REJECTED: 'REJECTED'
 };
 
+exports.FlowKind = exports.$Enums.FlowKind = {
+  TEMPLATE_APPROVAL: 'TEMPLATE_APPROVAL',
+  BUSINESS_DEVELOPMENT: 'BUSINESS_DEVELOPMENT',
+  ROLE_UPGRADE: 'ROLE_UPGRADE',
+  CONTRACT_SIGNING: 'CONTRACT_SIGNING',
+  AGREEMENT_SUPPLEMENT: 'AGREEMENT_SUPPLEMENT',
+  QUALIFICATION_UPLOAD: 'QUALIFICATION_UPLOAD'
+};
+
+exports.FlowStatus = exports.$Enums.FlowStatus = {
+  DRAFT: 'DRAFT',
+  PENDING: 'PENDING',
+  IN_REVIEW: 'IN_REVIEW',
+  SUPPLEMENT_REQUIRED: 'SUPPLEMENT_REQUIRED',
+  SUPPLEMENTING: 'SUPPLEMENTING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SIGNING: 'SIGNING',
+  SIGNED: 'SIGNED',
+  COMPLETED: 'COMPLETED',
+  WITHDRAWN: 'WITHDRAWN',
+  VOIDED: 'VOIDED',
+  CLOSED: 'CLOSED'
+};
+
+exports.FlowAction = exports.$Enums.FlowAction = {
+  CREATE: 'CREATE',
+  EDIT: 'EDIT',
+  SUBMIT: 'SUBMIT',
+  REASSIGN: 'REASSIGN',
+  CLAIM: 'CLAIM',
+  REQUEST_SUPPLEMENT: 'REQUEST_SUPPLEMENT',
+  SUBMIT_SUPPLEMENT: 'SUBMIT_SUPPLEMENT',
+  RESUME_REVIEW: 'RESUME_REVIEW',
+  APPROVE: 'APPROVE',
+  REJECT: 'REJECT',
+  WITHDRAW: 'WITHDRAW',
+  START_SIGNING: 'START_SIGNING',
+  SIGN: 'SIGN',
+  DECLINE_SIGN: 'DECLINE_SIGN',
+  COMPLETE: 'COMPLETE',
+  EXPIRE: 'EXPIRE',
+  VOID: 'VOID',
+  CLOSE: 'CLOSE',
+  REOPEN: 'REOPEN'
+};
+
+exports.FlowAttachmentCategory = exports.$Enums.FlowAttachmentCategory = {
+  FILE: 'FILE',
+  IMAGE: 'IMAGE',
+  AUDIO: 'AUDIO',
+  VIDEO: 'VIDEO'
+};
+
+exports.FlowSeat = exports.$Enums.FlowSeat = {
+  INITIATOR: 'INITIATOR',
+  COUNTERPART: 'COUNTERPART',
+  OBSERVER: 'OBSERVER',
+  SIGNATORY: 'SIGNATORY'
+};
+
 exports.Prisma.ModelName = {
   Region: 'Region',
   User: 'User',
@@ -1026,14 +1343,22 @@ exports.Prisma.ModelName = {
   Review: 'Review',
   MessageRead: 'MessageRead',
   QualificationApplication: 'QualificationApplication',
+  QualificationTransition: 'QualificationTransition',
+  QualificationStageCheck: 'QualificationStageCheck',
   RecruitLead: 'RecruitLead',
   WalletLog: 'WalletLog',
+  AgentWallet: 'AgentWallet',
+  AgentWalletLog: 'AgentWalletLog',
   Coupon: 'Coupon',
   UserCoupon: 'UserCoupon',
   ProviderSchedule: 'ProviderSchedule',
   ProviderContract: 'ProviderContract',
   OrgStaff: 'OrgStaff',
   TeamJoinApplication: 'TeamJoinApplication',
+  RoleDowngradeApplication: 'RoleDowngradeApplication',
+  RoleDowngradeTransition: 'RoleDowngradeTransition',
+  RoleDowngradeStageCheck: 'RoleDowngradeStageCheck',
+  RoleHistory: 'RoleHistory',
   ProviderClient: 'ProviderClient',
   ProviderClientReach: 'ProviderClientReach',
   AuditLog: 'AuditLog',
@@ -1055,7 +1380,15 @@ exports.Prisma.ModelName = {
   InvitationActivity: 'InvitationActivity',
   ActivityGuest: 'ActivityGuest',
   ActivityInteraction: 'ActivityInteraction',
-  RecycleItem: 'RecycleItem'
+  RecycleItem: 'RecycleItem',
+  CircleShare: 'CircleShare',
+  QualificationOperationalConfig: 'QualificationOperationalConfig',
+  FlowTicket: 'FlowTicket',
+  FlowTransition: 'FlowTransition',
+  FlowAttachment: 'FlowAttachment',
+  FlowParticipant: 'FlowParticipant',
+  FlowSignRecord: 'FlowSignRecord',
+  FlowOperationalConfig: 'FlowOperationalConfig'
 };
 
 /**

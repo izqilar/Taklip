@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { randomBytes, randomInt, createHash } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { QualificationPipelineService } from '../qualification/qualification-pipeline.service';
 import type { ServiceRole } from '../../prisma/prisma-client';
 import { Prisma } from '../../prisma/prisma-client';
 import { loadStaffContext } from '../console/staff-context';
@@ -70,6 +71,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly qualificationPipeline: QualificationPipelineService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -82,10 +84,10 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(dto.password, SALT_ROUNDS);
 
-    // 注册即入驻（P1）：写入实名，**不写 role、不创建入驻申请、不写入任何区域维度**。
+    // 注册即入驻（P1）：写入实名，**不写 role、不创建资格申请、不写入任何区域维度**。
     // 区域维度（regionId / regionPath）是访问控制（REGION 作用域）与代理商归属判定的权威输入，
     // 必须由管理员在入驻审核链路中核验写入，绝不可由未鉴权的注册接口自断言（审查 M1/M2）。
-    // role 变更与资质落地的唯一真源仍是「提交入驻申请 → 代理一审 → 总台终审 APPROVED」。
+    // role 变更与资质落地的唯一真源仍是「提交资格申请 → 代理一审 → 总台终审 APPROVED」。
     let user;
     try {
       user = await this.prisma.user.create({
@@ -302,13 +304,26 @@ export class AuthService {
    * ⚠️ 历史行为（已废弃，安全缺口 P-A）：本方法曾直接把 `role` 改成 SERVICE_PROVIDER、
    * `providerStatus` 置 PENDING，任何人自助即可成为服务商，完全绕过代理商一审与总台终审。
    *
-   * 现行语义：**仅创建入驻申请**（status=FIRST_PENDING），不动 role / providerStatus。
+   * 现行语义：**仅创建资格申请**（status=FIRST_PENDING），不动 role / providerStatus。
    * 身份变更与资质落地只在 ADMIN 终审 APPROVED 时，由 user-console 的
    * `applyQualificationResult` 统一执行（含 regionPath / agentId 归属与钱包初始化）。
    *
    * 已是已审服务商：转为「扩展业务」管线（写入 pendingServiceRoles 待 ADMIN 批准），不自助生效。
    */
-  async applyForProvider(userId: string, serviceRoles: ServiceRole[]) {
+  /**
+   * 申请入驻服务商。
+   *
+   * 【P1 收敛】本方法为**旧入口**（`POST /api/auth/apply-provider`）。
+   * 历史缺陷：只收 `serviceRoles` 就建单，产出 `regionPath=null`、无材料、无理由的孤立单，
+   * 不落入任何代理商辖区 → 永远等不到一审。现要求 `regionPath` 与 `reason` 齐备
+   * （缺参给出明确指引），并统一走资格管线落流转记录，与正规入口
+   * `POST /api/user/qualifications` 同口径。新代码请直接调用正规入口。
+   */
+  async applyForProvider(
+    userId: string,
+    serviceRoles: ServiceRole[],
+    extra?: { regionPath?: string; regionLabel?: string; reason?: string },
+  ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       throw new UnauthorizedException('用户不存在');
@@ -337,21 +352,54 @@ export class AuthService {
         status: { in: ['FIRST_PENDING', 'FIRST_PASSED', 'FINAL_PENDING'] },
       },
     });
-    if (dup) return { ...dup, duplicated: true };
+    if (dup) {
+      return {
+        ...(await this.qualificationPipeline.assemble(dup, {
+          includeTransitions: false,
+          includeStageChecks: false,
+        })),
+        duplicated: true,
+      };
+    }
 
-    return this.prisma.qualificationApplication.create({
-      data: {
-        userId,
-        kind: 'provider',
-        status: 'FIRST_PENDING',
+    // —— 区域与理由必填（收敛孤立单）——
+    // regionPath 必须由申请人显式填写并经一审/终审核验；此处不再置空放任：
+    // 空区域的申请单不落入任何代理商辖区，永远等不到一审（缺陷 P6）。
+    const regionPath = (extra?.regionPath ?? '').toString().trim();
+    const reason = (extra?.reason ?? '').toString().trim();
+    if (!regionPath || !reason) {
+      throw new BadRequestException(
+        '请通过 /api/user/qualifications 提交资格申请（需填写申请理由与开展服务区域）',
+      );
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const app = await tx.qualificationApplication.create({
+        data: {
+          userId,
+          kind: 'provider',
+          status: 'FIRST_PENDING',
+          reason,
+          serviceScopes: validRoles,
+          regionPath,
+          regionLabel: extra?.regionLabel ?? null,
+          stageEnteredAt: new Date(),
+        },
+      });
+      await this.qualificationPipeline.ensureCode(app, tx);
+      await this.qualificationPipeline.transition({
+        applicationId: app.id,
+        action: 'SUBMIT',
+        actor: { id: userId, role: 'USER', name: user.realName || user.nickname || null },
         reason: '用户自助提交入驻服务商申请',
-        serviceScopes: validRoles,
-        // 归属基线（M2 修复）：不再沿用注册/用户自填的 regionPath（未经管理员核验、可被自断言）。
-        // 申请的 regionPath 必须由用户在「提交入驻申请」表单中显式填写并经一审/终审核验；
-        // 此处置空，确保代理商归属判定只基于受核验的申请区域，杜绝非核验值影响归属。
-        regionPath: null,
-      },
+        toStatus: 'FIRST_PENDING',
+        expectStatus: ['FIRST_PENDING'],
+        idempotencyKey: `SUBMIT:${app.id}`,
+        tx,
+      });
+      return app;
     });
+    return { ...(await this.qualificationPipeline.assemble(created)), duplicated: false };
   }
 
   // ⚠️ `submitProviderReview`（自助把 providerStatus 置 APPROVED）已移除 —— 安全缺口 P-A。
@@ -415,7 +463,7 @@ export class AuthService {
       user.role === 'ADMIN'
         ? ['user:read', 'user:update', 'user:role', 'user:delete', 'provider:review', 'agent:manage', 'region:read', 'wallet:read', 'wallet:manage', 'order:read', 'feedback:read', 'feedback:review', 'message:read', 'message:audit', 'message:manage', 'contract:manage']
         : user.role === 'AGENT'
-          ? ['user:read', 'provider:review', 'region:read', 'feedback:read', 'feedback:agent', 'message:read', 'message:agent', 'message:manage']
+          ? ['user:read', 'provider:review', 'region:read', 'feedback:read', 'feedback:agent', 'message:read', 'message:agent', 'message:manage', 'wallet:own']
           : user.role === 'SERVICE_PROVIDER'
             ? ['feedback:read', 'feedback:own', 'message:read', 'message:own']
             : [];

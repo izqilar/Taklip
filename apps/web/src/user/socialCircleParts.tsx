@@ -62,6 +62,10 @@ export interface MemberView {
   remark?: string | null;
   /** 无专属列的采集字段（桌号/丈夫姓名/夫人姓名等）：仅圈主视角下发，成员端恒不存在 */
   extra?: Record<string, string>;
+  /** Feature B：是否对宾客共享可见（仅 circle.visibility=SHARED 生效） */
+  guestVisible?: boolean;
+  /** 成员隐藏（2026-10-24）：勾选后在所有下游场景不可见且不参与选择；仅圈主编辑页可管理 */
+  hidden?: boolean;
 }
 
 export interface CircleDetail {
@@ -91,6 +95,129 @@ export interface PartitionedCircles {
   joined: CircleView[];
   pending: CircleView[];
   available: CircleView[];
+}
+
+/* ───────────── 社交圈共享（CircleShare）前端视图类型 ─────────────
+ * 与服务端 social-circle.service.ts 的 CircleShareView / SharedCircleView /
+ * UserSearchView 一一对应，作为 web / admin 两端共享弹窗与代客区的数据契约。 */
+
+export type ShareKind = 'PROVIDER' | 'GUEST';
+
+/** 圈主视角：本圈某条有效共享记录 */
+export interface CircleShareView {
+  id: string;
+  circleId: string;
+  shareKind: ShareKind;
+  targetId: string;
+  targetName: string;
+  fieldKeys: string[];
+  memberIds: string[];
+  sharedAt: string;
+  revokedAt: string | null;
+}
+
+/** 圈主全局视角：我发起的某条有效共享（含社交圈名称，「社交圈名单共享」详情页用） */
+export interface MyShareView {
+  id: string;
+  circleId: string;
+  circleName: string;
+  shareKind: ShareKind;
+  targetId: string;
+  targetName: string;
+  fieldKeys: string[];
+  memberIds: string[];
+  sharedAt: string;
+}
+
+/** 接收方视角：共享给我的社交圈（代客 / 宾客共享） */
+export interface SharedCircleView {
+  shareId: string;
+  shareKind: ShareKind;
+  sharedAt: string;
+  owner: { id: string; realName: string | null; nickname: string | null } | null;
+  circle: {
+    id: string;
+    name: string;
+    type: string;
+    description: string | null;
+    visibility: string;
+    collectFieldDefs: CollectFieldDef[];
+  };
+  members: MemberView[];
+  readOnly: boolean;
+}
+
+/** 服务商 / 宾客检索结果 */
+export interface UserSearchView {
+  id: string;
+  realName: string | null;
+  nickname: string | null;
+  phoneMasked: string | null;
+  role: string;
+  providerStatus: string | null;
+}
+
+/** 共享弹窗字段下拉选项（本圈已使用字段 + 标签） */
+export interface ShareFieldOption {
+  key: string;
+  label: string;
+}
+
+const STD_FIELD_LABELS: Record<string, string> = {
+  memberName: '姓名',
+  memberTitle: '称谓',
+  gender: '性别',
+  relation: '关系',
+  phone: '联系电话',
+  unit: '工作单位',
+  wechat: '微信号',
+  qq: 'QQ 号',
+  address: '家庭住址',
+  remark: '备注',
+};
+
+const STD_FIELD_ORDER = [
+  'memberName',
+  'memberTitle',
+  'gender',
+  'relation',
+  'phone',
+  'unit',
+  'wechat',
+  'qq',
+  'address',
+  'remark',
+];
+
+/**
+ * 本圈「已使用」字段集合（共享弹窗字段下拉数据源；与后端 usedCircleFieldKeys 同口径）：
+ * 有真实数据的成员字段 + 非空 extra 键；仅圈主视角（member 含敏列），故与后端 isCreator=true 分支一致。
+ */
+export function usedCircleFieldKeys(members: MemberView[], collectDefs: CollectFieldDef[]): ShareFieldOption[] {
+  const used = new Set<string>();
+  for (const m of members) {
+    if ((m.memberName ?? '').trim()) used.add('memberName');
+    if ((m.memberTitle ?? '').trim()) used.add('memberTitle');
+    if (m.gender) used.add('gender');
+    if (m.relation) used.add('relation');
+    if (m.phoneMasked) used.add('phone');
+    if ((m.unit ?? '').trim()) used.add('unit');
+    if ((m.wechat ?? '').trim()) used.add('wechat');
+    if ((m.qq ?? '').trim()) used.add('qq');
+    if ((m.address ?? '').trim()) used.add('address');
+    if ((m.remark ?? '').trim()) used.add('remark');
+    for (const [k, v] of Object.entries(m.extra ?? {})) if ((v ?? '').trim()) used.add(k);
+  }
+  const labelOf = (key: string): string => {
+    if (STD_FIELD_LABELS[key]) return STD_FIELD_LABELS[key];
+    const def = collectDefs.find((d) => d.key === key);
+    if (def?.label) return def.label;
+    const fb: Record<string, string> = { husband_name: '丈夫姓名', wife_name: '夫人姓名', table_no: '桌号' };
+    return fb[key] ?? key;
+  };
+  const std = STD_FIELD_ORDER.filter((k) => used.has(k));
+  const extras = [...used].filter((k) => !STD_FIELD_LABELS[k]).sort();
+  return [...std, ...extras].map((key) => ({ key, label: labelOf(key) }));
 }
 
 export const CIRCLE_TYPES = ['WEDDING', 'CLASSMATE', 'COLLEAGUE', 'FAMILY', 'OTHER'] as const;
@@ -186,17 +313,21 @@ export function PrimaryButton({
   onClick,
   disabled,
   type = 'button',
+  testId,
 }: {
   children: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   type?: 'button' | 'submit';
+  /** 可选测试锚点（E2E/UI 脚本用；不传不渲染该属性） */
+  testId?: string;
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      data-testid={testId}
       className="rounded bg-[#0089e6] px-3 py-1.5 text-sm text-white transition hover:bg-[#0074c2] disabled:cursor-not-allowed disabled:opacity-50"
     >
       {children}

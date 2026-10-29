@@ -74,6 +74,15 @@ const collectFieldDefs = [
 (async () => {
   const token = await login(USER);
   const stamp = Date.now();
+  /* 防泄漏（2026-10-24）：全程 try/finally，失败/中断路径也清理夹具圈，
+   * 否则泄漏的 SHARED 夹具会出现在所有用户的「可加入」区（历史事故根因）。 */
+  let circleId;
+  let activityId;
+  let circle2Id;
+  let activity2Id;
+  let fixtureListId;
+  let exitCode = 0;
+  try {
 
   /* ── 夹具：社交圈 + 活动 ── */
   const circleRes = await req('POST', '/social-circles', {
@@ -86,7 +95,7 @@ const collectFieldDefs = [
     },
   });
   ok('创建社交圈夹具 200', circleRes.status === 200 || circleRes.status === 201, JSON.stringify(circleRes.data)?.slice(0, 200));
-  const circleId = circleRes.data?.id;
+  circleId = circleRes.data?.id;
   if (!circleId) throw new Error('circle fixture failed');
 
   const actRes = await req('POST', '/social-activities', {
@@ -100,7 +109,7 @@ const collectFieldDefs = [
     },
   });
   ok('创建活动夹具 200', actRes.status === 200 || actRes.status === 201, JSON.stringify(actRes.data)?.slice(0, 200));
-  const activityId = actRes.data?.id;
+  activityId = actRes.data?.id;
   if (!activityId) throw new Error('activity fixture failed');
   ok('活动初始状态 DRAFT', actRes.data?.status === 'DRAFT', actRes.data?.status);
 
@@ -162,12 +171,34 @@ const collectFieldDefs = [
   ok('圈内成员来源 joinSource=INVITE_LINK', shared?.joinSource === 'INVITE_LINK', shared?.joinSource);
   ok('采集字段带入圈内单位列', shared?.unit === '某单位（改）', shared?.unit);
 
-  // 外部名单导入
-  const lists = await req('GET', '/guest-lists', { token });
-  const listArr = Array.isArray(lists.data) ? lists.data : [];
-  const targetList = listArr.find((l) => (l.recordCount ?? 0) > 0) ?? listArr[0];
-  ok('存在可用宾客名单夹具', !!targetList, JSON.stringify(listArr.slice(0, 3)));
-  if (targetList) {
+  // 外部名单导入（自建独立夹具名单，不依赖环境数据）：
+  // 2026-10-24 修复——此前取 alice 首个非空名单，与历史 UI 冒烟测试改名的发起人
+  // realName（UI冒烟主体）撞名 → 服务端姓名去重 added:0/skipped:1，断言假失败。
+  const fixtureListRes = await req('POST', '/guest-lists', {
+    token,
+    body: { name: `E2E导入名单-${stamp}` },
+  });
+  ok('创建导入夹具名单 200', fixtureListRes.status === 200 || fixtureListRes.status === 201, JSON.stringify(fixtureListRes.data)?.slice(0, 200));
+  const targetList = fixtureListRes.data;
+  if (targetList?.id) {
+    fixtureListId = targetList.id;
+    const rec = await req('POST', `/guest-lists/${targetList.id}/records/batch`, {
+      token,
+      body: {
+        records: [
+          {
+            guest_name: `导入宾客-${stamp}`,
+            husband_name: `导入新郎-${stamp}`,
+            wife_name: `导入新娘-${stamp}`,
+            phone: `138${String(stamp).slice(-8)}`,
+            work_unit: '导入单位',
+          },
+        ],
+      },
+    });
+    ok('夹具名单写入记录 200', rec.status === 200 || rec.status === 201, JSON.stringify(rec.data)?.slice(0, 160));
+    // 标准键 + 婚礼键齐发：默认模板列定义随种子可能为婚礼列（husband/wife），
+    // normalizeGuestData 会剔除不在列定义内的键——两套键并存保证任一模板下都有姓名存活
     const imp = await req('POST', `/social-circles/${circleId}/members/import`, { token, body: { listId: targetList.id } });
     ok('导入宾客到圈内名单 200', imp.status === 200 || imp.status === 201, `${imp.status} ${JSON.stringify(imp.data)?.slice(0, 200)}`);
     ok('导入 added > 0', (imp.data?.added ?? 0) > 0, JSON.stringify(imp.data));
@@ -196,7 +227,7 @@ const collectFieldDefs = [
     token,
     body: { name: `E2E回落圈-${stamp}`, type: 'OTHER', visibility: 'PRIVATE', collectFieldDefs },
   });
-  const circle2Id = circle2Res.data?.id;
+  circle2Id = circle2Res.data?.id;
   ok('创建回落夹具圈 200', circle2Res.status === 200 || circle2Res.status === 201, `${circle2Res.status}`);
 
   // E1. 创建期快照：不传 collectFieldDefs 也应继承圈子「活动设计」
@@ -210,7 +241,7 @@ const collectFieldDefs = [
       // 故意不传 collectFieldDefs（复现 NewSocialActivity 漏传 / 历史脏数据）
     },
   });
-  const activity2Id = act2Res.data?.id;
+  activity2Id = act2Res.data?.id;
   ok('不传采集字段创建活动 200', act2Res.status === 200 || act2Res.status === 201, `${act2Res.status} ${JSON.stringify(act2Res.data)?.slice(0, 160)}`);
   ok(
     '创建期继承圈子采集字段快照（4 项）',
@@ -255,18 +286,31 @@ const collectFieldDefs = [
   });
   ok('回落后提交不再被空白名单拦截（非 EMPTY_VALUES）', sub3.status === 200 || sub3.status === 201, `${sub3.status} ${JSON.stringify(sub3.data)?.slice(0, 160)}`);
 
-  /* ── 清理夹具（软删 → 彻底删除；活动先删） ── */
-  await req('DELETE', `/social-activities/${activity2Id}`, { token });
-  await req('DELETE', `/social-activities/${activityId}`, { token });
-  await req('DELETE', `/social-circles/${circle2Id}`, { token });
-  await req('DELETE', `/social-circles/${circle2Id}/permanent`, { token });
-  await req('DELETE', `/social-circles/${circleId}`, { token });
-  await req('DELETE', `/social-circles/${circleId}`, { token });
-  const purge = await req('DELETE', `/social-circles/${circleId}/permanent`, { token });
-  console.log(`  · 夹具清理：活动已删，社交圈彻底删除 → ${purge.status}`);
-
   console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
-  process.exit(fail === 0 ? 0 : 1);
+    exitCode = fail === 0 ? 0 : 1;
+  } finally {
+    /* ── 清理夹具（软删 → 彻底删除；活动先删）——失败路径也执行，幂等跳过缺失项 ── */
+    const del = async (p) => {
+      try {
+        await req('DELETE', p, { token });
+      } catch {
+        /* 清理异常不遮蔽原始结果 */
+      }
+    };
+    if (activity2Id) await del(`/social-activities/${activity2Id}`);
+    if (activityId) await del(`/social-activities/${activityId}`);
+    if (fixtureListId) await del(`/guest-lists/${fixtureListId}`);
+    if (circle2Id) {
+      await del(`/social-circles/${circle2Id}`);
+      await del(`/social-circles/${circle2Id}/permanent`);
+    }
+    if (circleId) {
+      await del(`/social-circles/${circleId}`);
+      await del(`/social-circles/${circleId}/permanent`);
+    }
+    console.log('  · 夹具清理（finally）：活动/导入名单已删，社交圈彻底删除');
+  }
+  process.exit(exitCode);
 })().catch((e) => {
   console.error('E2E 异常：', e);
   process.exit(1);

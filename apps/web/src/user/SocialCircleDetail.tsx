@@ -163,13 +163,17 @@ export default function SocialCircleDetail() {
   };
 
   const isCreator = detail?.circle.myRole === 'CREATOR';
+  /** Feature B：共享给他人（仅圈主 + SHARED 可见范围）才显示「共享」列与每成员复选框 */
+  const showShareCol = isCreator && detail?.circle.visibility === 'SHARED';
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     setSelected(new Set());
     try {
-      const res = await authFetch(`/api/social-circles/${circleId}`);
+      // includeHidden=1：编辑页需要看到隐藏成员（带 hidden 标记）才能取消隐藏；
+      // 其余下游场景（共享详情页 / 从圈建名单 / 人员选取器）走缺省口径，服务端统一过滤。
+      const res = await authFetch(`/api/social-circles/${circleId}?includeHidden=1`);
       if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
       setDetail(await res.json());
     } catch (e) {
@@ -235,6 +239,57 @@ export default function SocialCircleDetail() {
     },
     [circleId, load, t],
   );
+
+  /** Feature B：切换成员的「对宾客共享可见」（guestVisible）；静默刷新，不弹通用成功条 */
+  const toggleGuestVisible = async (memberId: string, value: boolean) => {
+    // 乐观更新：先本地置位。受控复选框若等请求回来再置位，会在 setBusy 重渲染期间
+    // 瞬间回弹成未勾选（用户视角 = 闪一下），故先改本地状态再发请求。
+    setDetail((prev) =>
+      prev ? { ...prev, members: prev.members.map((m) => (m.id === memberId ? { ...m, guestVisible: value } : m)) } : prev,
+    );
+    setBusy(true);
+    setError('');
+    try {
+      const res = await authFetch(`/api/social-circles/${circleId}/members/${memberId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guestVisible: value }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`, undefined, payload);
+      await load();
+    } catch (e) {
+      setError(errText(e, t('common:userCenter.circle.actionFailed', { defaultValue: '操作失败，请稍后重试' })));
+      await load(); // 失败回滚：以服务端真值为准
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 成员隐藏（2026-10-24）：勾选后该成员在批量生成 / 共享 / 成员端等下游场景不可见且不参与选择；
+   *  过滤在服务端名单查询与批量任务成员筛选环节统一完成。乐观更新 + 失败回滚，与 guestVisible 同口径。 */
+  const toggleHidden = async (memberId: string, value: boolean) => {
+    setDetail((prev) =>
+      prev ? { ...prev, members: prev.members.map((m) => (m.id === memberId ? { ...m, hidden: value } : m)) } : prev,
+    );
+    setBusy(true);
+    setError('');
+    try {
+      const res = await authFetch(`/api/social-circles/${circleId}/members/${memberId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hidden: value }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`, undefined, payload);
+      await load();
+    } catch (e) {
+      setError(errText(e, t('common:userCenter.circle.actionFailed', { defaultValue: '操作失败，请稍后重试' })));
+      await load(); // 失败回滚：以服务端真值为准
+    } finally {
+      setBusy(false);
+    }
+  };
 
   /** 打开「导入宾客」弹窗时拉取可选名单（外部名单 → 圈内名单的导入源） */
   const openImport = async () => {
@@ -399,7 +454,7 @@ export default function SocialCircleDetail() {
     [memberCols, visibleColIds, isCreator],
   );
   const fixedVisibleCount = ['seq', 'name', 'status', 'joinedAt'].filter((id) => visibleColIds.has(id)).length;
-  const listColCount = (isCreator ? 1 : 0) + fixedVisibleCount + visibleCols.length + 1; // [复选框] + 序号/姓名/状态/加入时间 + 动态列 + 操作
+  const listColCount = (isCreator ? 1 : 0) + fixedVisibleCount + visibleCols.length + 1 + (showShareCol ? 1 : 0); // [复选框] + 序号/姓名/状态/加入时间 + 动态列 + 操作 + 共享
 
   /** 圈内名单单元格渲染（按列种类取值；敏感列仅圈主开启开关时可见，已在外层过滤） */
   const renderMemberCell = (m: MemberView, c: MemberListColumn): ReactNode => {
@@ -950,6 +1005,8 @@ export default function SocialCircleDetail() {
               {colVisible('status') && <Th>{t('common:userCenter.circle.col.status', { defaultValue: '状态' })}</Th>}
               {colVisible('joinedAt') && <Th>{t('common:userCenter.circle.col.joinedAt', { defaultValue: '加入时间' })}</Th>}
               <Th>{t('common:userCenter.circle.col.actions', { defaultValue: '操作' })}</Th>
+              {/* Feature B：共享给他人（仅 SHARED 圈 + 圈主）末位「共享」列 */}
+              {showShareCol && <Th className="whitespace-nowrap">{t('common:userCenter.circle.col.share', { defaultValue: '共享' })}</Th>}
             </tr>
           }
         >
@@ -972,7 +1029,22 @@ export default function SocialCircleDetail() {
                   </Td>
                 )}
                 {colVisible('seq') && <Td className="text-gray-400">{i + 1}</Td>}
-                {colVisible('name') && <Td className="font-medium text-gray-800">{m.memberName || '—'}</Td>}
+                {colVisible('name') && (
+                  <Td className="font-medium text-gray-800">
+                    <span className="inline-flex items-center gap-1.5">
+                      {m.memberName || '—'}
+                      {/* 成员隐藏（2026-10-24）：隐藏行加弱提示徽章，避免圈主误以为记录丢失 */}
+                      {m.hidden && (
+                        <span
+                          className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal text-gray-400"
+                          title={t('common:userCenter.circle.hide.badgeHint', { defaultValue: '该成员已被隐藏：批量生成、共享等下游场景不可见，取消勾选「隐藏」即恢复' })}
+                        >
+                          {t('common:userCenter.circle.hide.badge', { defaultValue: '已隐藏' })}
+                        </span>
+                      )}
+                    </span>
+                  </Td>
+                )}
                 {visibleCols.map((c) => (
                   <Td key={c.id}>{renderMemberCell(m, c)}</Td>
                 ))}
@@ -1010,6 +1082,21 @@ export default function SocialCircleDetail() {
                             {t('common:userCenter.circle.action.removeMember', { defaultValue: '移除' })}
                           </GhostButton>
                         )}
+                        {/* 成员隐藏（2026-10-24）：操作列末位复选框；对普通成员与发起人记录同样生效 */}
+                        <label
+                          className="flex cursor-pointer select-none items-center gap-1 text-xs text-gray-500"
+                          title={t('common:userCenter.circle.hide.hint', { defaultValue: '勾选后该成员在批量生成、共享等下游场景不可见且不参与选择' })}
+                        >
+                          <input
+                            data-testid={`hide-${m.id}`}
+                            type="checkbox"
+                            className="h-3.5 w-3.5 cursor-pointer accent-[#0089e6]"
+                            checked={!!m.hidden}
+                            onChange={(e) => void toggleHidden(m.id, e.target.checked)}
+                            aria-label={t('common:userCenter.circle.hide.aria', { name: m.memberName || '', defaultValue: '隐藏成员 {{name}}' })}
+                          />
+                          {t('common:userCenter.circle.action.hide', { defaultValue: '隐藏' })}
+                        </label>
                       </>
                     ) : (
                       m.userId === detail.circle.ownerId && (
@@ -1018,6 +1105,20 @@ export default function SocialCircleDetail() {
                     )}
                   </div>
                 </Td>
+                {/* Feature B：共享给他人复选框（SHARED 圈 + 圈主） */}
+                {showShareCol && (
+                  <Td className="text-center">
+                    <input
+                      data-testid={`guest-visible-${m.id}`}
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-[#0089e6]"
+                      checked={!!m.guestVisible}
+                      onChange={(e) => void toggleGuestVisible(m.id, e.target.checked)}
+                      title={t('common:userCenter.circle.share.toggleHint', { defaultValue: '勾选后该成员对宾客可见（显示在宾客「已加入」名单中）' })}
+                      aria-label={t('common:userCenter.circle.share.toggleAria', { name: m.memberName || '', defaultValue: '共享成员 {{name}}' })}
+                    />
+                  </Td>
+                )}
               </tr>
             ))
           )}

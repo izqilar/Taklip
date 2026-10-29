@@ -1,7 +1,7 @@
 /**
  * 填写资料页（路由 /user/notices/fill?kind=&id=）
  *
- * 承接通知公告「填写资料」入口：服务商 / 代理商入驻申请代理商初审通过（FIRST_PASSED）
+ * 承接通知公告「填写资料」入口：服务商 / 代理商资格申请代理商初审通过（FIRST_PASSED）
  * 后，用户在此补充完整主体资质材料，提交后进入管理总台终审（FINAL_PENDING）。
  * 复用既有 POST /api/user/qualifications/:id/fill 端点（后端零改动）。
  * 页面呈现与用户中心一致的暖白风格，并复用 CertUpload 上传身份证 / 营业执照。
@@ -12,6 +12,16 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { PageHead, Panel, StatusBadge } from './shared';
 import { CertUpload } from './CertUpload';
+import { statusMeta } from '@h5design/qualification';
+
+/**
+ * 阶段文案取自共享内核 FIRST_PASSED 的术语，
+ * 不再硬编码「初审通过 · 待补资料」（状态改术语时此处必然漏改）。
+ */
+const FILL_STAGE_TEXT = (() => {
+  const m = statusMeta('FIRST_PASSED');
+  return m.raw === 'FIRST_PASSED' ? m.label : '待补资料';
+})();
 
 /** 证件类型（与运营端 / Onboarding / Apply 同一枚举语义） */
 const CERT_TYPES: { value: string; key: string }[] = [
@@ -134,7 +144,7 @@ export default function NoticeFillPage() {
         sub={kind === 'agent' ? t('userCenter.apply.layer.agent') : t('userCenter.apply.layer.provider')}
         chip={
           <StatusBadge tone="warn">
-            {t('common:userCenter.notices.fillStage', { defaultValue: '初审通过 · 待补资料' })}
+            {t('common:userCenter.notices.fillStage', { defaultValue: FILL_STAGE_TEXT })}
           </StatusBadge>
         }
       />

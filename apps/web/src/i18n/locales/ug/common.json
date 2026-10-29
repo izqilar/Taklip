@@ -403,7 +403,24 @@
   },
   "userCenter": {
     "menu": {
-      "apply": "ئەترەتكە كىرىش / ئورۇنلىشىش"
+      "apply": "ئەترەتكە كىرىش / ئورۇنلىشىش",
+      "overview": "خىزمەت سۇپام",
+      "providers": "مۇلازىمەتچىلىرىم",
+      "orders": "زاكازلىرىم",
+      "gallery": "رەسىمخانەم",
+      "works": "تەكلىپنامىلىرىم",
+      "fieldDesign": "تىزىملىك قېلىپى",
+      "socialCircles": "ئىجتىمائىي چەمبىرىكىم",
+      "guestLists": "مېھمانلار تىزىملىكى",
+      "invitationJobs": "تۈركۈملەپ ھاسىللاش",
+      "recycle": "ئەخلەت ساندۇقى",
+      "reviews": "باھالىرىم",
+      "feedback": "ئىنكاسلىرىم",
+      "notices": "ئۇقتۇرۇشلار",
+      "messages": "كەسپىي ئۇقتۇرۇشلار",
+      "wallet": "ھەميانىم",
+      "coupons": "ئېتىبار ۋە ھوقۇقلار",
+      "account": "ھېسابات تەپسىلاتى"
     },
     "apply": {
       "sub": "مەۋجۇت ۋاكالەتچى / مۇلازىم قوشۇنىغا كىرىش ياكى دەرىجە ئۆستۈرۈش ئىلتىماسى",
@@ -465,6 +482,13 @@
         "firstPassed": "دەسلەپكى تەستىقتىن ئۆتتى",
         "finalPending": "ئاخىرقى تەستىق كۈتۈلمەكتە"
       }
+    },
+    "group": {
+      "trade": "سودا مەركىزى",
+      "invitationcenter": "تەكلىپنامە ئىشلىرى مەركىزى",
+      "feedback": "باھا ۋە ئىنكاس",
+      "message": "ئۇقتۇرۇش مەركىزى",
+      "personal": "شەخسىي مەركەز"
     }
   }
 ,
@@ -496,7 +520,7 @@
   "invitationMapping": {
     "title": "Field pairing",
     "modeVariable": "Variable view",
-    "modeElement": "Canvas pick",
+    "modeElement": "Canvas view",
     "mapToList": "Map to list column",
     "unmapped": "Unmapped",
     "noMappingAtAll": "No mapping established yet; you may skip to generate the unified layout",
@@ -515,5 +539,15 @@
     "field": "Field",
     "noPreview": "No preview",
     "noElements": "No selectable elements"
+  ,
+    "autoMatched": "Auto-matched",
+    "requiredPick": "Required, pick one",
+    "pickHintShort": "Not set",
+    "unbind": "Unbind",
+    "canvasEmpty": "No canvas to render",
+    "canvasNoBindable": "No bindable object on this page",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageOf": "Page {{current}} / {{total}}"
   }
 }

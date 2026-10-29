@@ -966,9 +966,16 @@
         "showSensitiveCols": "显示微信号 / QQ / 家庭住址",
         "archive": "归档",
         "unarchive": "恢复归档",
-        "deleteCircle": "删除社交圈"
+        "deleteCircle": "删除社交圈",
+        "hide": "隐藏"
       },
-      "joinedOk": "已加入该社交圈",
+            "hide": {
+        "hint": "勾选后该成员在批量生成、共享等下游场景不可见且不参与选择",
+        "badge": "已隐藏",
+        "badgeHint": "该成员已被隐藏：批量生成、共享等下游场景不可见，取消勾选「隐藏」即恢复",
+        "aria": "隐藏成员 {{name}}"
+      },
+"joinedOk": "已加入该社交圈",
       "leftOk": "已退出该社交圈",
       "rejectedOk": "已拒绝邀请",
       "cancelOk": "已撤销申请",
@@ -1217,14 +1224,14 @@
   "invitationMapping": {
     "title": "字段配对",
     "modeVariable": "变量视图",
-    "modeElement": "画布点选",
+    "modeElement": "画布视图",
     "mapToList": "映射到名单列",
     "unmapped": "未映射",
     "noMappingAtAll": "尚未建立任何映射，可跳过生成统一版式",
     "requiredUnmapped": "必填变量未映射，请先建立映射",
     "noUsableColumn": "名单无可用列，无法映射",
     "willBeEmpty": "将留空或隐藏，共 {{count}} 张",
-    "noVarsHint": "该模板无预置变量，可在「画布点选」中直接指认元素映射到名单字段",
+    "noVarsHint": "该模板无预置变量，可在「画布视图」中直接点选元素映射到名单字段",
     "orphanedHint": "有 {{count}} 处绑定指向不存在的元素（已忽略）",
     "supersededHint": "有 {{count}} 处元素已被其它变量覆盖",
     "clearAll": "清空全部重新选择",
@@ -1236,5 +1243,15 @@
     "field": "字段",
     "noPreview": "无预览",
     "noElements": "无可选元素"
+  ,
+    "autoMatched": "自动匹配",
+    "requiredPick": "必填，请选择",
+    "pickHintShort": "待选择",
+    "unbind": "解绑",
+    "canvasEmpty": "暂无可渲染的画布",
+    "canvasNoBindable": "本页暂无可绑定对象",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "pageOf": "第 {{current}} / {{total}} 页"
   }
 }

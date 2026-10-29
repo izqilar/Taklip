@@ -61,7 +61,10 @@
     "regionops": "辖区运营",
     "recruit": "招商拓展",
     "recycle": "回收站",
-    "contract": "合同中枢"
+    "contract": "合同中枢",
+    "resourcecenter": "资源中心",
+    "invitationcenter": "请柬事务中心",
+    "invitation": "请柬事务中心"
   },
   "status": {
     "ACTIVE": "正常",
@@ -144,14 +147,16 @@
       "withdraw-review": "提现初审",
       "notices": "通知公告",
       "center": "代理商中心",
-      "dashboard": "辖区概览",
+      "dashboard": "辖区经营概览",
       "users": "辖区用户",
       "providers": "辖区服务商",
       "orders": "辖区订单",
       "wallet": "结算与钱包",
-      "feedback": "评价与反馈中心",
-      "messages": "消息中心",
-      "roles": "员工角色"
+      "feedback": "服务评价",
+      "messages": "业务消息",
+      "roles": "员工角色",
+      "gallery": "我的图库",
+      "walletOwn": "我的钱包"
     },
     "sp": {
       "center": "服务商中心",
@@ -160,7 +165,7 @@
       "orders": "我的订单",
       "qualification": "资质管理",
       "wallet": "我的钱包",
-      "feedback": "我的评价",
+      "feedback": "服务评价",
       "messages": "业务消息",
       "roles": "员工角色",
       "schedule": "档期管理",
@@ -172,7 +177,16 @@
       "withdraw": "提现管理",
       "notices": "通知公告",
       "team": "团队管理",
-      "clients": "我的客户"
+      "clients": "我的客户",
+      "gallery": "我的图库",
+      "works": "我的请柬",
+      "recycle": "回收站",
+      "invitations": {
+        "fields": "名单模板",
+        "lists": "宾客名单",
+        "generate": "批量生成",
+        "groups": "营销分组"
+      }
     },
     "user": {
       "center": "用户视角",
@@ -185,12 +199,22 @@
       "reviews": "我的评价",
       "complaints": "我的反馈",
       "notices": "通知公告",
-      "apply": "入驻申请"
+      "apply": "资格申请",
+      "gallery": "我的图库",
+      "works": "我的请柬",
+      "social-circles": "我的社交圈",
+      "recycle": "回收站",
+      "invitations": {
+        "fields": "名单模板",
+        "lists": "宾客名单",
+        "jobs": "批量生成"
+      }
     },
     "account": {
       "profile-user": "账户详情",
       "profile-provider": "账户详情",
-      "profile": "账户详情"
+      "profile": "账户详情",
+      "profile-agent": "账户详情"
     }
   },
   "pages": {
@@ -672,7 +696,7 @@
     },
     "empty": {
       "noContract": "辖区内暂无合同",
-      "noQualification": "辖区内暂无入驻申请",
+      "noQualification": "辖区内暂无资格申请",
       "noWithdraw": "辖区内暂无提现",
       "noRecruit": "辖区内暂无招商意向",
       "noPendingNotice": "暂无待审权威公告"
@@ -940,10 +964,9 @@
       "countdown": "{{sec}} 秒后自动跳转到登录页",
       "confirm": "立即重新登录"
     }
-  }
-,
+  },
   "placeholders": {
-    "colLabel": "标签",
+    "colLabel": "标签",
     "colSort": "序号",
     "sortTip": "调整展示顺序（插入式）：填入 3 即落到第 3 位，原第 3 位及其之后的记录依次后移一位；序号始终唯一连续。新建留空则排到末尾。",
     "sortPh": "留空则排到末尾",
@@ -973,6 +996,59 @@
       "rerenderContinue": "继续",
       "rerenderCancel": "取消",
       "rerenderClose": "关闭"
+    }
+  },
+  "flow": {
+    "adminTitle": "流转工单",
+    "adminSub": "多层角色交互流转 · 编排留痕与统一入口",
+    "listTitle": "工单列表",
+    "detailTitle": "工单详情",
+    "emptyDetail": "左侧选择工单查看详情",
+    "loadFailed": "工单加载失败",
+    "actionOk": "操作成功",
+    "actionFailed": "操作失败",
+    "reasonPlaceholder": "请填写原因（将写入流转留痕）",
+    "reasonRequired": "该动作必须填写原因",
+    "confirm": "确认",
+    "cancel": "取消",
+    "userTitle": "我的工单",
+    "userSub": "交互流转 · 进度与留痕",
+    "empty": "暂无工单",
+    "status": {
+      "DRAFT": "草稿",
+      "PENDING": "待受理",
+      "IN_REVIEW": "处理中",
+      "SUPPLEMENT_REQUIRED": "待补充",
+      "SUPPLEMENTING": "补充中",
+      "APPROVED": "已通过",
+      "REJECTED": "已驳回",
+      "SIGNING": "签署中",
+      "SIGNED": "已签署",
+      "COMPLETED": "已完成",
+      "WITHDRAWN": "已撤回",
+      "VOIDED": "已作废",
+      "CLOSED": "已关闭"
+    },
+    "action": {
+      "CREATE": "建单",
+      "EDIT": "编辑",
+      "SUBMIT": "提交",
+      "REASSIGN": "转派",
+      "CLAIM": "认领",
+      "REQUEST_SUPPLEMENT": "要求补充",
+      "SUBMIT_SUPPLEMENT": "提交补充",
+      "RE_REVIEW": "收讫复审",
+      "APPROVE": "审核通过",
+      "REJECT": "驳回",
+      "WITHDRAW": "撤回",
+      "START_SIGNING": "发起签署",
+      "SIGN": "签署",
+      "DECLINE_SIGN": "拒签",
+      "COMPLETE": "闭环完成",
+      "EXPIRE": "到期处理",
+      "VOID": "作废",
+      "CLOSE": "关闭",
+      "REOPEN": "重开"
     }
   }
 }

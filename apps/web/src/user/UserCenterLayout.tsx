@@ -17,6 +17,18 @@ import { USER_CENTER_NAV, type NavItem } from './shared';
 
 const FOLD_KEY = 'uc.sider.fold';
 
+/**
+ * 分组展示名兜底（仅当 i18n 缺键时使用，避免界面出现裸键名）。
+ * 真值源是 `common:userCenter.group.<key>`，六语言（zh-CN/en/kk-CN/ky-CN/ug/uz-CN）已全覆盖。
+ */
+const GROUP_FALLBACK: Record<string, string> = {
+  trade: '交易中心',
+  invitationcenter: '请柬事务中心',
+  feedback: '评价与反馈',
+  message: '消息中心',
+  personal: '个人中心',
+};
+
 /** 分组标题字号（与运营端 LayerSider GROUP_FONT_SIZE 同值：分组与菜单项同字号，层级靠字重/底色区分） */
 const GROUP_FONT_SIZE = 13.5;
 
@@ -25,6 +37,14 @@ export default function UserCenterLayout() {
   const location = useLocation();
   const activeKey = (to: string, out?: boolean) =>
     out ? location.pathname === to : location.pathname === to || (to !== '/user' && location.pathname.startsWith(to));
+
+  /**
+   * 分组标题本地化：group 是稳定键（trade / invitationcenter / feedback / message / personal），
+   * 展示名由 `common:userCenter.group.<key>` 解析。缺键时回退为键本身，避免出现裸 i18n key。
+   * （2026-10-27：原直接渲染中文展示名字面量，切语言侧栏分组不变）
+   */
+  const groupLabel = (key: string) =>
+    key ? t(`common:userCenter.group.${key}`, { defaultValue: GROUP_FALLBACK[key] ?? key }) : '';
 
   const renderItem = (item: NavItem) => {
     const active = activeKey(item.to, item.out);
@@ -118,7 +138,7 @@ export default function UserCenterLayout() {
                   role="button"
                   tabIndex={0}
                   aria-expanded={!collapsed}
-                  title={key}
+                  title={groupLabel(key)}
                   onClick={() => setFolded((f) => ({ ...f, [key]: !f[key] }))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -136,7 +156,7 @@ export default function UserCenterLayout() {
                 >
                   {/* 左侧朱砂竖条：与选中菜单项的 3px 竖条同一语汇 */}
                   <span className="h-[13px] w-[3px] flex-none rounded-[2px] bg-[#D24830]" />
-                  <span className="min-w-0 flex-1 truncate">{key}</span>
+                  <span className="min-w-0 flex-1 truncate">{groupLabel(key)}</span>
                   {/* 折叠角标：与运营端 DownOutlined / RightOutlined 同语义 */}
                   <span className="flex-none text-[11px] leading-none text-[#6e5f4a]">
                     {collapsed ? '›' : '⌄'}
@@ -164,7 +184,7 @@ export default function UserCenterLayout() {
               else last.items.push(item);
               return acc;
             }, []).map((g) => (
-              <optgroup key={g.group || 'default'} label={g.group}>
+              <optgroup key={g.group || 'default'} label={groupLabel(g.group)}>
                 {g.items.map((item) => (
                   <option key={item.to} value={item.to}>
                     {t(item.labelKey)}

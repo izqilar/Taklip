@@ -1079,7 +1079,7 @@ export class ProviderConsoleController {
     return this.staff.rolePool('PROVIDER', serviceType);
   }
 
-  /* ───────── 加入申请队列（用户「入驻申请」JOIN 隧道 · 拥有者审批台）─────────
+  /* ───────── 加入申请队列（用户「资格申请」JOIN 隧道 · 拥有者审批台）─────────
    * 申请人始终是普通用户，接收后成为本服务商团队成员（身份不变）。
    * 审批粒度：拥有者单人审批（与「入驻」由总台 ADMIN 审批区分）。
    */
@@ -1448,7 +1448,13 @@ export class ProviderConsoleController {
     return wd;
   }
 
-  /** 通知公告（服务商可见的权威公告 / 通知），含编号与已读回执 */
+  /**
+   * 通知公告（服务商可见的**权威公告**），含编号与已读回执。
+   *
+   * 通道互斥：本页只取 type=ANNOUNCEMENT；一般消息（NOTICE）/诉求（APPEAL）归
+   * 「业务消息」页，两边不交叉。与侧栏角标 noticeUnread 口径一致
+   * （PUBLISHED + ANNOUNCEMENT + 可见 + 未读）。
+   */
   @Get('notices')
   @Roles('SERVICE_PROVIDER', 'ADMIN')
   @UseGuards(RolesGuard)
@@ -1461,6 +1467,7 @@ export class ProviderConsoleController {
     const rp = me?.regionPath;
     const where: any = {
       status: 'PUBLISHED',
+      type: 'ANNOUNCEMENT',
       OR: [{ scope: 'GLOBAL' }],
     };
     if (rp) {
@@ -1498,7 +1505,7 @@ export class ProviderConsoleController {
       select: { regionPath: true },
     });
     const rp = me?.regionPath;
-    const where: any = { status: 'PUBLISHED', OR: [{ scope: 'GLOBAL' }] };
+    const where: any = { status: 'PUBLISHED', type: 'ANNOUNCEMENT', OR: [{ scope: 'GLOBAL' }] };
     if (rp) where.OR.push({ scope: 'REGION', regionPath: { startsWith: rp } });
     where.OR.push({ scope: 'OWN', targetRole: 'SERVICE_PROVIDER' });
     const m = await this.prisma.message.findUnique({
@@ -1507,9 +1514,11 @@ export class ProviderConsoleController {
     });
     if (!m || m.status !== 'PUBLISHED') throw new NotFoundException('公告不存在');
     const visible =
-      m.scope === 'GLOBAL' ||
-      (m.scope === 'REGION' && !!rp && !!m.regionPath && rp.startsWith(m.regionPath)) ||
-      (m.scope === 'OWN' && m.targetRole === 'SERVICE_PROVIDER');
+      // 通道互斥：非权威公告（一般消息 / 诉求）不属于「通知公告」，一律 404
+      m.type === 'ANNOUNCEMENT' &&
+      (m.scope === 'GLOBAL' ||
+        (m.scope === 'REGION' && !!rp && !!m.regionPath && rp.startsWith(m.regionPath)) ||
+        (m.scope === 'OWN' && m.targetRole === 'SERVICE_PROVIDER'));
     if (!visible) throw new NotFoundException('无权查看该公告');
     const ordered = await this.prisma.message.findMany({
       where,
@@ -1542,7 +1551,13 @@ export class ProviderConsoleController {
     return { ok: true };
   }
 
-  /** 业务消息（服务商收件箱），含编号与已读回执 */
+  /**
+   * 业务消息（服务商收件箱），含编号与已读回执。
+   *
+   * 通道互斥：**排除**权威公告（ANNOUNCEMENT）—— 公告归「通知公告」页。
+   * 只保留一般消息（NOTICE）/ 诉求（APPEAL）/ 系统定向通知（scope=USER）。
+   * 与侧栏角标 messagePending 口径一致（PUBLISHED + 非 ANNOUNCEMENT + 可见 + 未读）。
+   */
   @Get('messages')
   @Roles('SERVICE_PROVIDER', 'ADMIN')
   @UseGuards(RolesGuard)
@@ -1560,12 +1575,16 @@ export class ProviderConsoleController {
     const rp = me?.regionPath;
     const where: any = {
       status: 'PUBLISHED',
+      type: { not: 'ANNOUNCEMENT' },
       OR: [{ scope: 'GLOBAL' }],
     };
     if (rp) {
       where.OR.push({ scope: 'REGION', regionPath: { startsWith: rp } });
     }
     where.OR.push({ scope: 'OWN', targetRole: 'SERVICE_PROVIDER' });
+    // 定向给本人的系统通知（scope=USER + recipientId=本人）：与用户视角 visibleToUser 同口径，
+    // 否则发给服务商本人的系统通知（牌级变更、资质回执等）会在「业务消息」里凭空消失。
+    where.OR.push({ scope: 'USER', recipientId: uid });
     const all = await this.prisma.message.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -1600,18 +1619,27 @@ export class ProviderConsoleController {
       select: { regionPath: true },
     });
     const rp = me?.regionPath;
-    const where: any = { status: 'PUBLISHED', OR: [{ scope: 'GLOBAL' }] };
+    const where: any = {
+      status: 'PUBLISHED',
+      type: { not: 'ANNOUNCEMENT' },
+      OR: [{ scope: 'GLOBAL' }],
+    };
     if (rp) where.OR.push({ scope: 'REGION', regionPath: { startsWith: rp } });
     where.OR.push({ scope: 'OWN', targetRole: 'SERVICE_PROVIDER' });
+    // 定向给本人的系统通知（scope=USER + recipientId=本人）同属业务消息
+    where.OR.push({ scope: 'USER', recipientId: uid });
     const m = await this.prisma.message.findUnique({
       where: { id },
       include: { author: { select: { id: true, nickname: true, phone: true, role: true } } },
     });
     if (!m || m.status !== 'PUBLISHED') throw new NotFoundException('消息不存在');
     const visible =
-      m.scope === 'GLOBAL' ||
-      (m.scope === 'REGION' && !!rp && !!m.regionPath && rp.startsWith(m.regionPath)) ||
-      (m.scope === 'OWN' && m.targetRole === 'SERVICE_PROVIDER');
+      // 通道互斥：权威公告（ANNOUNCEMENT）归「通知公告」页，业务消息详情一律 404
+      m.type !== 'ANNOUNCEMENT' &&
+      (m.scope === 'GLOBAL' ||
+        (m.scope === 'REGION' && !!rp && !!m.regionPath && rp.startsWith(m.regionPath)) ||
+        (m.scope === 'OWN' && m.targetRole === 'SERVICE_PROVIDER') ||
+        (m.scope === 'USER' && m.recipientId === uid));
     if (!visible) throw new NotFoundException('无权查看该消息');
     const ordered = await this.prisma.message.findMany({
       where,

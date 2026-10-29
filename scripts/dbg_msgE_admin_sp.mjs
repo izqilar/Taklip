@@ -117,7 +117,9 @@ async function main() {
     if (await sm.isVisible().catch(() => false)) await sm.click();
     await sleep(800);
     await page.keyboard.press('Escape');
-    await page.mouse.click(10, 400);
+    // 关闭权限面板：必须点主内容区空白处。曾用 (10,400) 命中侧边栏「名单模板」菜单，
+    // 导航到 /user/invitations/fields 导致后续 pairTable 等待超时（2026-10-24 修复）。
+    await page.mouse.click(900, 700);
     await sleep(800);
   } catch (e) { console.log('  [debug] 权限模式异常：', e.message); }
 

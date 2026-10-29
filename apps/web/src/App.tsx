@@ -58,8 +58,11 @@ const UserFeedback = lazy(() => import('./user/Feedback'));
 const UserProviders = lazy(() => import('./user/Providers'));
 const UserMessages = lazy(() => import('./user/Messages'));
 const UserNotices = lazy(() => import('./user/Notices'));
+const UserFlowTickets = lazy(() => import('./user/FlowTickets'));
 const UserAccount = lazy(() => import('./user/Account'));
 const UserApply = lazy(() => import('./user/Apply'));
+// 业务申请表单：原「申请方式」+「申请说明」合并打包而成的独立页
+const UserApplyForm = lazy(() => import('./user/ApplyForm'));
 const UserGallery = lazy(() => import('./user/Gallery'));
 // 批量请柬（§16.4 用户端入口）：名单列表 / 在线编辑 / 生成任务
 const UserGuestLists = lazy(() => import('./user/GuestLists'));
@@ -73,6 +76,8 @@ const UserNewSocialCircle = lazy(() => import('./user/NewSocialCircle'));
 const UserSocialCircleDetail = lazy(() => import('./user/SocialCircleDetail'));
 const UserNewSocialActivity = lazy(() => import('./user/NewSocialActivity'));
 const UserSocialActivityDetail = lazy(() => import('./user/SocialActivityDetail'));
+// 「社交圈名单共享」详情页（2026-10-23：由共享弹窗改为页面，Feature A 代客制作）
+const ShareCirclePage = lazy(() => import('./user/ShareCirclePage'));
 // 回收站（2026-10-20）：查看/恢复已删除社交圈、查看隐藏成员名单、彻底删除
 const UserRecycle = lazy(() => import('./user/Recycle'));
 const UserUpgrade = lazy(() => import('./user/Upgrade'));
@@ -149,6 +154,7 @@ export default function App() {
             <Route path="providers" element={<UserProviders />} />
             <Route path="messages" element={<UserMessages />} />
             <Route path="notices" element={<UserNotices />} />
+            <Route path="flow-tickets" element={<UserFlowTickets />} />
             <Route path="notices/:id" element={<NoticeDetailPage />} />
             <Route path="notices/fill" element={<NoticeFillPage />} />
             <Route path="account" element={<UserAccount />} />
@@ -163,12 +169,15 @@ export default function App() {
             <Route path="social-circles" element={<UserSocialCircles />} />
             <Route path="social-circles/new" element={<UserNewSocialCircle />} />
             <Route path="social-circles/:circleId" element={<UserSocialCircleDetail />} />
+            <Route path="social-circles/:circleId/share" element={<ShareCirclePage />} />
             <Route path="social-circles/:circleId/activities/new" element={<UserNewSocialActivity />} />
             <Route path="social-activities/:activityId" element={<UserSocialActivityDetail />} />
             <Route path="recycle" element={<UserRecycle />} />
             <Route path="upgrade" element={<UserUpgrade />} />
-            {/* 入驻申请：加入团队 / 资格升级双隧道入口 */}
+            {/* 资格申请流水（身份卡 + 我的申请） */}
             <Route path="apply" element={<UserApply />} />
+            {/* 业务申请表单：独立页，承载原「申请方式」+「申请说明」合并后的完整表单 */}
+            <Route path="apply-form" element={<UserApplyForm />} />
           </Route>
 
           {/* 旧「我的作品」独立路由：重定向到个人中心内的同名页（保留深链 / 书签兼容） */}

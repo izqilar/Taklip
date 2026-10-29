@@ -107,11 +107,50 @@ export class SocialCircleController {
     return this.svc.purge(this.svc.resolveScope(eff), id);
   }
 
-  /** 详情 + 成员名单 */
-  @Get(':id')
-  detail(@Req() req: AuthedRequest, @Param('id') id: string, @Query('subject') subject?: string) {
+  /** 接收方视角：共享给我的社交圈（PROVIDER=代客名单 / GUEST=共享给他人）——静态段须先于 @Get(':id') */
+  @Get('shared-with-me')
+  async sharedWithMe(@Req() req: AuthedRequest, @Query('kind') kind?: string, @Query('subject') subject?: string) {
+    // ADMIN+subject 须按被视察者真实角色落主：否则 PROVIDER 校验把监督窗口误拒
+    const eff = await this.svc.effectiveUserAsRole(req.user, subject);
+    const k = kind === 'GUEST' ? 'GUEST' : 'PROVIDER';
+    return this.svc.sharedWithMe(eff, k);
+  }
+
+  /** 检索用户（服务商 / 宾客）：ID / 姓名 / 昵称 / 手机号 */
+  @Get('search-users')
+  searchUsers(
+    @Req() req: AuthedRequest,
+    @Query('q') q?: string,
+    @Query('role') role?: string,
+    @Query('subject') subject?: string,
+  ) {
     const eff = this.svc.effectiveUser(req.user, subject);
-    return this.svc.detail(this.svc.resolveScope(eff), id);
+    const r = role === 'USER' ? 'USER' : 'SERVICE_PROVIDER';
+    return this.svc.searchUsers(eff, q ?? '', r);
+  }
+
+  /** 圈主全局视角：我发起的全部有效共享（含圈子名称，供「社交圈名单共享」详情页）——静态段须先于 @Get(':id') */
+  @Get('shares/mine')
+  myShares(@Req() req: AuthedRequest, @Query('subject') subject?: string) {
+    const eff = this.svc.effectiveUser(req.user, subject);
+    return this.svc.listMyShares(eff);
+  }
+
+  /**
+   * 详情 + 成员名单。
+   * `?includeHidden=1`：圈主编辑页专用——下发含隐藏成员的全量名单（带 hidden 标记），
+   * 供勾选 / 取消「成员隐藏」；缺省过滤隐藏成员（共享详情页 / 从圈建名单 / 人员选取器等下游场景）。
+   * 该参数仅在归属隔离命中（圈主/代客归属人）时生效，成员视角不放大。
+   */
+  @Get(':id')
+  detail(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Query('subject') subject?: string,
+    @Query('includeHidden') includeHidden?: string,
+  ) {
+    const eff = this.svc.effectiveUser(req.user, subject);
+    return this.svc.detail(this.svc.resolveScope(eff), id, { includeHidden: includeHidden === '1' || includeHidden === 'true' });
   }
 
   /** 编辑圈信息 */
@@ -188,16 +227,28 @@ export class SocialCircleController {
    * 「从社交圈创建名单」（2026-10-22，importMembers 的反向）：把圈内成员按勾选字段
    * 导出为新宾客名单（名单名缺省 = 社交圈名称；memberIds 缺省 = 全员）。
    * 敏字段仅圈主可勾选（服务端白名单同口径校验）；手机号明文映射只在服务端完成。
+   * 2026-10-24：新增 ownerType/clientId 入参——批量生成②弹窗把「共享名单」物化为
+   * 名下的代客(CLIENT)名单（不传则回落 SELF 域，物化名单会落错归属组）。
    */
   @Post(':id/create-guest-list')
   @HttpCode(200)
   createGuestList(
     @Req() req: AuthedRequest,
     @Param('id') id: string,
-    @Body() body: { fieldKeys?: string[]; memberIds?: string[]; name?: string; subject?: string },
+    @Body()
+    body: {
+      fieldKeys?: string[];
+      memberIds?: string[];
+      name?: string;
+      ownerType?: 'ORG' | 'CLIENT';
+      clientId?: string;
+      subject?: string;
+    },
   ) {
     const eff = this.svc.effectiveUser(req.user, body.subject);
-    return this.svc.createGuestListFromCircle(this.svc.resolveScope(eff), id, body);
+    // subject 必须作为第 4 参透传：resolveScope 的「ADMIN+subject+ownerType → orgId=subject」
+    // 分支以该形参为准（eff.role 仍是 ADMIN），漏传会误落 FORBIDDEN_OWNER_TYPE 400。
+    return this.svc.createGuestListFromCircle(this.svc.resolveScope(eff, body.ownerType, body.clientId, body.subject), id, body);
   }
 
   /** 批量删除圈成员（发起人不可删；跨圈误删由 circleId 条件兜住） */
@@ -233,6 +284,10 @@ export class SocialCircleController {
       address?: string | null;
       /** 无专属列的采集字段（桌号/丈夫姓名/夫人姓名等），整体替换 */
       extra?: Record<string, string> | null;
+      /** Feature B：对宾客共享可见（SHARED 圈生效） */
+      guestVisible?: boolean;
+      /** 成员隐藏（2026-10-24）：勾选后在所有下游场景不可见且不参与选择 */
+      hidden?: boolean;
       subject?: string;
     },
   ) {
@@ -245,6 +300,34 @@ export class SocialCircleController {
   removeMember(@Req() req: AuthedRequest, @Param('id') id: string, @Param('mid') mid: string, @Query('subject') subject?: string) {
     const eff = this.svc.effectiveUser(req.user, subject);
     return this.svc.removeMember(this.svc.resolveScope(eff), id, mid);
+  }
+
+  /* ────────── 社交圈共享（Feature A/B） ────────── */
+
+  /** 圈主把圈内名单共享给服务商(PROVIDER)或宾客(GUEST) */
+  @Post(':id/shares')
+  @HttpCode(200)
+  shareCircle(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: { shareKind: string; targetId: string; fieldKeys?: string[]; memberIds?: string[]; subject?: string },
+  ) {
+    const eff = this.svc.effectiveUser(req.user, body.subject);
+    return this.svc.shareCircle(this.svc.resolveScope(eff), id, body);
+  }
+
+  /** 圈主视角：本圈 active 共享清单 */
+  @Get(':id/shares')
+  listShares(@Req() req: AuthedRequest, @Param('id') id: string, @Query('subject') subject?: string) {
+    const eff = this.svc.effectiveUser(req.user, subject);
+    return this.svc.listShares(this.svc.resolveScope(eff), id);
+  }
+
+  /** 圈主取消共享（逻辑删除，可恢复） */
+  @Delete(':id/shares/:shareId')
+  revokeShare(@Req() req: AuthedRequest, @Param('id') id: string, @Param('shareId') shareId: string, @Query('subject') subject?: string) {
+    const eff = this.svc.effectiveUser(req.user, subject);
+    return this.svc.revokeShare(this.svc.resolveScope(eff), id, shareId);
   }
 
   /* ────────── 我作为成员的加入 / 拒绝 / 退出 ────────── */

@@ -26,9 +26,21 @@ importers:
       '@h5design/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@h5design/flow-core':
+        specifier: workspace:*
+        version: link:../../packages/flow-core
+      '@h5design/flow-ui':
+        specifier: workspace:*
+        version: link:../../packages/flow-ui
       '@h5design/invitation-mapping':
         specifier: workspace:*
         version: link:../../packages/invitation-mapping
+      '@h5design/qualification':
+        specifier: workspace:*
+        version: link:../../packages/qualification
+      '@h5design/qualification-ui':
+        specifier: workspace:*
+        version: link:../../packages/qualification-ui
       '@h5design/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -129,6 +141,12 @@ importers:
       '@h5design/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@h5design/flow-core':
+        specifier: workspace:*
+        version: link:../../packages/flow-core
+      '@h5design/qualification':
+        specifier: workspace:*
+        version: link:../../packages/qualification
       '@nestjs/common':
         specifier: ^10.4.7
         version: 10.4.22(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -220,9 +238,21 @@ importers:
       '@h5design/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@h5design/flow-core':
+        specifier: workspace:*
+        version: link:../../packages/flow-core
+      '@h5design/flow-ui':
+        specifier: workspace:*
+        version: link:../../packages/flow-ui
       '@h5design/invitation-mapping':
         specifier: workspace:*
         version: link:../../packages/invitation-mapping
+      '@h5design/qualification':
+        specifier: workspace:*
+        version: link:../../packages/qualification
+      '@h5design/qualification-ui':
+        specifier: workspace:*
+        version: link:../../packages/qualification-ui
       '@h5design/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -373,6 +403,34 @@ importers:
         specifier: ^5.6.3
         version: 5.9.3
 
+  packages/flow-core:
+    devDependencies:
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
+  packages/flow-ui:
+    dependencies:
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+    devDependencies:
+      '@h5design/flow-core':
+        specifier: workspace:*
+        version: link:../flow-core
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.31
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.31)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
   packages/invitation-mapping:
     dependencies:
       react:
@@ -391,6 +449,34 @@ importers:
       '@h5design/render':
         specifier: workspace:*
         version: link:../render
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.31
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.31)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
+  packages/qualification:
+    devDependencies:
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
+  packages/qualification-ui:
+    dependencies:
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+    devDependencies:
+      '@h5design/qualification':
+        specifier: workspace:*
+        version: link:../qualification
       '@types/react':
         specifier: ^18.3.12
         version: 18.3.31

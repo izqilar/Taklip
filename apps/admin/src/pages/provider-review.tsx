@@ -22,11 +22,13 @@ import { useLayer } from '../providers/layerContext';
 import { t } from '../i18n/t';
 import { TierBadge } from '../components/common/TierBadge';
 import { TierBreakdownCard } from '../components/common/TierBreakdownCard';
+import { DOWNGRADE_REASON_LABELS, ROLE_LEVEL, isDowngradeSourceAllowed } from '@h5design/qualification';
 
 const { Text } = Typography;
 
 interface ProviderReviewRow {
   id: string;
+  role?: string;
   phone?: string;
   nickname?: string;
   realName?: string;
@@ -471,6 +473,192 @@ const DeleteModal = ({
 };
 
 /**
+ * 降级处理弹窗（总台「服务商管理 · 降级处理」）：
+ *  - 无在途降级单：管理员代位发起降级（须指定接管人 / 转交 Admin + 降级原因）。
+ *  - 已有在途降级单（DOWNGRADE_PENDING）：展示当前进度，并可直接审核（通过=撤销角色+reassign / 驳回=解除冻结）。
+ * 违纪类（DISCIPLINE）由管理员在此直接执行，无需用户确认。
+ */
+const DowngradeModal = ({
+  open,
+  row,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  row?: ProviderReviewRow;
+  onClose: () => void;
+  onDone: () => void;
+}) => {
+  const [targetRole, setTargetRole] = useState('');
+  const [reason, setReason] = useState('');
+  const [successorId, setSuccessorId] = useState('');
+  const [toAdmin, setToAdmin] = useState(false);
+  const [active, setActive] = useState<any | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open || !row) return;
+    setTargetRole('');
+    setReason('');
+    setSuccessorId('');
+    setToAdmin(false);
+    setError('');
+    setActive(null);
+    setLoading(true);
+    dataProvider
+      .custom!({ url: `admin/downgrades/by-user/${row.id}`, method: 'get' })
+      .then((r: any) => setActive(r?.data ?? null))
+      .catch(() => setActive(null))
+      .finally(() => setLoading(false));
+  }, [open, row]);
+
+  if (!row) return null;
+  const name = row.nickname || row.realName || row.phone || '—';
+  const curLevel = ROLE_LEVEL[((row as any).role as string)] ?? 99;
+  const targetOptions = (['AGENT', 'SERVICE_PROVIDER', 'USER'] as const)
+    .filter((r) => ROLE_LEVEL[r] < curLevel)
+    .map((r) => ({ value: r, label: r === 'USER' ? '普通用户' : r }));
+
+  const doSubmit = async () => {
+    setError('');
+    if (!targetRole) return message.warning('请选择目标降级层级');
+    if (!reason) return message.warning('请选择降级原因');
+    if (!successorId && !toAdmin) return message.warning('须指定接管人或转交总台接管');
+    setBusy(true);
+    try {
+      await dataProvider.custom!({
+        url: `admin/provider-review/${row!.id}/downgrade`,
+        method: 'post',
+        payload: { targetRole, reason, successorId: toAdmin ? undefined : successorId || undefined, toAdmin },
+      });
+      message.success('降级申请已发起，账户已冻结待审核');
+      const r: any = await dataProvider.custom!({ url: `admin/downgrades/by-user/${row!.id}`, method: 'get' });
+      setActive(r?.data ?? null);
+      onDone();
+    } catch (e: any) {
+      message.error(e?.message || '发起失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doReview = async (decision: 'PASS' | 'REJECT', note?: string) => {
+    if (!active) return;
+    setBusy(true);
+    try {
+      await dataProvider.custom!({
+        url: `admin/downgrades/${active.id}/review`,
+        method: 'post',
+        payload: { decision, note },
+      });
+      message.success(decision === 'PASS' ? '已通过降级，角色已撤销' : '已驳回降级，账户已解冻');
+      setActive(null);
+      onDone();
+      onClose();
+    } catch (e: any) {
+      message.error(e?.message || '审核失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      footer={null}
+      closable={false}
+      width={520}
+      destroyOnHidden
+      styles={{ content: { borderRadius: T.rLg, padding: 20, background: T.bg }, body: { padding: 0 } }}
+      title={<ModalHead tag="降级" title={`服务商降级处理 · ${name}`} onClose={onClose} />}
+    >
+      {loading ? (
+        <div style={{ padding: 24, textAlign: 'center', color: T.ink3 }}>加载中…</div>
+      ) : active ? (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 13, color: T.ink2, lineHeight: 1.8 }}>
+            当前降级单：<strong>{active.fromRole}</strong> → <strong>{active.targetRole}</strong>
+            {' · '}
+            {DOWNGRADE_REASON_LABELS[active.reason as keyof typeof DOWNGRADE_REASON_LABELS] ?? active.reason}
+            {' · '}
+            {active.status === 'DOWNGRADE_PENDING' ? '待审核（已冻结）' : active.status === 'APPROVED' ? '已降级' : '已驳回'}
+          </div>
+          <div style={{ marginTop: 8, color: T.ink3, fontSize: 12.5 }}>
+            冻结期间账户新业务已阻断，资产与在途业务待审核通过后按接管方案再分配。
+          </div>
+          {active.status === 'DOWNGRADE_PENDING' && (
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 18 }}>
+              <Button danger type="primary" loading={busy} onClick={() => doReview('REJECT')}>
+                驳回（解除冻结）
+              </Button>
+              <Button type="primary" loading={busy} onClick={() => doReview('PASS')}>
+                审核通过（撤销角色）
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <Form layout="vertical" style={{ marginTop: 14 }}>
+          <Form.Item label="目标降级层级" required>
+            <Select
+              value={targetRole || undefined}
+              onChange={setTargetRole}
+              options={targetOptions}
+              placeholder="请选择降级到的层级"
+            />
+          </Form.Item>
+          <Form.Item label="降级原因（必填）" required>
+            <Select
+              value={reason || undefined}
+              onChange={setReason}
+              options={(Object.keys(DOWNGRADE_REASON_LABELS) as string[]).map((r) => ({
+                value: r,
+                label: DOWNGRADE_REASON_LABELS[r as keyof typeof DOWNGRADE_REASON_LABELS],
+              }))}
+              placeholder="请选择降级原因"
+            />
+          </Form.Item>
+          <Form.Item label="接管人账户 ID（可选）">
+            <Input
+              value={successorId}
+              onChange={(e) => {
+                setSuccessorId(e.target.value);
+                if (e.target.value) setToAdmin(false);
+              }}
+              disabled={toAdmin}
+              placeholder="接管人账户 ID"
+            />
+          </Form.Item>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: T.ink2 }}>
+            <input
+              type="checkbox"
+              checked={toAdmin}
+              onChange={(e) => {
+                setToAdmin(e.target.checked);
+                if (e.target.checked) setSuccessorId('');
+              }}
+            />
+            转交总台接管（无指定接管人时）
+          </label>
+          {error && <div style={{ marginTop: 8, color: T.down, fontSize: 12.5 }}>{error}</div>}
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 18 }}>
+            <Button type="primary" loading={busy} onClick={doSubmit}>
+              发起降级
+            </Button>
+            <Button onClick={onClose} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </Form>
+      )}
+    </Modal>
+  );
+};
+
+/**
  * 服务商资质审核队列（原型 总台 · 服务商管理 / 代理商 · 资质审核，双端复用）。
  * 行操作按视角分流：
  *   总台（console）：查看 — 只读弹窗；编辑 — 可编辑弹窗；删除 — 清理僵尸/错误账号（仅超级管理员可点）
@@ -484,11 +672,11 @@ export const ProviderReviewList = () => {
   const { mutateAsync: approve } = useCustomMutation();
   const { mutateAsync: reject } = useCustomMutation();
   const [current, setCurrent] = useState<ProviderReviewRow | null>(null);
-  const [mode, setMode] = useState<'view' | 'ok' | 'no' | 'edit' | 'del'>('view');
+  const [mode, setMode] = useState<'view' | 'ok' | 'no' | 'edit' | 'del' | 'downgrade'>('view');
   const [busy, setBusy] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const open = (r: ProviderReviewRow, m: 'view' | 'ok' | 'no' | 'edit' | 'del') => {
+  const open = (r: ProviderReviewRow, m: 'view' | 'ok' | 'no' | 'edit' | 'del' | 'downgrade') => {
     setCurrent(r);
     setMode(m);
   };
@@ -615,6 +803,14 @@ export const ProviderReviewList = () => {
                   readonly,
                   t('pages.note.deleteGuard', '仅超级管理员可删除僵尸 / 错误账号'),
                 )}
+              {/* 降级处理：管理员代位发起降级 / 审核在途降级单（撤销角色 + 资产再分配） */}
+              {/* 受保护角色（ADMIN）不提供降级入口：须由总台「账户管理」直接处理（复核 P2） */}
+              {actLink(
+                t('pages.act.downgrade', '降级处理'),
+                'dim',
+                () => open(r, 'downgrade'),
+                readonly || !isDowngradeSourceAllowed(((r as ProviderReviewRow).role ?? '') as string),
+              )}
             </>
           );
         }}
@@ -662,6 +858,14 @@ export const ProviderReviewList = () => {
 
       {/* 删除弹窗：清理僵尸 / 错误账号（仅总台·超级管理员可触发；运维管理员下按钮已禁用） */}
       <DeleteModal open={mode === 'del' && current != null} row={current ?? undefined} onClose={close} onDeleted={onSaved} />
+
+      {/* 降级处理弹窗：发起降级 / 审核在途降级单 */}
+      <DowngradeModal
+        open={mode === 'downgrade' && current != null}
+        row={current ?? undefined}
+        onClose={close}
+        onDone={() => setRefreshTick((v) => v + 1)}
+      />
     </>
   );
 };

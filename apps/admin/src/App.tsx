@@ -70,6 +70,9 @@ const QualificationReviewPage = lazy(() =>
 const QualificationDetailPage = lazy(() =>
   import('./pages/qualificationDetail').then((m) => ({ default: m.QualificationDetailPage })),
 );
+const FlowTicketsPage = lazy(() =>
+  import('./pages/flowTickets').then((m) => ({ default: m.FlowTicketsPage })),
+);
 const RedlineWordAdmin = lazy(() =>
   import('./pages/redlineWordAdmin').then((m) => ({ default: m.RedlineWordAdmin })),
 );
@@ -78,7 +81,8 @@ const AgentDashboard = lazy(() => import('./pages/consolePages').then((m) => ({ 
 const AgentUsers = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentUsers })));
 const AgentProviders = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentProviders })));
 const AgentOrders = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentOrders })));
-const AgentWallet = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentWallet })));
+const AgentSettleOverview = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentSettleOverview })));
+const AgentWalletOwn = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentWalletOwn })));
 const FeeConfigPage = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.FeeConfigPage })));
 const AgentTemplateReview = lazy(() => import('./pages/agentTemplateReview').then((m) => ({ default: m.AgentTemplateReview })));
 const AgentServiceReview = lazy(() => import('./pages/agentServiceReview').then((m) => ({ default: m.AgentServiceReview })));
@@ -138,6 +142,8 @@ const UserNewSocialActivity = lazy(() =>
 const UserSocialActivityDetail = lazy(() =>
   import('./pages/user/UserSocialActivityDetail').then((m) => ({ default: m.default })),
 );
+// 「社交圈名单共享」详情页（2026-10-23：由共享弹窗改为页面，与 web ShareCirclePage 同源）
+const UserShareCirclePage = lazy(() => import('./pages/user/UserShareCirclePage'));
 // 用户视角 · 回收站（软删社交圈入站 / 恢复 / 彻底删除，与 web 端 Recycle.tsx 同规格）
 const UserRecycle = lazy(() => import('./pages/user/UserRecycle').then((m) => ({ default: m.default })));
 const ScheduleList = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.ScheduleList })));
@@ -146,7 +152,7 @@ const WorksList = lazy(() => import('./pages/providerPages').then((m) => ({ defa
 const GalleryPage = lazy(() => import('./pages/gallery/GalleryPage').then((m) => ({ default: m.GalleryPage })));
 // 批量请柬（§16.4 触发 B）：服务商侧栏「请柬营销」
 const SPInvitationLists = lazy(() => import('./pages/spInvitations').then((m) => ({ default: m.SPInvitationLists })));
-const SPGuestListEditor = lazy(() => import('./pages/user/UserGuestListEditor').then((m) => ({ default: m.default })));
+const SPGuestListEditor = lazy(() => import('./pages/user/UserGuestListEditor').then((m) => ({ default: m.SPGuestListEditor })));
 const SPInvitationBatch = lazy(() => import('./pages/spInvitationBatch').then((m) => ({ default: m.SPInvitationBatch })));
 const SPInvitationGroups = lazy(() => import('./pages/spInvitationGroups').then((m) => ({ default: m.SPInvitationGroups })));
 const SPInvitationGroupDetail = lazy(() => import('./pages/spInvitationGroups').then((m) => ({ default: m.SPInvitationGroupDetail })));
@@ -354,6 +360,7 @@ export const App = () => (
                 {/* 入驻审批台：用户资格升级（USER → 服务商 / 代理商）两阶段审核 */}
                 <Route path="/admin/qualifications" element={<QualificationReviewPage />} />
                 <Route path="/admin/qualifications/:id" element={<QualificationDetailPage />} />
+                <Route path="/admin/flow-tickets" element={<FlowTicketsPage />} />
                 {/* 总台：红线词库管理（决策点 8 · DB 可配置 + 总台可维护） */}
                 <Route path="/admin/redline-words" element={<RedlineWordAdmin />} />
                 {/* 总台治理模块占位（Phase 0）：内容审核 / 招商拓展 / 财务中心 / 合同中枢
@@ -376,7 +383,7 @@ export const App = () => (
                 />
                 <Route
                   path="/admin/settle"
-                  element={<AgentWallet variant="admin" />}
+                  element={<AgentSettleOverview variant="admin" />}
                 />
                 <Route
                   path="/admin/fee-config"
@@ -394,7 +401,10 @@ export const App = () => (
                 <Route path="/agent/users" element={<AgentUsers />} />
                 <Route path="/agent/providers" element={<AgentProviders />} />
                 <Route path="/agent/orders" element={<AgentOrders />} />
-                <Route path="/agent/wallet" element={<AgentWallet />} />
+                {/* ⚠️ 遗留别名：与下方 /agent/settle 渲染同一组件 AgentWallet（同 variant='agent'），
+                    非独立页面。菜单 canonical 入口是菜单项 `agent/settle`（结算总览）；
+                    本路由仅为兼容旧深链/收藏保留，新增代码请勿再指向它。 */}
+                <Route path="/agent/wallet" element={<AgentSettleOverview />} />
                 <Route path="/agent/feedback" element={<FeedbackList />} />
                 <Route path="/agent/messages" element={<MessageList />} />
                 {/* 工作台设置：团队管理（加入申请队列） / 员工角色（成员权限） */}
@@ -415,7 +425,8 @@ export const App = () => (
                 <Route path="/agent/invest" element={<AgentInvest />} />
                 <Route path="/agent/pool" element={<AgentPool />} />
                 {/* 财务中心：结算总览（复用辖区钱包） / 提现初审（占位） */}
-                <Route path="/agent/settle" element={<AgentWallet />} />
+                <Route path="/agent/settle" element={<AgentSettleOverview />} />
+                <Route path="/agent/wallet-own" element={<AgentWalletOwn />} />
                 <Route path="/agent/withdraw-review" element={<AgentWithdrawReview />} />
 
                 {/* ===================== 服务商中心（SERVICE_PROVIDER） ===================== */}
@@ -536,6 +547,7 @@ export const App = () => (
                 <Route path="/user/social-circles" element={<UserSocialCircles />} />
                 <Route path="/user/social-circles/new" element={<UserNewSocialCircle />} />
                 <Route path="/user/social-circles/:id" element={<UserSocialCircleDetail />} />
+                <Route path="/user/social-circles/:id/share" element={<UserShareCirclePage />} />
                 <Route path="/user/social-circles/:id/activities/new" element={<UserNewSocialActivity />} />
                 <Route path="/user/social-activities/:activityId" element={<UserSocialActivityDetail />} />
                 <Route path="/user/recycle" element={<UserRecycle />} />

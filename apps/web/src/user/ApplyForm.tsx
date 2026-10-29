@@ -1,0 +1,980 @@
+/**
+ * 业务申请表单（原型 u-apply-form，路由 /user/apply-form）
+ *
+ * 由来：原「资格申请」页的「申请方式」+「申请说明」两个模块**合并打包**为一张独立页面，
+ * 命名为「业务申请表单」。两个模块原有的全部功能组件（申请类型 / 层次单选、省市区三联动、
+ * 归所团队检索、服务类型多选、主体资质材料 + 附件上传、申请说明文本域）**按原样保留**，
+ * 仅新增：
+ *  ① 「申请层次」列右侧增加「操作提示」说明卡；
+ *  ② 底部「提交申请」按钮左侧增加「取消返回」按钮（路由后退）。
+ *
+ * 双隧道入口（与合并前一致）：
+ *  ① 加入（JOIN）：加入已有服务商 / 代理商团队，身份仍是普通用户
+ *  ② 入驻（SETTLE）：资格升级，成为服务商 / 代理商主体
+ *
+ * ⚠️ 术语：正式文案统一用「入驻」（settle in），不用「入住」（hotel check-in）。
+ *
+ * 主体资质材料「资料自动回填」：
+ *   申请人姓名 ← User.realName；联系手机 ← User.phone；证件号码 ← User.idCard（顺带定证件类型=身份证）。
+ *   证件有效期 / 发证机关在账户资料中无对应字段 → 留空由用户手填（发证机关选填）。
+ *   提交前逐字段强制校验：缺失项红框 + 字段下方红字提示 + 底部汇总提示。
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '@/api/client';
+import { useAuthStore } from '@/store/authStore';
+import { Panel } from './shared';
+import { CertUpload } from './CertUpload';
+import { clearApplyPrefill, readApplyPrefill, type ApplyPrefill } from './applyPrefill';
+
+type ApplyMode = 'JOIN' | 'SETTLE';
+type OrgLayer = 'PROVIDER' | 'AGENT';
+
+interface RegionNode {
+  id: string;
+  code: string;
+  name: string;
+  level: number;
+  regionPath: string | null;
+  children: RegionNode[];
+}
+
+interface JoinTarget {
+  id: string;
+  name: string;
+  phone: string | null;
+  regionLabel: string | null;
+  regionPath: string | null;
+}
+
+/** 6 种服务类型（与 admin SERVICE_ROLE_KEYS 同一语义，键指向 userCenter.svc.*） */
+const SERVICE_SCOPES: { value: string; key: string }[] = [
+  { value: 'DESIGN', key: 'userCenter.svc.design' },
+  { value: 'PHOTO', key: 'userCenter.svc.photo' },
+  { value: 'VENUE', key: 'userCenter.svc.venue' },
+  { value: 'FLORAL', key: 'userCenter.svc.floral' },
+  { value: 'STEWARD', key: 'userCenter.svc.steward' },
+  { value: 'PERFORM', key: 'userCenter.svc.perform' },
+];
+
+/** 证件类型（与运营端 / 注册即入驻资料页同一枚举） */
+const CERT_TYPES: { value: string; key: string }[] = [
+  { value: 'ID_CARD', key: 'userCenter.apply.material.cert.idCard' },
+  { value: 'BUSINESS_LICENSE', key: 'userCenter.apply.material.cert.license' },
+  { value: 'OTHER', key: 'userCenter.apply.material.cert.other' },
+];
+
+const MAX_REASON = 500;
+
+/**
+ * 可「编辑原申请内容并重新提交」的状态集合（JOIN / SETTLE 双隧道统一口径，
+ * 与列表页 `Apply.tsx` 的按钮显隐、后端两个 resubmit 端点的状态守卫三处一致）。
+ */
+const EDITABLE_STATUSES = ['REJECTED', 'WITHDRAWN'];
+
+/** 根据 regionPath（如 "65/6501/650105"）反查三级联动的 provinceId/cityId/districtId。 */
+function resolveRegionByPath(
+  tree: RegionNode[],
+  regionPath: string,
+): { provinceId: string; cityId: string; districtId: string } | null {
+  const byPath = new Map<string, RegionNode>();
+  const walk = (nodes: RegionNode[]) => {
+    for (const n of nodes) {
+      if (n.regionPath) byPath.set(n.regionPath, n);
+      if (n.children?.length) walk(n.children);
+    }
+  };
+  walk(tree);
+  const segs = regionPath.split('/').filter(Boolean);
+  if (segs.length === 0) return null;
+  const province = byPath.get(segs[0]);
+  if (!province) return null;
+  const city = segs[1] ? byPath.get(`${segs[0]}/${segs[1]}`) : undefined;
+  const district = segs[2] ? byPath.get(regionPath) : undefined;
+  return {
+    provinceId: province.id,
+    cityId: city?.id ?? '',
+    districtId: district?.id ?? '',
+  };
+}
+
+export default function ApplyForm() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [params] = useSearchParams();
+  /** 「编辑原申请内容并重新提交」：由列表页带过来的原申请 id（就地重提，不新建） */
+  const editId = params.get('edit') || '';
+  /** 原申请所属隧道（JOIN / SETTLE）：决定回填接口与重提端点。缺省时按 SETTLE 试、失败回退 JOIN */
+  const editKindParam = (params.get('kind') || '').toUpperCase();
+  const user = useAuthStore((s) => s.user);
+
+  /* ── 表单状态 ── */
+  const [mode, setMode] = useState<ApplyMode>('JOIN');
+  const [layer, setLayer] = useState<OrgLayer>('PROVIDER');
+  const [tree, setTree] = useState<RegionNode[]>([]);
+  const [provinceId, setProvinceId] = useState('');
+  const [cityId, setCityId] = useState('');
+  const [districtId, setDistrictId] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [targets, setTargets] = useState<JoinTarget[]>([]);
+  const [targetId, setTargetId] = useState('');
+  const [scopes, setScopes] = useState<string[]>([]);
+  /* ── 主体资质材料 ── */
+  const [applicantName, setApplicantName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [certType, setCertType] = useState('ID_CARD');
+  const [certNo, setCertNo] = useState('');
+  const [certExpire, setCertExpire] = useState('');
+  const [certLongTerm, setCertLongTerm] = useState(false);
+  const [issuer, setIssuer] = useState('');
+  const [attachments, setAttachments] = useState<string[]>([]);
+  /** 就地重提：正在编辑的原申请 id（非空时提交走 /resubmit） */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  /** 正在编辑的原申请所属隧道（决定重提端点与表单分支） */
+  const [editKind, setEditKind] = useState<ApplyMode>('SETTLE');
+  /** JOIN 重提时原目标团队：若已不在检索结果中（如团队改名 / 区域变更），兜底保留可选 */
+  const [targetFallback, setTargetFallback] = useState<JoinTarget | null>(null);
+  /** 原申请被编辑前的状态（REJECTED 驳回 / WITHDRAWN 撤回）：决定提示文案与提交按钮语义 */
+  const [editOriginStatus, setEditOriginStatus] = useState<'REJECTED' | 'WITHDRAWN' | null>(null);
+  /** 原申请单号（重提沿用，展示在提示条上以强调「不新建申请」） */
+  const [editOriginCode, setEditOriginCode] = useState('');
+  /** 重提时若未重新选择区域，沿用原申请区域 */
+  const [fallbackRegion, setFallbackRegion] = useState<{ regionPath: string | null; label: string | null } | null>(
+    null,
+  );
+  const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+  /** 逐字段强制校验的错误集合（key → 提示文案） */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  /** 注册即入驻（/onboarding）带入的预填资料 */
+  const [prefill, setPrefill] = useState<ApplyPrefill | null>(null);
+  const [prefillRegionDone, setPrefillRegionDone] = useState(false);
+  /** 重提模式下待反查三级联动的区域（区域树就绪后消费） */
+  const [editRegionPath, setEditRegionPath] = useState<string | null>(null);
+  /** 由账户资料自动回填的证件号码（切换证件类型时可据此判断「仍是回填值」） */
+  const autoCertNoRef = useRef<string>('');
+
+  const provinces = tree.filter((r) => r.level === 1);
+  const cities = provinces.find((p) => p.id === provinceId)?.children ?? [];
+  const districts = cities.find((c) => c.id === cityId)?.children ?? [];
+
+  const selectedRegion = useMemo<{ id: string; label: string; regionPath: string | null } | null>(() => {
+    const p = provinces.find((x) => x.id === provinceId);
+    if (!p) return null;
+    const c = cities.find((x) => x.id === cityId);
+    const d = districts.find((x) => x.id === districtId);
+    const last = d ?? c ?? p;
+    const names = [p.name, c?.name, d?.name].filter(Boolean) as string[];
+    return { id: last.id, label: names.join(' / '), regionPath: last.regionPath };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree, provinceId, cityId, districtId]);
+
+  const isJoin = mode === 'JOIN';
+
+  /* ── 初始化：区域树 ── */
+  useEffect(() => {
+    api.get<any[]>('/api/regions/tree').then((r) => setTree(r ?? [])).catch(() => setTree([]));
+  }, []);
+
+  /* ── ① 主体资质材料：从登录用户资料自动回填 ──
+   * 资料中有的字段直接回填（姓名 / 手机 / 证件号），资料缺失的字段保持空值由用户手填。
+   * 声明顺序在「预填资料」effect 之前，故注册即入驻带入的资料可覆盖此处回填值。 */
+  useEffect(() => {
+    if (!user) return;
+    const u = user as any;
+    if (u.realName) setApplicantName(u.realName);
+    if (u.phone) setContactPhone(u.phone);
+    if (u.idCard) {
+      setCertNo(u.idCard);
+      setCertType('ID_CARD');
+      autoCertNoRef.current = u.idCard;
+    }
+  }, [user]);
+
+  /* ── ② 注册即入驻（/onboarding）带入的预填资料（覆盖资料回填） ── */
+  useEffect(() => {
+    const incoming = (location.state as any)?.prefill ?? readApplyPrefill();
+    if (!incoming) return;
+    setPrefill(incoming);
+    setMode('SETTLE');
+    setLayer(incoming.kind === 'agent' ? 'AGENT' : 'PROVIDER');
+    if (incoming.reason != null) setReason(incoming.reason);
+    if (Array.isArray(incoming.serviceScopes)) setScopes(incoming.serviceScopes);
+    if (incoming.applicantName != null) setApplicantName(incoming.applicantName);
+    if (incoming.phone != null) setContactPhone(incoming.phone);
+    if (incoming.certType) setCertType(incoming.certType);
+    if (incoming.certNo != null) setCertNo(incoming.certNo);
+    if (incoming.certExpire != null) setCertExpire(incoming.certExpire);
+    setCertLongTerm(!!incoming.certLongTerm);
+    if (incoming.issuer != null) setIssuer(incoming.issuer ?? '');
+    if (Array.isArray(incoming.attachments)) setAttachments(incoming.attachments);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ── ③ 重提模式（?edit=<id>&kind=JOIN|SETTLE）：载入原申请材料，就地编辑 ──
+   * 双隧道共用入口：JOIN 走加入申请详情，SETTLE 走资格申请详情（缺省按 SETTLE 试、失败回退 JOIN）。
+   * 后端对两条隧道的 resubmit 端点使用**同一套状态守卫**（REJECTED / WITHDRAWN），
+   * 与列表页按钮显隐、`EDITABLE_STATUSES` 完全同口径。 */
+  useEffect(() => {
+    if (!editId) return;
+    let alive = true;
+    const loadJoin = () => api.get<any>(`/api/user/join-applications/${editId}`);
+    const loadSettle = () => api.get<any>(`/api/user/qualifications/${editId}`);
+    const pending =
+      editKindParam === 'JOIN' ? loadJoin() : loadSettle().catch(() => loadJoin());
+
+    pending
+      .then((q) => {
+        if (!alive || !q) return;
+        // 与原单状态同步守卫：仅「被驳回 / 已撤回」可进入编辑；审核中的单不允许回退编辑
+        if (!EDITABLE_STATUSES.includes(q.status)) {
+          setError(
+            t('userCenter.apply.editNotAllowed', {
+              defaultValue: '该申请当前状态不可编辑（仅被驳回 / 已撤回的申请可编辑并重新提交）',
+            }),
+          );
+          setEditingId(null);
+          return;
+        }
+        setEditingId(q.id);
+        setEditOriginStatus(q.status === 'WITHDRAWN' ? 'WITHDRAWN' : 'REJECTED');
+        setEditOriginCode(q.code ?? '');
+        setReason(q.reason ?? '');
+        setFallbackRegion({ regionPath: q.regionPath ?? null, label: q.regionLabel ?? null });
+        setEditRegionPath(q.regionPath ?? null);
+
+        // JOIN 隧道（TeamJoinApplication 有 orgType 字段；资格申请为 kind）
+        if (q.orgType) {
+          setEditKind('JOIN');
+          setMode('JOIN');
+          setLayer(q.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER');
+          setTargetId(q.orgId ?? '');
+          setTargetFallback({
+            id: q.orgId,
+            name: q.orgName ?? '原团队',
+            phone: null,
+            regionLabel: q.regionLabel ?? null,
+            regionPath: q.regionPath ?? null,
+          });
+          return;
+        }
+        setEditKind('SETTLE');
+        setMode('SETTLE');
+        setLayer(q.kind === 'agent' ? 'AGENT' : 'PROVIDER');
+        setScopes(Array.isArray(q.serviceScopes) ? q.serviceScopes : []);
+        if (q.applicantName) setApplicantName(q.applicantName);
+        if (q.phone) setContactPhone(q.phone);
+        if (q.certType) setCertType(q.certType);
+        setCertNo(q.certNo ?? '');
+        setCertExpire(q.certExpire ?? '');
+        setCertLongTerm(!!q.certLongTerm);
+        setIssuer(q.issuer ?? '');
+        setAttachments(Array.isArray(q.attachments) ? q.attachments : []);
+      })
+      .catch(() => alive && setError(t('userCenter.apply.progressLoadFailed', { defaultValue: '原申请加载失败' })));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
+
+  /* ── 区域树就绪后：消费「预填 / 重提」的 regionPath 反查三级联动 ──
+   * 注意：prefill 未就绪时不能置 prefillRegionDone=true，否则稍后就绪时会被短路。 */
+  useEffect(() => {
+    if (prefillRegionDone) return;
+    if (!prefill) return;
+    if (prefill.regionPath && tree.length === 0) return;
+    if (prefill.regionPath) {
+      const r = resolveRegionByPath(tree, prefill.regionPath);
+      if (r) {
+        setProvinceId(r.provinceId);
+        setCityId(r.cityId);
+        setDistrictId(r.districtId);
+      }
+    }
+    setPrefillRegionDone(true);
+  }, [tree, prefill, prefillRegionDone]);
+
+  /* ── 重提模式：区域树就绪后反查原申请区域 ── */
+  useEffect(() => {
+    if (!editRegionPath) return;
+    if (tree.length === 0) return;
+    const r = resolveRegionByPath(tree, editRegionPath);
+    if (r) {
+      setProvinceId(r.provinceId);
+      setCityId(r.cityId);
+      setDistrictId(r.districtId);
+    }
+    setEditRegionPath(null);
+  }, [tree, editRegionPath]);
+
+  /* ── 层次 / 区域变化 → 重新检索可加入团队 ── */
+  useEffect(() => {
+    if (!isJoin) {
+      setTargets([]);
+      setTargetId('');
+      return;
+    }
+    let alive = true;
+    api
+      .get<JoinTarget[]>('/api/user/join-targets', {
+        orgType: layer,
+        regionId: selectedRegion?.id ?? '',
+        keyword: keyword || '',
+      })
+      .then((rows) => {
+        if (!alive) return;
+        const list = rows ?? [];
+        // 重提时原团队可能已不在当前检索结果中（区域 / 关键字变化）→ 兜底保留，避免被清空
+        const merged =
+          targetFallback && !list.some((r) => r.id === targetFallback.id) ? [targetFallback, ...list] : list;
+        setTargets(merged);
+        if (!merged.some((r) => r.id === targetId)) setTargetId('');
+      })
+      .catch(() => alive && setTargets([]));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layer, selectedRegion?.id, keyword, isJoin]);
+
+  /* ── 校验 ── */
+  const clearErr = (key: string) =>
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
+  function validate(): Record<string, string> {
+    const errs: Record<string, string> = {};
+    if (isJoin) {
+      if (!targetId) errs.target = t('userCenter.apply.needTarget');
+      if (!reason.trim()) errs.reason = t('userCenter.apply.reasonRequired');
+      return errs;
+    }
+    // 入驻：区域必填（服务商区域决定归属代理商，留空会产出无人管辖的孤立主体）
+    const region = selectedRegion ?? fallbackRegion;
+    if (!region) errs.region = t('userCenter.apply.needRegionAny');
+    else if (layer === 'AGENT' && !districtId && !editingId) errs.region = t('userCenter.apply.needRegion');
+    if (layer === 'PROVIDER' && scopes.length === 0) errs.scopes = t('userCenter.apply.needScope');
+    // 主体资质材料：逐字段强制校验（资料缺项由用户手填，此处拦截为空的情况）
+    if (!applicantName.trim()) errs.applicantName = t('userCenter.apply.material.err.applicantName');
+    if (!contactPhone.trim()) errs.phone = t('userCenter.apply.material.err.phone');
+    if (!certNo.trim()) errs.certNo = t('userCenter.apply.material.err.certNo');
+    if (!certLongTerm && !certExpire) errs.certExpire = t('userCenter.apply.material.err.certExpire');
+    if (attachments.length === 0) errs.attachments = t('userCenter.apply.material.err.attachments');
+    if (!reason.trim()) errs.reason = t('userCenter.apply.reasonRequired');
+    return errs;
+  }
+
+  async function submit() {
+    setError('');
+    setToast('');
+    const errs = validate();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError(
+        t('userCenter.apply.missingFields', {
+          defaultValue: '还有 {{n}} 项必填内容未填写，请补齐后提交',
+          n: Object.keys(errs).length,
+        }),
+      );
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const region = selectedRegion ?? fallbackRegion;
+      // 隧道判定：重提时以**原单所属隧道**为准（编辑期已锁定申请类型，此处为纵深防御）
+      const tunnelJoin = editingId ? editKind === 'JOIN' : isJoin;
+      if (tunnelJoin) {
+        if (editingId) {
+          // 原单就地重提：沿用单号与团队关系，只更新可编辑内容，状态回 PENDING 重新进队列
+          await api.post(`/api/user/join-applications/${editingId}/resubmit`, {
+            orgType: layer,
+            orgId: targetId,
+            regionPath: selectedRegion?.regionPath ?? null,
+            regionLabel: selectedRegion?.label ?? null,
+            reason: reason.trim(),
+          });
+        } else {
+          await api.post('/api/user/join-applications', {
+            orgType: layer,
+            orgId: targetId,
+            regionPath: selectedRegion?.regionPath ?? null,
+            regionLabel: selectedRegion?.label ?? null,
+            reason: reason.trim(),
+          });
+        }
+      } else {
+        const payload = {
+          kind: layer === 'AGENT' ? 'agent' : 'provider',
+          reason: reason.trim(),
+          serviceScopes: layer === 'PROVIDER' ? scopes : [],
+          regionPath: region?.regionPath ?? null,
+          regionLabel: region?.label ?? null,
+          applicantName: applicantName.trim(),
+          phone: contactPhone.trim(),
+          certType,
+          certNo: certNo.trim(),
+          certExpire: certLongTerm ? '' : certExpire,
+          certLongTerm,
+          issuer: issuer.trim() || null,
+          attachments,
+        };
+        if (editingId) {
+          await api.post(`/api/user/qualifications/${editingId}/resubmit`, payload);
+        } else {
+          await api.post('/api/user/qualifications', payload);
+        }
+      }
+      const msg = editingId
+        ? t('userCenter.apply.resubmitted', { defaultValue: '已重新提交，等待审核' })
+        : t('userCenter.apply.submitted');
+      // 提交完成回到申请列表（业务申请流水），由列表页展示回执提示
+      navigate('/user/apply', { replace: true, state: { toast: msg } });
+    } catch (e: any) {
+      setError(e?.message || t('userCenter.apply.submitFailed'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  /** 取消返回：优先路由后退；直达进入（无历史）时回申请列表页 */
+  function cancelBack() {
+    if (location.key && location.key !== 'default') navigate(-1);
+    else navigate('/user/apply', { replace: true });
+  }
+
+  /* ── 小组件 ── */
+  const Radio = ({
+    checked,
+    label,
+    desc,
+    onClick,
+    disabled,
+  }: {
+    checked: boolean;
+    label: string;
+    desc?: string;
+    onClick: () => void;
+    disabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      title={
+        disabled
+          ? t('userCenter.apply.modeLocked', { defaultValue: '编辑原申请时不可切换申请类型（原单隧道已锁定）' })
+          : undefined
+      }
+      className={`flex w-full items-start gap-2.5 rounded-[10px] border px-3 py-2.5 text-left transition ${
+        disabled ? 'cursor-not-allowed opacity-60' : ''
+      } ${
+        checked
+          ? 'border-[#D24830] bg-[rgba(210,72,48,0.06)]'
+          : 'border-[rgba(74,60,42,0.14)] bg-[#fffefb] hover:border-[#D24830]/40'
+      }`}
+    >
+      <span
+        className={`mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+          checked ? 'border-[#D24830]' : 'border-[rgba(74,60,42,0.30)]'
+        }`}
+      >
+        {checked && <span className="h-2 w-2 rounded-full bg-[#D24830]" />}
+      </span>
+      <span className="min-w-0">
+        <span className={`block text-[13.5px] ${checked ? 'font-semibold text-[#D24830]' : 'font-medium text-[#2a2118]'}`}>
+          {label}
+        </span>
+        {desc && <span className="mt-0.5 block text-[12px] leading-snug text-[#6e5f4a]">{desc}</span>}
+      </span>
+    </button>
+  );
+
+  const Label = ({ children, required }: { children: React.ReactNode; required?: boolean }) => (
+    <div className="mb-1.5 text-[12.5px] font-semibold text-[#6e5f4a]">
+      {children}
+      {required && <span className="ml-0.5 text-[#D24830]">*</span>}
+    </div>
+  );
+
+  /** 资质材料字段：标签 + 控件 + 字段级错误提示 */
+  const MaterialField = ({
+    label,
+    required,
+    errKey,
+    children,
+  }: {
+    label: string;
+    required?: boolean;
+    errKey?: string;
+    children: React.ReactNode;
+  }) => {
+    const err = errKey ? fieldErrors[errKey] : undefined;
+    return (
+      <div>
+        <div className="mb-1 text-[12px] text-[#6e5f4a]">
+          {label}
+          {required && <span className="ml-0.5 text-[#D24830]">*</span>}
+        </div>
+        {children}
+        {err && <div className="mt-1 text-[11.5px] text-[#8f1d24]">{err}</div>}
+      </div>
+    );
+  };
+
+  const borderErr = (key: string) => (fieldErrors[key] ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)]');
+  const inputCls = (key?: string) =>
+    `h-[36px] w-full rounded-md border bg-[#fffefb] px-2.5 text-[13.5px] text-[#2a2118] outline-none ${
+      key ? borderErr(key) : 'border-[rgba(74,60,42,0.16)]'
+    } focus:border-[#D24830]`;
+  const selectCls = (key?: string) =>
+    `h-[36px] w-full rounded-md border bg-[#fffefb] px-2.5 text-[13.5px] text-[#2a2118] outline-none ${
+      key ? borderErr(key) : 'border-[rgba(74,60,42,0.16)]'
+    } focus:border-[#D24830]`;
+
+  return (
+    <div className="space-y-4">
+      {/* ── 主卡片：业务申请表单 ── */}
+      <Panel title={t('userCenter.apply.formTitle', { defaultValue: '业务申请表单' })}>
+        <div className="space-y-4 px-4 py-4">
+          {editingId && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D24830]/40 bg-[rgba(210,72,48,0.06)] px-3 py-2 text-[12.5px] text-[#8f1d24]">
+              <span>
+                {editOriginStatus === 'WITHDRAWN'
+                  ? t('userCenter.apply.editWithdrawnTip', {
+                      defaultValue:
+                        '正在编辑「已撤回」的申请：修改内容后点击底部「重新提交」，沿用原单号与审批流重新进入审核（不新建申请）',
+                    })
+                  : t('userCenter.apply.editResubmitTip', {
+                      defaultValue: '正在编辑原申请：依据驳回意见修改内容后，点击底部「提交修改」即可重新提交（不新建申请）',
+                    })}
+                {editOriginCode ? ` · ${t('userCenter.apply.code', { defaultValue: '单号' })}：${editOriginCode}` : ''}
+                {fallbackRegion?.label
+                  ? ` · ${t('userCenter.apply.resubmitRegion', { defaultValue: '区域' })}：${fallbackRegion.label}`
+                  : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setEditOriginStatus(null);
+                  setEditOriginCode('');
+                  setFallbackRegion(null);
+                  setTargetFallback(null);
+                  setTargetId('');
+                  navigate('/user/apply', { replace: true });
+                }}
+                className="rounded-md border border-[#D24830]/40 px-2.5 py-1 text-[12.5px]"
+              >
+                {t('userCenter.apply.resubmitCancel', { defaultValue: '取消编辑' })}
+              </button>
+            </div>
+          )}
+
+          {prefill && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D24830]/40 bg-[rgba(210,72,48,0.06)] px-3 py-2 text-[12.5px] text-[#8f1d24]">
+              <span>
+                {t('userCenter.apply.prefillTip', {
+                  defaultValue: '已从「注册即入驻」带入已提交的入驻资料，可在下方核对后提交',
+                })}
+                {prefill.regionLabel ? ` · ${prefill.regionLabel}` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearApplyPrefill();
+                  setPrefill(null);
+                }}
+                className="shrink-0 rounded-md border border-[#D24830]/40 px-2.5 py-1 transition hover:bg-[rgba(210,72,48,0.12)]"
+              >
+                {t('userCenter.apply.prefillClear', { defaultValue: '清除预填' })}
+              </button>
+            </div>
+          )}
+
+          {/* ── 申请类型 / 申请层次 / 操作提示（三栏） ── */}
+          <div className="grid gap-4 md:grid-cols-3">
+            <div>
+              <Label>{t('userCenter.apply.mode.label')}</Label>
+              <div className="space-y-2">
+                <Radio
+                  checked={mode === 'JOIN'}
+                  label={t('userCenter.apply.mode.join')}
+                  desc={t('userCenter.apply.mode.joinDesc')}
+                  disabled={!!editingId}
+                  onClick={() => setMode('JOIN')}
+                />
+                <Radio
+                  checked={mode === 'SETTLE'}
+                  label={t('userCenter.apply.mode.settle')}
+                  desc={t('userCenter.apply.mode.settleDesc')}
+                  disabled={!!editingId}
+                  onClick={() => setMode('SETTLE')}
+                />
+              </div>
+            </div>
+            <div>
+              <Label>{t('userCenter.apply.layer.label')}</Label>
+              <div className="space-y-2">
+                <Radio
+                  checked={layer === 'PROVIDER'}
+                  label={t('userCenter.apply.layer.provider')}
+                  desc={t('userCenter.apply.layer.providerDesc')}
+                  onClick={() => setLayer('PROVIDER')}
+                />
+                <Radio
+                  checked={layer === 'AGENT'}
+                  label={t('userCenter.apply.layer.agent')}
+                  desc={t('userCenter.apply.layer.agentDesc')}
+                  onClick={() => setLayer('AGENT')}
+                />
+              </div>
+            </div>
+            {/* 操作提示：位于「申请层次」列右侧的选择指引 */}
+            <div className="rounded-[10px] border border-[rgba(74,60,42,0.12)] bg-[#fffefb] px-3 py-2.5">
+              <div className="mb-1 text-[13px] font-semibold text-[#1d4ed8]">
+                {t('userCenter.apply.operationTipTitle', { defaultValue: '操作提示' })}
+              </div>
+              <ul className="space-y-1 text-[12px] leading-snug text-[#2563eb]">
+                <li>
+                  {t('userCenter.apply.operationTip1', {
+                    defaultValue: '想加入已有的服务商 / 代理商团队，请选择「加入」，通过后获得团队员工身份。',
+                  })}
+                </li>
+                <li>
+                  {t('userCenter.apply.operationTip2', {
+                    defaultValue: '想成为独立的服务商 / 代理商主体，请选择「入驻」，由辖区代理商一审、管理总台终审。',
+                  })}
+                </li>
+                <li>
+                  {t('userCenter.apply.operationTip3', {
+                    defaultValue: '申请层次决定资质要求：服务商需选择服务类型，代理商需将辖区选到区县。',
+                  })}
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* ── 所属区域 ── */}
+          <div>
+            <Label required={!isJoin}>
+              {t('userCenter.apply.region.label')}
+              {isJoin && (
+                <span className="ml-1.5 font-normal text-[#6e5f4a]">
+                  （{t('userCenter.apply.region.optional')}）
+                </span>
+              )}
+            </Label>
+            <div className="grid gap-2.5 md:grid-cols-3">
+              <select
+                className={selectCls('region')}
+                value={provinceId}
+                onChange={(e) => {
+                  setProvinceId(e.target.value);
+                  setCityId('');
+                  setDistrictId('');
+                  clearErr('region');
+                }}
+              >
+                <option value="">{t('userCenter.apply.region.province')}</option>
+                {provinces.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={selectCls('region')}
+                value={cityId}
+                disabled={!provinceId}
+                onChange={(e) => {
+                  setCityId(e.target.value);
+                  setDistrictId('');
+                  clearErr('region');
+                }}
+              >
+                <option value="">{t('userCenter.apply.region.city')}</option>
+                {cities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={selectCls('region')}
+                value={districtId}
+                disabled={!cityId}
+                onChange={(e) => {
+                  setDistrictId(e.target.value);
+                  clearErr('region');
+                }}
+              >
+                <option value="">{t('userCenter.apply.region.district')}</option>
+                {districts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {fieldErrors.region && <div className="mt-1 text-[11.5px] text-[#8f1d24]">{fieldErrors.region}</div>}
+          </div>
+
+          {/* ── 服务类型（仅入驻服务商） ── */}
+          {!isJoin && layer === 'PROVIDER' && (
+            <div>
+              <Label required>{t('userCenter.apply.scope.label')}</Label>
+              <div className="flex flex-wrap gap-2">
+                {SERVICE_SCOPES.map((s) => {
+                  const on = scopes.includes(s.value);
+                  return (
+                    <button
+                      key={s.value}
+                      type="button"
+                      onClick={() => {
+                        setScopes(on ? scopes.filter((x) => x !== s.value) : [...scopes, s.value]);
+                        clearErr('scopes');
+                      }}
+                      className={`rounded-full border px-3 py-1 text-[12.5px] transition ${
+                        on
+                          ? 'border-[#D24830] bg-[rgba(210,72,48,0.10)] font-semibold text-[#D24830]'
+                          : 'border-[rgba(74,60,42,0.14)] text-[#4c4236] hover:border-[#D24830]/40'
+                      }`}
+                    >
+                      {t(`common:${s.key}`)}
+                    </button>
+                  );
+                })}
+              </div>
+              {fieldErrors.scopes && <div className="mt-1 text-[11.5px] text-[#8f1d24]">{fieldErrors.scopes}</div>}
+            </div>
+          )}
+
+          {/* ── 归所团队（仅加入隧道） ── */}
+          {isJoin && (
+            <div>
+              <Label required>{t('userCenter.apply.target.label')}</Label>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <input
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder={t('userCenter.apply.target.search')}
+                  className="h-[36px] w-full max-w-[320px] rounded-md border border-[rgba(74,60,42,0.16)] px-2.5 text-[13.5px] outline-none focus:border-[#D24830]"
+                />
+                <span className="text-[12px] text-[#6e5f4a]">
+                  {t('userCenter.apply.target.count')}：{targets.length}
+                </span>
+              </div>
+              <select
+                className={selectCls('target')}
+                value={targetId}
+                onChange={(e) => {
+                  setTargetId(e.target.value);
+                  clearErr('target');
+                }}
+              >
+                <option value="">{t('userCenter.apply.target.placeholder')}</option>
+                {targets.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                    {o.regionLabel ? ` · ${o.regionLabel}` : ''}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.target && <div className="mt-1 text-[11.5px] text-[#8f1d24]">{fieldErrors.target}</div>}
+            </div>
+          )}
+
+          {/* ── 主体资质材料（仅入驻隧道） ── */}
+          {!isJoin && (
+            <div className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] p-3">
+              <Label>{t('userCenter.apply.material.title')}</Label>
+              <p className="mb-3 text-[12px] leading-snug text-[#6e5f4a]">
+                {t('userCenter.apply.material.hint')}
+              </p>
+              <p className="mb-3 text-[12px] leading-snug text-[#14676b]">
+                {t('userCenter.apply.material.autofillHint', {
+                  defaultValue: '已根据账户资料自动回填已有信息，请核对；资料中缺失的字段请手动填写（带 * 为必填）。',
+                })}
+              </p>
+              <div className="grid gap-x-3 gap-y-3.5 md:grid-cols-3">
+                <MaterialField
+                  label={t('userCenter.apply.material.applicantNameLabel')}
+                  required
+                  errKey="applicantName"
+                >
+                  <input
+                    className={inputCls('applicantName')}
+                    value={applicantName}
+                    onChange={(e) => {
+                      setApplicantName(e.target.value);
+                      clearErr('applicantName');
+                    }}
+                    placeholder={t('userCenter.apply.material.applicantNamePh')}
+                  />
+                </MaterialField>
+                <MaterialField label={t('userCenter.apply.material.phoneLabel')} required errKey="phone">
+                  <input
+                    className={inputCls('phone')}
+                    value={contactPhone}
+                    onChange={(e) => {
+                      setContactPhone(e.target.value);
+                      clearErr('phone');
+                    }}
+                    placeholder={t('userCenter.apply.material.phonePh')}
+                  />
+                </MaterialField>
+                <MaterialField label={t('userCenter.apply.material.certTypeLabel')} required>
+                  <select
+                    className={selectCls()}
+                    value={certType}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setCertType(next);
+                      // 证件类型不再是身份证时，清掉由账户资料回填的身份证号，避免错号提交
+                      if (next !== 'ID_CARD' && autoCertNoRef.current && certNo === autoCertNoRef.current) {
+                        setCertNo('');
+                      }
+                    }}
+                  >
+                    {CERT_TYPES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {t(c.key)}
+                      </option>
+                    ))}
+                  </select>
+                </MaterialField>
+                <MaterialField label={t('userCenter.apply.material.certNoLabel')} required errKey="certNo">
+                  <input
+                    className={inputCls('certNo')}
+                    value={certNo}
+                    onChange={(e) => {
+                      setCertNo(e.target.value);
+                      clearErr('certNo');
+                    }}
+                    placeholder={t('userCenter.apply.material.certNoPh')}
+                  />
+                </MaterialField>
+                <MaterialField
+                  label={t('userCenter.apply.material.certExpireLabel')}
+                  required={!certLongTerm}
+                  errKey="certExpire"
+                >
+                  <input
+                    type="date"
+                    className={inputCls('certExpire')}
+                    value={certExpire}
+                    disabled={certLongTerm}
+                    onChange={(e) => {
+                      setCertExpire(e.target.value);
+                      clearErr('certExpire');
+                    }}
+                  />
+                </MaterialField>
+                <MaterialField label={t('userCenter.apply.material.issuerLabel')}>
+                  <input
+                    className={inputCls()}
+                    value={issuer}
+                    onChange={(e) => setIssuer(e.target.value)}
+                    placeholder={t('userCenter.apply.material.issuerPh')}
+                  />
+                </MaterialField>
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-[12.5px] text-[#4c4236]">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5"
+                  checked={certLongTerm}
+                  onChange={(e) => {
+                    setCertLongTerm(e.target.checked);
+                    clearErr('certExpire');
+                  }}
+                />
+                {t('userCenter.apply.material.certLongTerm')}
+              </label>
+              <div className="mt-2.5">
+                <div className="mb-1 text-[12px] text-[#6e5f4a]">
+                  {t('userCenter.apply.material.attachmentsLabel')}
+                  <span className="ml-0.5 text-[#D24830]">*</span>
+                </div>
+                <CertUpload
+                  value={attachments}
+                  onChange={(next) => {
+                    setAttachments(next);
+                    clearErr('attachments');
+                  }}
+                  tone="light"
+                  accept="image/*,.pdf"
+                  hint={t('userCenter.apply.material.attachmentsPh')}
+                />
+                {fieldErrors.attachments && (
+                  <div className="mt-1 text-[11.5px] text-[#8f1d24]">{fieldErrors.attachments}</div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </Panel>
+
+      {/* ── 申请说明 ── */}
+      <Panel title={t('userCenter.apply.reasonTitle')}>
+        <div className="px-4 py-4">
+          <textarea
+            value={reason}
+            maxLength={MAX_REASON}
+            onChange={(e) => {
+              setReason(e.target.value);
+              clearErr('reason');
+            }}
+            rows={5}
+            placeholder={t('userCenter.apply.reasonPlaceholder')}
+            className={`w-full rounded-[10px] border p-3 text-[13.5px] outline-none ${
+              fieldErrors.reason ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)]'
+            } focus:border-[#D24830]`}
+          />
+          <div className="mt-1 flex items-center justify-between text-[12px] text-[#6e5f4a]">
+            <span>{t('userCenter.apply.reasonHint')}</span>
+            <span className="tabular-nums">
+              {reason.length} / {MAX_REASON}
+            </span>
+          </div>
+          {fieldErrors.reason && <p className="mt-1 text-[12px] text-[#8f1d24]">{fieldErrors.reason}</p>}
+          {error && <p className="mt-2 text-[13px] text-[#8f1d24]">{error}</p>}
+          {toast && <p className="mt-2 text-[13px] text-[#0f5a4e]">{toast}</p>}
+          <div className="mt-3 flex justify-end gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={cancelBack}
+              className="rounded-lg border border-[rgba(74,60,42,0.22)] bg-[#fffefb] px-5 py-2 text-sm text-[#4c4236] transition hover:border-[#D24830]/40 hover:text-[#D24830] disabled:opacity-50"
+            >
+              {t('userCenter.apply.cancelBack', { defaultValue: '取消返回' })}
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={submit}
+              className="rounded-lg bg-[#D24830] px-5 py-2 text-sm font-medium text-white transition hover:bg-[#B23A22] disabled:opacity-50"
+            >
+              {submitting
+                ? t('common:userCenter.loading')
+                : editingId
+                  ? editOriginStatus === 'WITHDRAWN'
+                    ? t('userCenter.apply.resubmitAgain', { defaultValue: '重新提交' })
+                    : t('userCenter.apply.submitEdit', { defaultValue: '提交修改' })
+                  : t('userCenter.apply.submit')}
+            </button>
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}

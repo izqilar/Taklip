@@ -26,6 +26,72 @@ export const MEMBER_RELATIONS = ['KIN', 'COLLEAGUE', 'CLASSMATE', 'FRIEND', 'OTH
 /** 圈内性别取值 */
 export const MEMBER_GENDERS = ['M', 'F', 'U'] as const;
 
+// ── 社交圈共享（Feature A/B）相关类型 ──
+export type CircleShareKind = 'PROVIDER' | 'GUEST';
+type CircleShareRow = {
+  id: string;
+  circleId: string;
+  shareKind: string;
+  targetId: string;
+  ownerId: string;
+  ownerType: string;
+  orgId: string | null;
+  clientId: string | null;
+  fieldKeys: string[];
+  memberIds: string[];
+  sharedAt: Date;
+  revokedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+export interface CircleShareView {
+  id: string;
+  circleId: string;
+  shareKind: string;
+  targetId: string;
+  targetName: string;
+  fieldKeys: string[];
+  memberIds: string[];
+  sharedAt: Date;
+  revokedAt: Date | null;
+}
+export interface UserSearchView {
+  id: string;
+  realName: string | null;
+  nickname: string | null;
+  phoneMasked: string | null;
+  role: string;
+  providerStatus: string | null;
+}
+export interface SharedCircleView {
+  shareId: string;
+  shareKind: string;
+  sharedAt: Date;
+  owner: { id: string; realName: string | null; nickname: string | null } | null;
+  circle: {
+    id: string;
+    name: string;
+    type: string;
+    description: string | null;
+    visibility: string;
+    collectFieldDefs: unknown;
+  };
+  members: MemberView[];
+  readOnly: boolean;
+}
+/** 圈主全局视角：我发起的某条有效共享（含社交圈名称，供「社交圈名单共享」详情页） */
+export interface MyShareView {
+  id: string;
+  circleId: string;
+  circleName: string;
+  shareKind: string;
+  targetId: string;
+  targetName: string;
+  fieldKeys: string[];
+  memberIds: string[];
+  sharedAt: Date;
+}
+
 /**
  * 手机号脱敏（与运营端 user-console.controller.ts 同口径）：保留前 3 位与后 4 位。
  * 圈内联系资料一律脱敏下发，明文仅在后续短信/订阅推送瞬间使用。
@@ -33,8 +99,12 @@ export const MEMBER_GENDERS = ['M', 'F', 'U'] as const;
 export function maskPhone(phone: string | null | undefined): string | null {
   const v = (phone ?? '').trim();
   if (!v) return null;
-  if (!/^1\d{10}$/.test(v)) return v;
-  return v.slice(0, 3) + '*'.repeat(7) + v.slice(-4);
+  if (/^1\d{10}$/.test(v)) return v.slice(0, 3) + '*'.repeat(7) + v.slice(-4);
+  // 非标准格式（国际号 / 带分隔符 / 位数异常）：保守脱敏，绝不明文下发。
+  // 成员手机号入口只 trim 不校验格式，任何「原样返回」都等于在共享链路
+  // （shared-with-me / 检索结果）把接收方不该看的号码明文泄露出去。
+  if (v.length <= 6) return '*'.repeat(v.length);
+  return v.slice(0, 3) + '*'.repeat(v.length - 6) + v.slice(-3);
 }
 
 /** extra 单值长度上限（与 CollectFieldDef.label 同量级，防滥用） */
@@ -143,6 +213,10 @@ export interface MemberView {
   remark?: string | null;
   /** 无专属列的采集字段（桌号/丈夫姓名/夫人姓名等）：仅圈主/管理员可见，成员端响应必须滤除 */
   extra?: Record<string, string>;
+  /** Feature B：是否对宾客共享可见（仅 circle.visibility=SHARED 生效；圈主勾选，宾客端按此过滤） */
+  guestVisible: boolean;
+  /** 成员隐藏（2026-10-24）：勾选后在所有下游场景不可见且不参与选择；仅圈主编辑页下发与管理 */
+  hidden: boolean;
 }
 
 export interface CreateCircleDto {
@@ -245,6 +319,18 @@ export class SocialCircleService {
   /** ADMIN 监督窗口：下游一律以被视察者身份落主（orgId 对不代表 userId 对） */
   effectiveUser(user: JwtUser, subject?: string): JwtUser {
     return user.role === 'ADMIN' && subject ? { ...user, id: subject } : user;
+  }
+
+  /**
+   * effectiveUser 的异步版：ADMIN 监督窗口额外按被视察者**真实角色**落主。
+   * shared-with-me 的 PROVIDER 校验依赖 role，仅改 id 会把 ADMIN+subject 误拒
+   * （FORBIDDEN_KIND）→ 运营端服务商视角看不到用户共享的社交圈名单（两端管线不同步）。
+   * 被视察用户不存在时保持 id 改写，由下游查询自然落空。
+   */
+  async effectiveUserAsRole(user: JwtUser, subject?: string): Promise<JwtUser> {
+    if (user.role !== 'ADMIN' || !subject) return user;
+    const target = await this.prisma.user.findUnique({ where: { id: subject }, select: { role: true } });
+    return target ? { ...user, id: subject, role: target.role } : { ...user, id: subject };
   }
 
   /**
@@ -358,7 +444,8 @@ export class SocialCircleService {
       });
       if (!src) throw err404();
       const members = await this.prisma.circleMember.findMany({
-        where: { circleId: src.id, status: { in: ['JOINED', 'PENDING'] } },
+        // 成员隐藏（2026-10-24）：重组新圈不搬运源圈已隐藏的成员
+        where: { circleId: src.id, status: { in: ['JOINED', 'PENDING'] }, hidden: false },
         select: {
           userId: true, identity: true, memberName: true, memberTitle: true, relation: true,
           gender: true, phoneEnc: true, unit: true, wechat: true, qq: true, address: true,
@@ -473,14 +560,15 @@ export class SocialCircleService {
       joinedIds.length
         ? this.prisma.socialCircle.findMany({
             where: { id: { in: joinedIds }, deletedAt: null, archivedAt: null },
-            include: { _count: { select: { members: true } } },
+            // 成员隐藏（2026-10-24）：列表人数按「下游可见」口径统计（剔除 hidden）
+            include: { _count: { select: { members: { where: { hidden: false } } } } },
             orderBy: { updatedAt: 'desc' },
           })
         : [],
       pendingIds.length
         ? this.prisma.socialCircle.findMany({
             where: { id: { in: pendingIds }, deletedAt: null, archivedAt: null },
-            include: { _count: { select: { members: true } } },
+            include: { _count: { select: { members: { where: { hidden: false } } } } },
             orderBy: { updatedAt: 'desc' },
           })
         : [],
@@ -494,7 +582,7 @@ export class SocialCircleService {
           ownerId: { not: me },
           members: { none: { userId: me, status: { in: ['JOINED', 'PENDING'] } } },
         },
-        include: { _count: { select: { members: true } } },
+        include: { _count: { select: { members: { where: { hidden: false } } } } },
         orderBy: { updatedAt: 'desc' },
         take: 50,
       }),
@@ -505,14 +593,19 @@ export class SocialCircleService {
     for (const c of [...joinedCircles, ...pendingCircles, ...available]) ownerById.set(c.id, c.ownerId);
     const activityByCircle = await this.activityRefsByCircle([...ownerById.keys()], (id) => ownerById.get(id));
 
+    // 契约级去重（2026-10-24）：三个分区按圈 id 唯一，杜绝「同一可加入项被重复返回/展示」。
+    // 查询本身（id in 单表 / none 子查询）不会产生重复行，此处为不变量保证：
+    // 即便未来查询条件演进（如引入 relation join），接口契约仍保持「一个圈最多出现一次」。
+    const dedupeById = <T extends { id: string }>(rows: T[]): T[] => [...new Map(rows.map((r) => [r.id, r])).values()];
+
     return {
-      joined: joinedCircles.map((c) =>
+      joined: dedupeById(joinedCircles).map((c) =>
         this.toView(c, byStatus.get(c.id)?.isCreator ? 'CREATOR' : 'MEMBER', 'JOINED', undefined, activityByCircle.get(c.id) ?? null),
       ),
-      pending: pendingCircles.map((c) =>
+      pending: dedupeById(pendingCircles).map((c) =>
         this.toView(c, byStatus.get(c.id)?.isCreator ? 'CREATOR' : 'MEMBER', 'PENDING', byStatus.get(c.id)?.joinSource, activityByCircle.get(c.id) ?? null),
       ),
-      available: available.map((c) => this.toView(c, null, null, undefined, activityByCircle.get(c.id) ?? null)),
+      available: dedupeById(available).map((c) => this.toView(c, null, null, undefined, activityByCircle.get(c.id) ?? null)),
     };
   }
 
@@ -526,7 +619,8 @@ export class SocialCircleService {
       this.listPartitioned(scope),
       this.prisma.socialCircle.findMany({
         where: this.isolationWhere(scope, { archivedAt: null, deletedAt: null }),
-        include: { _count: { select: { members: true } } },
+        // 成员隐藏（2026-10-24）：选取器人数按「可选」口径统计（剔除 hidden）
+        include: { _count: { select: { members: { where: { hidden: false } } } } },
         orderBy: { updatedAt: 'desc' },
       }),
       this.prisma.guestList.findMany({
@@ -548,7 +642,18 @@ export class SocialCircleService {
     };
   }
 
-  async detail(scope: OwnerScope, id: string): Promise<{ circle: CircleView; members: MemberView[] }> {
+  /**
+   * 详情 + 成员名单。
+   *
+   * 成员隐藏（2026-10-24）：`hidden=true` 的成员在所有下游场景不可见且不参与选择，
+   * 过滤统一在本查询接口完成（非仅前端隐藏）：
+   *  - 圈主编辑页传 `includeHidden=true` → 下发全员（含隐藏，带 hidden 标记），供勾选/取消隐藏；
+   *  - 其余调用方（共享详情页 / 从圈建名单弹窗 / 人员选取器）缺省 → 过滤隐藏成员；
+   *  - 非圈主的圈成员视角一律过滤隐藏成员（发起人记录同样生效）。
+   * includeHidden 仅在归属隔离命中（圈主/代客归属人）时生效，成员视角不放大。
+   */
+  async detail(scope: OwnerScope, id: string, opts?: { includeHidden?: boolean }): Promise<{ circle: CircleView; members: MemberView[] }> {
+    const includeHidden = opts?.includeHidden === true;
     const circle = await this.prisma.socialCircle.findFirst({
       where: { id, ...this.isolationWhere(scope) },
       include: { _count: { select: { members: true } }, members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
@@ -566,15 +671,26 @@ export class SocialCircleService {
       if (!shared) throw err404();
       // 一票一活动：本圈已绑定的活动摘要（按钮切换「活动详情」；删除活动后自然回退为「发起活动」）
       const activity = (await this.activityRefsByCircle([id], () => shared.ownerId)).get(id) ?? null;
+      // Feature B 接收侧：SHARED 圈的非圈主视角，仅下发 guestVisible=true 的成员（圈主勾选了「共享」的记录）；
+      // 成员隐藏对普通成员与发起人记录同样生效：hidden 一律滤除（含 PRIVATE 圈的成员视角）。
+      const visibleMembers = shared.members
+        .filter((m) => !m.hidden)
+        .filter((m) => (shared.visibility === 'SHARED' ? (m.guestVisible ?? false) : true));
+      const view = this.toView(shared, membership.isCreator ? 'CREATOR' : 'MEMBER', membership.status, membership.joinSource, activity);
+      view.memberCount = visibleMembers.length;
       return {
-        circle: this.toView(shared, membership.isCreator ? 'CREATOR' : 'MEMBER', membership.status, membership.joinSource, activity),
-        members: this.toMemberViews(shared.members, membership.isCreator),
+        circle: view,
+        members: this.toMemberViews(visibleMembers, membership.isCreator),
       };
     }
     const activity = (await this.activityRefsByCircle([id], () => circle.ownerId)).get(id) ?? null;
+    // 圈主/归属人视角：编辑页要看到隐藏成员（带标记）才能取消隐藏；其余调用方过滤。
+    const ownerMembers = includeHidden ? circle.members : circle.members.filter((m) => !m.hidden);
+    const view = this.toView(circle, 'CREATOR', 'JOINED', undefined, activity);
+    view.memberCount = ownerMembers.length;
     return {
-      circle: this.toView(circle, 'CREATOR', 'JOINED', undefined, activity),
-      members: this.toMemberViews(circle.members, true),
+      circle: view,
+      members: this.toMemberViews(ownerMembers, true),
     };
   }
 
@@ -726,6 +842,9 @@ export class SocialCircleService {
         await tx.invitationActivity.updateMany({ where: { circleId: id }, data: { circleId: null } });
         // DB 无 FK 级联（迁移里没有外键 DDL），必须显式清理成员行
         await tx.circleMember.deleteMany({ where: { circleId: id } });
+        // 共享行同需显式清理：schema 虽标 onDelete: Cascade，但库里无外键 DDL，
+        // 遗漏会残留孤儿 CircleShare（接收方读时虽被滤除，但数据不清、且圈 id 可被复用撞唯一键）
+        await tx.circleShare.deleteMany({ where: { circleId: id } });
         await tx.socialCircle.delete({ where: { id } });
       }
       await clearRecycleItem(tx, 'CIRCLE', id);
@@ -929,25 +1048,67 @@ export class SocialCircleService {
       where: { id: circleId, ...this.isolationWhere(scope) },
       include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
     });
+    /**
+     * 服务商代客共享路径（2026-10-24）：SP 既非圈主也非圈成员，凭有效 PROVIDER 共享记录
+     * 把圈内成员物化为名下代客名单（批量生成②「宾客名单选择」弹窗选共享名单确认时用）。
+     *  - 字段白名单 = 该条共享的 fieldKeys（圈主授权范围，与 sharedWithMe 脱敏口径同源）；
+     *  - 手机号一律剔除：接收方视野只有脱敏号，且共享可撤销而物化名单会长期残留，不能落明文；
+     *  - 成员口径与 sharedWithMe 对齐：滤 hidden + 仅 JOINED/PENDING。
+     */
+    let sharedWhitelist: Set<string> | null = null;
     if (!circle) {
       const membership = await this.prisma.circleMember.findFirst({
         where: { circleId, userId: scope.userId, status: { in: ['JOINED', 'PENDING'] } },
       });
-      if (!membership) throw err404();
-      circle = await this.prisma.socialCircle.findFirst({
-        where: { id: circleId, deletedAt: null },
-        include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
-      });
-      if (!circle) throw err404();
+      if (membership) {
+        circle = await this.prisma.socialCircle.findFirst({
+          where: { id: circleId, deletedAt: null },
+          include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
+        });
+        if (!circle) throw err404();
+      } else {
+        const share = await this.prisma.circleShare.findFirst({
+          where: { circleId, targetId: scope.userId, shareKind: 'PROVIDER', revokedAt: null },
+        });
+        if (share) {
+          const shared = await this.prisma.socialCircle.findFirst({
+            where: { id: circleId, deletedAt: null },
+            include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
+          });
+          if (shared) {
+            circle = shared;
+            sharedWhitelist = new Set(
+              (Array.isArray(share.fieldKeys) ? share.fieldKeys : []).filter(
+                (k): k is string => typeof k === 'string' && k.length > 0 && k !== 'phone',
+              ),
+            );
+          }
+        }
+        if (!circle) throw err404();
+      }
     }
     const isCreator = circle.ownerId === scope.userId;
-    const members = circle.members;
-    if (!members.length) {
+    // 成员隐藏（2026-10-24）：hidden 成员不参与「从圈建名单」——全员缺省与显式勾选
+    // （含前端过期状态）一律以滤除后的集合为准，避免仅前端隐藏造成遗漏。
+    // 共享路径额外对齐 sharedWithMe 的成员口径（仅 JOINED/PENDING）。
+    const allMembers = circle.members;
+    const members = sharedWhitelist
+      ? allMembers.filter((m) => !m.hidden && (m.status === 'JOINED' || m.status === 'PENDING'))
+      : allMembers.filter((m) => !m.hidden);
+    if (!allMembers.length) {
       throw err422({ code: 'EMPTY_MEMBERS', message: '该社交圈暂无成员，无法创建名单' });
     }
+    if (!members.length) {
+      throw err422({ code: 'ALL_MEMBERS_HIDDEN', message: '该社交圈成员均已隐藏，暂无可选成员（可在编辑页取消隐藏）' });
+    }
 
-    // 2. 字段白名单：本圈「已使用」的字段（成员字段有真实值 / extra 键非空），非圈主剔除敏字段
-    const universe = this.usedCircleFieldKeys(members, isCreator);
+    // 2. 字段白名单：本圈「已使用」的字段（成员字段有真实值 / extra 键非空），非圈主剔除敏字段。
+    //    共享路径以圈主授权范围（sharedWhitelist）为唯一白名单——敏字段是圈主主动共享给该 SP 的，
+    //    与「非圈主剔除敏字段」不构成同一语义，故不并入 usedCircleFieldKeys(_, false)。
+    const universe = sharedWhitelist ?? this.usedCircleFieldKeys(members, isCreator);
+    // 共享路径的 extra 自定义字段同样来自圈主授权白名单，按圈主口径放行
+    // （否则婚礼圈最常共享的桌号 table_no 会被 isCreator 门控丢掉，物化名单缺列）。
+    const includeExtra = !!sharedWhitelist;
     const fieldKeys = [
       ...new Set((dto.fieldKeys ?? []).filter((k): k is string => typeof k === 'string' && k.length > 0)),
     ];
@@ -974,7 +1135,7 @@ export class SocialCircleService {
     const records: GuestData[] = [];
     let skipped = 0;
     for (const m of picked) {
-      const data = this.memberToGuestData(m, fieldKeys, defs, isCreator);
+      const data = this.memberToGuestData(m, fieldKeys, defs, isCreator, includeExtra);
       if (!data) {
         skipped += 1;
         continue;
@@ -987,8 +1148,10 @@ export class SocialCircleService {
 
     // 5. 建名单（列定义快照 = 勾选字段，完全取代默认模板快照）+ 批量写记录。
     //    记录已在内存过 normalizeGuestData + validateGuestData，batchRecords 不会失败。
+    //    sourceCircleId = 来源圈（2026-10-24 物化溯源）：批量生成②弹窗据此把物化名单
+    //    从「自建代客名单」分组剔除（共享圈仍有效时仅出现在「共享名单」分组）。
     const listName = (dto.name ?? '').trim() || circle.name;
-    const list = await this.guestLists.createList(scope, listName, undefined, defs);
+    const list = await this.guestLists.createList(scope, listName, undefined, defs, circle.id);
     await this.guestLists.batchRecords(scope, list.id, records, 'append', defs);
     return { id: list.id, name: list.name, created: records.length, skipped };
   }
@@ -1046,6 +1209,15 @@ export class SocialCircleService {
     qq: 'qq',
     address: 'address',
     remark: 'remark',
+  };
+
+  /**
+   * 共享字段 key → MemberView 键名。
+   * 绝大多数一致；唯 phone 的视图键是脱敏后的 phoneMasked（maskPhone 输出），
+   * 缺此映射会让「勾选了联系电话却看不到」——共享字段勾选形同虚设。
+   */
+  private static readonly SHARE_FIELD_VIEW_KEY: Record<string, string> = {
+    phone: 'phoneMasked',
   };
 
   /** extra 键中文标签兜底（「活动设计」快照缺失时；与前端弹窗同口径） */
@@ -1116,6 +1288,9 @@ export class SocialCircleService {
     fieldKeys: string[],
     defs: GuestFieldDef[],
     isCreator: boolean,
+    // extra 自定义字段放行口径：缺省 = isCreator（圈主路径）；共享路径显式传 true
+    // （extra 键来自圈主授权白名单 sharedWhitelist，与敏字段门控不构成同一语义）。
+    includeExtra: boolean = isCreator,
   ): GuestData | null {
     const raw: Record<string, unknown> = {
       guest_name: m.memberName,
@@ -1129,7 +1304,7 @@ export class SocialCircleService {
       address: m.address,
       remark: m.remark,
     };
-    if (isCreator) Object.assign(raw, toExtraRecord(m.extra));
+    if (includeExtra) Object.assign(raw, toExtraRecord(m.extra));
     const picked: Record<string, unknown> = {};
     for (const k of fieldKeys) {
       const gk = SocialCircleService.MEMBER_TO_GUEST_KEY[k] ?? k;
@@ -1238,6 +1413,9 @@ export class SocialCircleService {
       qq?: string | null;
       address?: string | null;
       extra?: Record<string, string> | null;
+      guestVisible?: boolean;
+      /** 成员隐藏（2026-10-24）：勾选后在所有下游场景不可见且不参与选择；可再次取消 */
+      hidden?: boolean;
     },
   ) {
     await this.mustOwn(scope, circleId);
@@ -1274,6 +1452,14 @@ export class SocialCircleService {
       if (!extraRes.ok) throw err422({ code: 'INVALID_PARAMS', message: extraRes.error });
       data.extra = extraRes.extra as unknown as object;
     }
+    if (dto.guestVisible !== undefined) {
+      if (typeof dto.guestVisible !== 'boolean') throw err422({ code: 'INVALID_PARAMS', message: 'guestVisible 必须为布尔' });
+      data.guestVisible = dto.guestVisible;
+    }
+    if (dto.hidden !== undefined) {
+      if (typeof dto.hidden !== 'boolean') throw err422({ code: 'INVALID_PARAMS', message: 'hidden 必须为布尔' });
+      data.hidden = dto.hidden;
+    }
     if (dto.status !== undefined) {
       if (!MEMBER_STATUS.includes(dto.status as (typeof MEMBER_STATUS)[number])) {
         throw err422({ code: 'INVALID_PARAMS', message: `成员状态必须是 ${MEMBER_STATUS.join('/')}` });
@@ -1294,6 +1480,291 @@ export class SocialCircleService {
     if (member.isCreator) throw err409('CREATOR_LOCKED', '不能移除社交圈发起人');
     await this.prisma.circleMember.delete({ where: { id: memberId } });
     return { id: memberId, deleted: true };
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 社交圈共享（Feature A：共享给服务商 / Feature B：共享给他人）
+  // ─────────────────────────────────────────────────────────────
+
+  private static readonly SHARE_KINDS = ['PROVIDER', 'GUEST'] as const;
+
+  /**
+   * 圈主把圈内名单共享给服务商(PROVIDER)或宾客(GUEST)。
+   * - PROVIDER：targetId=服务商 userId（须 SERVICE_PROVIDER 且已入驻 APPROVED），fieldKeys 控制可见字段（隐私），服务商视角只读不可编辑/克隆。
+   * - GUEST：targetId=宾客 userId（须 USER），memberIds 控制对宾客可见的成员子集。
+   * 同一圈对同一目标只保留一条（upsert）；重复共享覆盖 fieldKeys/memberIds 并清除 revokedAt（可恢复）。
+   */
+  async shareCircle(
+    scope: OwnerScope,
+    circleId: string,
+    dto: { shareKind: string; targetId: string; fieldKeys?: string[]; memberIds?: string[] },
+  ): Promise<CircleShareView> {
+    await this.mustOwn(scope, circleId);
+    const shareKind = dto.shareKind;
+    if (!shareKind || !((SocialCircleService.SHARE_KINDS as readonly string[]).includes(shareKind))) {
+      throw err422({ code: 'INVALID_SHARE_KIND', message: 'shareKind 必须是 PROVIDER 或 GUEST' });
+    }
+    const targetId = (dto.targetId ?? '').trim();
+    if (!targetId) throw err422({ code: 'INVALID_TARGET', message: '请选择共享目标' });
+
+    const circle = await this.prisma.socialCircle.findFirst({
+      where: { id: circleId, deletedAt: null },
+      include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } },
+    });
+    if (!circle) throw err404();
+    const isCreator = circle.ownerId === scope.userId;
+    // 成员隐藏（2026-10-24）：hidden 成员不参与共享——fieldKeys  universe 与 GUEST 的
+    // 成员勾选（含前端过期 memberIds）一律以滤除后的集合为准。
+    const allMembers = circle.members;
+    const members = allMembers.filter((m) => !m.hidden);
+    if (!allMembers.length) {
+      throw err422({ code: 'EMPTY_MEMBERS', message: '该社交圈暂无成员，无法共享' });
+    }
+    if (!members.length) {
+      throw err422({ code: 'ALL_MEMBERS_HIDDEN', message: '该社交圈成员均已隐藏，暂无可共享成员（可在编辑页取消隐藏）' });
+    }
+
+    // 目标合法性 + 角色校验
+    const target = await this.prisma.user.findUnique({ where: { id: targetId } });
+    if (!target) throw err404();
+    if (shareKind === 'PROVIDER') {
+      if (target.role !== 'SERVICE_PROVIDER') throw err422({ code: 'TARGET_NOT_PROVIDER', message: '共享目标必须是服务商' });
+      if (target.providerStatus !== 'APPROVED') throw err422({ code: 'PROVIDER_NOT_APPROVED', message: '该服务商尚未通过入驻审核' });
+    } else {
+      if (target.role !== 'USER') throw err422({ code: 'TARGET_NOT_USER', message: '宾客共享目标必须是普通用户' });
+    }
+
+    // fieldKeys 校验（PROVIDER 核心：隐私保护）：⊆ 本圈 usedCircleFieldKeys
+    let fieldKeys: string[] = [];
+    if (shareKind === 'PROVIDER') {
+      const universe = this.usedCircleFieldKeys(members, isCreator);
+      const picked = [...new Set((dto.fieldKeys ?? []).filter((k): k is string => typeof k === 'string' && k.length > 0))];
+      if (!picked.length) throw err422({ code: 'EMPTY_FIELDS', message: '请至少勾选 1 个可共享字段' });
+      const unknown = picked.filter((k) => !universe.has(k));
+      if (unknown.length) throw err422({ code: 'INVALID_FIELDS', message: `字段不存在或未在圈内使用：${unknown.join('、')}` });
+      fieldKeys = picked;
+    }
+
+    // memberIds 校验（GUEST 核心）：⊆ 本圈成员；缺省 = 全员
+    let memberIds: string[] = [];
+    if (shareKind === 'GUEST') {
+      const allIds = members.map((m) => m.id);
+      const sel = new Set((dto.memberIds ?? []).filter((v): v is string => typeof v === 'string' && v.length > 0));
+      memberIds = sel.size ? allIds.filter((id) => sel.has(id)) : allIds;
+      if (!memberIds.length) throw err422({ code: 'EMPTY_MEMBERS', message: '请至少选择 1 位可见成员' });
+    }
+
+    const existing = await this.prisma.circleShare.findUnique({
+      where: { circleId_shareKind_targetId: { circleId, shareKind, targetId } },
+    });
+    const base = {
+      shareKind,
+      targetId,
+      ownerId: scope.userId,
+      ownerType: scope.ownerType ?? 'SELF',
+      orgId: scope.orgId ?? null,
+      clientId: scope.clientId ?? null,
+      fieldKeys,
+      memberIds,
+      revokedAt: null,
+    };
+    let share: CircleShareRow;
+    if (existing) {
+      share = await this.prisma.circleShare.update({ where: { id: existing.id }, data: base });
+    } else {
+      share = await this.prisma.circleShare.create({
+        data: { ...base, circleId, sharedAt: new Date() },
+      });
+    }
+    return this.toShareView(share, target);
+  }
+
+  /** 圈主取消共享（逻辑删除，可恢复） */
+  async revokeShare(scope: OwnerScope, circleId: string, shareId: string): Promise<{ id: string; revoked: boolean }> {
+    await this.mustOwn(scope, circleId);
+    const share = await this.prisma.circleShare.findFirst({ where: { id: shareId, circleId } });
+    if (!share) throw err404();
+    await this.prisma.circleShare.update({ where: { id: shareId }, data: { revokedAt: new Date() } });
+    return { id: shareId, revoked: true };
+  }
+
+  /** 圈主视角：本圈 active 共享清单（含目标昵称/姓名） */
+  async listShares(scope: OwnerScope, circleId: string): Promise<CircleShareView[]> {
+    await this.mustOwn(scope, circleId);
+    const shares = await this.prisma.circleShare.findMany({
+      where: { circleId, revokedAt: null },
+      orderBy: [{ shareKind: 'asc' }, { sharedAt: 'desc' }],
+    });
+    const targetIds = shares.map((s) => s.targetId);
+    const targets = targetIds.length ? await this.prisma.user.findMany({ where: { id: { in: targetIds } } }) : [];
+    const byId = new Map(targets.map((t) => [t.id, t]));
+    return shares.map((s) => this.toShareView(s, byId.get(s.targetId) ?? null));
+  }
+
+  /**
+   * 圈主全局视角：我发起的全部有效共享（跨圈，含圈子名称）。
+   * 供「社交圈名单共享」详情页的共享列表使用——列表不限当前上下文圈子，
+   * 展示当前用户（ADMIN+subject 时为被视察用户）作为 ownerId 的所有 active 共享；
+   * 已软删的圈子其共享记录一并滤除（避免出现点不开的圈子名）。
+   */
+  async listMyShares(user: JwtUser): Promise<MyShareView[]> {
+    const shares = await this.prisma.circleShare.findMany({
+      where: { ownerId: user.id, revokedAt: null },
+      orderBy: { sharedAt: 'desc' },
+      include: { circle: { select: { name: true, deletedAt: true } } },
+    });
+    const targetIds = [...new Set(shares.map((s) => s.targetId))];
+    const targets = targetIds.length ? await this.prisma.user.findMany({ where: { id: { in: targetIds } } }) : [];
+    const byId = new Map(targets.map((t) => [t.id, t]));
+    return shares
+      .filter((s) => s.circle && !s.circle.deletedAt)
+      .map((s) => ({
+        id: s.id,
+        circleId: s.circleId,
+        circleName: s.circle?.name ?? '',
+        shareKind: s.shareKind,
+        targetId: s.targetId,
+        targetName: byId.get(s.targetId)?.realName || byId.get(s.targetId)?.nickname || s.targetId,
+        fieldKeys: s.fieldKeys,
+        memberIds: s.memberIds,
+        sharedAt: s.sharedAt,
+      }));
+  }
+
+  /**
+   * 接收方视角（只读）：返回共享给我的社交圈。
+   * - PROVIDER：服务商视角，返回发起用户(realName)作为归属，成员按 fieldKeys 过滤，只读不可编辑/克隆。
+   * - GUEST：宾客视角，返回共享给我的圈（圈主把成员 guestVisible 勾选）在「已加入」中可见，成员按 guestVisible 过滤。
+   */
+  async sharedWithMe(
+    user: JwtUser,
+    kind: 'PROVIDER' | 'GUEST',
+  ): Promise<SharedCircleView[]> {
+    if (kind === 'PROVIDER' && user.role !== 'SERVICE_PROVIDER') {
+      throw err422({ code: 'FORBIDDEN_KIND', message: '仅服务商可查看代客共享名单' });
+    }
+    const shares = await this.prisma.circleShare.findMany({
+      where: { targetId: user.id, shareKind: kind, revokedAt: null },
+      orderBy: { sharedAt: 'desc' },
+      include: { circle: { include: { members: { orderBy: [{ isCreator: 'desc' }, { createdAt: 'asc' }] } } } },
+    });
+    const ownerIds = [...new Set(shares.map((s) => s.ownerId))];
+    const owners = ownerIds.length ? await this.prisma.user.findMany({ where: { id: { in: ownerIds } } }) : [];
+    const ownerById = new Map(owners.map((o) => [o.id, o]));
+    const out: SharedCircleView[] = [];
+    for (const s of shares) {
+      const circle = s.circle;
+      if (!circle || circle.deletedAt) continue;
+      const owner = ownerById.get(s.ownerId) ?? null;
+      let members: MemberView[];
+      if (kind === 'PROVIDER') {
+        // 按 fieldKeys 过滤可见字段：脱敏 + 仅保留勾选字段；
+        // 成员隐藏对接收方实时生效：hidden 一律滤除（共享后再隐藏，对方立即可见性同步消失）
+        const keys = new Set(s.fieldKeys);
+        members = circle.members
+          .filter((m) => !m.hidden && (m.status === 'JOINED' || m.status === 'PENDING'))
+          .map((m) => this.toMemberView(m, true))
+          .map((m) => this.redactMemberByFields(m, keys));
+      } else {
+        // GUEST：仅下发 guestVisible=true 的成员；hidden 一律滤除
+        members = circle.members
+          .filter((cm) => !cm.hidden && (cm.guestVisible ?? false) && (cm.status === 'JOINED' || cm.status === 'PENDING'))
+          .map((cm) => this.toMemberView(cm, true));
+      }
+      out.push({
+        shareId: s.id,
+        shareKind: s.shareKind,
+        sharedAt: s.sharedAt,
+        owner: owner ? { id: owner.id, realName: owner.realName, nickname: owner.nickname } : null,
+        circle: {
+          id: circle.id,
+          name: circle.name,
+          type: circle.type,
+          description: circle.description,
+          visibility: circle.visibility,
+          collectFieldDefs: circle.collectFieldDefs,
+        },
+        members,
+        readOnly: true,
+      });
+    }
+    return out;
+  }
+
+  /** 按勾选字段脱敏成员视图（PROVIDER 共享隐私保护） */
+  private redactMemberByFields(m: MemberView, keys: Set<string>): MemberView {
+    const next: Record<string, unknown> = { ...m };
+    // extra 自定义字段（丈夫姓名 / 桌号等）：视图键是聚合对象 'extra'，按勾选键过滤内部条目
+    const extraSrc = (m.extra && typeof m.extra === 'object' ? m.extra : {}) as Record<string, unknown>;
+    const extraPicked: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(extraSrc)) if (keys.has(k)) extraPicked[k] = v;
+    next.extra = Object.keys(extraPicked).length ? extraPicked : null;
+    // 仅保留 fieldKeys 内的字段，其余抹除；敏字段一律脱敏
+    // （phone 的视图键是脱敏后的 phoneMasked，须经 SHARE_FIELD_VIEW_KEY 映射，否则勾了也看不到）
+    const allowed = new Set([
+      'id',
+      'circleId',
+      'status',
+      'joinSource',
+      'isCreator',
+      ...(Object.keys(extraPicked).length ? ['extra'] : []),
+      ...[...keys].map((k) => SocialCircleService.SHARE_FIELD_VIEW_KEY[k] ?? k),
+    ]);
+    for (const k of Object.keys(next)) {
+      if (!allowed.has(k)) next[k] = null;
+    }
+    return next as unknown as MemberView;
+  }
+
+  private toShareView(s: CircleShareRow, target: { id: string; realName: string | null; nickname: string | null } | null): CircleShareView {
+    return {
+      id: s.id,
+      circleId: s.circleId,
+      shareKind: s.shareKind,
+      targetId: s.targetId,
+      targetName: target?.realName || target?.nickname || target?.id || '',
+      fieldKeys: s.fieldKeys,
+      memberIds: s.memberIds,
+      sharedAt: s.sharedAt,
+      revokedAt: s.revokedAt,
+    };
+  }
+
+  /**
+   * 检索用户（服务商 / 宾客）——模糊匹配：
+   *  - 姓名 / 昵称：大小写不敏感包含（PG 的 contains 默认大小写敏感，须显式 mode:'insensitive'）；
+   *  - 手机号：完整 11 位走精确（最快路径），否则按数字片段包含（≥3 位，避免 1~2 位噪声）；
+   *  - ID：≥3 位的片段包含（覆盖 cuid 与 dev_provider_001 这类非 cuid 种子 ID）。
+   */
+  async searchUsers(_user: JwtUser, q: string, role: 'SERVICE_PROVIDER' | 'USER'): Promise<UserSearchView[]> {
+    const term = (q ?? '').trim();
+    if (!term) return [];
+    const where: Record<string, unknown> = { role, isZombie: false, status: 'ACTIVE' };
+    const isFullPhone = /^1\d{10}$/.test(term);
+    if (isFullPhone) {
+      where.phone = term;
+    } else {
+      const or: Record<string, unknown>[] = [
+        { realName: { contains: term, mode: 'insensitive' } },
+        { nickname: { contains: term, mode: 'insensitive' } },
+      ];
+      if (/^\d{3,}$/.test(term)) or.push({ phone: { contains: term } });
+      if (term.length >= 3) or.push({ id: { contains: term, mode: 'insensitive' } });
+      where.OR = or;
+    }
+    const users = await this.prisma.user.findMany({
+      where,
+      take: 20,
+      select: { id: true, realName: true, nickname: true, phone: true, role: true, providerStatus: true },
+    });
+    return users.map((u) => ({
+      id: u.id,
+      realName: u.realName,
+      nickname: u.nickname,
+      phoneMasked: maskPhone(u.phone),
+      role: u.role,
+      providerStatus: u.providerStatus,
+    }));
   }
 
   /** 我接受邀请（PENDING → JOINED） */
@@ -1512,7 +1983,7 @@ export class SocialCircleService {
   private toMemberView(m: {
     id: string; userId: string | null; memberName: string; memberTitle: string | null;
     relation: string | null; status: string; joinSource: string; joinedAt: Date | null;
-    isCreator: boolean; remark: string | null;
+    isCreator: boolean; remark: string | null; guestVisible?: boolean | null; hidden?: boolean | null;
     gender?: string | null; phoneEnc?: string | null; unit?: string | null;
     wechat?: string | null; qq?: string | null; address?: string | null;
     extra?: unknown;
@@ -1530,6 +2001,8 @@ export class SocialCircleService {
       gender: m.gender ?? null,
       phoneMasked: m.phoneEnc ? maskPhone(m.phoneEnc) : null,
       unit: m.unit ?? null,
+      guestVisible: m.guestVisible ?? false,
+      hidden: m.hidden ?? false,
     };
     // 敏列（微信号 / QQ / 家庭住址）与内部备注只对圈主/管理员下发
     if (includeSensitive) {

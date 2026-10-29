@@ -58,7 +58,7 @@ interface AuthState {
   rehydrate: () => void;
   /**
    * 申请入驻服务商（复合服务子角色多选）。
-   * ⚠️ 语义变更：仅提交入驻申请进入两段审管线，不再即时升级身份
+   * ⚠️ 语义变更：仅提交资格申请进入两段审管线，不再即时升级身份
    *（身份变更在总台终审 APPROVED 时落地）。
    */
   applyForProvider: (serviceRoles: ServiceRole[]) => Promise<boolean>;
@@ -211,7 +211,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   applyForProvider: async (serviceRoles) => {
     set({ isLoading: true, error: null });
     try {
-      // 仅提交入驻申请：身份此时不变，故不刷新本地 user（待总台终审通过后生效）
+      // 仅提交资格申请：身份此时不变，故不刷新本地 user（待总台终审通过后生效）
       await api.applyForProvider(serviceRoles);
       set({ isLoading: false });
       return true;

@@ -403,7 +403,24 @@
   },
   "userCenter": {
     "menu": {
-      "apply": "Кошулуу / Жайгашуу"
+      "apply": "Кошулуу / Жайгашуу",
+      "overview": "Менин жумуш үстөлүм",
+      "providers": "Менин тейлөөчүлөрүм",
+      "orders": "Менин заказдарым",
+      "gallery": "Менин галереям",
+      "works": "Менин чакырууларым",
+      "fieldDesign": "Тизим үлгүсү",
+      "socialCircles": "Менин социалдык чөйрөм",
+      "guestLists": "Коноктор тизмеси",
+      "invitationJobs": "Топтук түзүү",
+      "recycle": "Таштанды кутусу",
+      "reviews": "Менин бааларым",
+      "feedback": "Менин пикирим",
+      "notices": "Кулактандыруулар",
+      "messages": "Ишкердик кабарлар",
+      "wallet": "Менин капчыгым",
+      "coupons": "Жеңилдиктер жана артықчылыктар",
+      "account": "Аккаунт маалыматы"
     },
     "apply": {
       "sub": "Колдонуудагы агент / кызмат көрсөтүүчү топко кошулуу же даражаны көтөрүү арызы",
@@ -465,6 +482,13 @@
         "firstPassed": "Алгачкы кароодон өттү",
         "finalPending": "Жыйынтык кароону күтүүдө"
       }
+    },
+    "group": {
+      "trade": "Соода борбору",
+      "invitationcenter": "Чакыруу иштери борбору",
+      "feedback": "Баалар жана пикирлер",
+      "message": "Кабарлар борбору",
+      "personal": "Жеке кабинет"
     }
   }
 ,
@@ -496,7 +520,7 @@
   "invitationMapping": {
     "title": "Field pairing",
     "modeVariable": "Variable view",
-    "modeElement": "Canvas pick",
+    "modeElement": "Canvas view",
     "mapToList": "Map to list column",
     "unmapped": "Unmapped",
     "noMappingAtAll": "No mapping established yet; you may skip to generate the unified layout",
@@ -515,5 +539,15 @@
     "field": "Field",
     "noPreview": "No preview",
     "noElements": "No selectable elements"
+  ,
+    "autoMatched": "Auto-matched",
+    "requiredPick": "Required, pick one",
+    "pickHintShort": "Not set",
+    "unbind": "Unbind",
+    "canvasEmpty": "No canvas to render",
+    "canvasNoBindable": "No bindable object on this page",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageOf": "Page {{current}} / {{total}}"
   }
 }

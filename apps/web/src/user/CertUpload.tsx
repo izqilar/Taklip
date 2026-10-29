@@ -2,7 +2,7 @@
  * 资质附件上传组件（身份证 / 营业执照等）
  *
  * 用途：替代原「证件 URL 地址」文本域 —— 注册即入驻（/onboarding）、
- * 入驻申请（/user/apply）、初审通过后填写资料（/user/notices/fill）三处统一使用。
+ * 资格申请（/user/apply）、初审通过后填写资料（/user/notices/fill）三处统一使用。
  *
  * 实现：复用既有素材上传通道 `api.uploadAsset` → `POST /api/assets/upload`（带 JWT），
  * 上传成功回填 `/uploads/xxx` URL 数组，与 `QualificationApplication.attachments` 同结构，

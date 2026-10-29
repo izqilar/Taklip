@@ -381,7 +381,7 @@ interface AdminStats {
 }
 
 /** 辖区结算与钱包（真实落地）：KPI 总览 + 辖区服务商钱包明细 */
-export const AgentWallet = ({ variant = 'agent' }: { variant?: 'agent' | 'admin' }) => {
+export const AgentSettleOverview = ({ variant = 'agent' }: { variant?: 'agent' | 'admin' }) => {
   const navigate = useNavigate();
   const isAdmin = variant === 'admin';
   const { data, isLoading } = useCustom<AgentWalletStats>({
@@ -530,6 +530,188 @@ export const AgentWallet = ({ variant = 'agent' }: { variant?: 'agent' | 'admin'
           ]}
         />
       </Panel>
+    </>
+  );
+};
+
+/**
+ * 代理商「我的钱包」（P2，立项方案 §4.5）：自有可分账经营收入，
+ * 与 AgentSettleOverview（辖区服务商钱包聚合）严格分离。
+ * 数据按当前登录代理商 SELF 收敛（后端强制 agentId = req.user.id，R5）。
+ * 接口：GET api/agent/wallet-own / GET api/agent/wallet-own/logs / POST api/agent/wallet-own/withdraw
+ */
+export const AgentWalletOwn = () => {
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [amount, setAmount] = useState<number | undefined>();
+  const [submitting, setSubmitting] = useState(false);
+
+  const { data, isLoading } = useCustom<{
+    balanceCents: number;
+    frozenCents: number;
+    totalIncomeCents: number;
+    withdrawnCents: number;
+    logCount: number;
+    agentRate: number;
+    minWithdrawCents: number;
+  }>({
+    url: 'agent/wallet-own',
+    method: 'get',
+    queryOptions: { retry: false },
+  });
+  const s = data?.data;
+
+  const { data: logData, refetch: refetchLogs } = useCustom<{
+    items: Array<{ id: string; type: string; amount: number; balanceAfter: number; createdAt: string; note?: string }>;
+    total: number;
+  }>({
+    url: 'agent/wallet-own/logs?take=20',
+    method: 'get',
+    queryOptions: { retry: false },
+  });
+  const logs = logData?.data?.items ?? [];
+
+  // P3 结算单（落地 settlePeriod，只读聚合，不触碰资金）
+  const { data: settleData } = useCustom<{
+    items: Array<{ period: string; periodType: string; grossCents: number; count: number; status: string; startAt: string; endAt: string }>;
+    periodType: string;
+  }>({
+    url: 'agent/wallet-own/settlements',
+    method: 'get',
+    queryOptions: { retry: false },
+  });
+  const settlements = settleData?.data?.items ?? [];
+
+  const title = t('pages.agent.walletOwn', '我的钱包');
+  const sub = t('pages.agent.walletOwnSub', '代理商自有可分账经营收入');
+  const chip = t('pages.agent.walletOwnChip', '代理商 · 自有资金');
+
+  if (isLoading) {
+    return (
+      <>
+        <PageHead title={title} sub={sub} chip={chip} />
+        <HomeSkeleton title={title} />
+      </>
+    );
+  }
+
+  const doWithdraw = async () => {
+    if (!amount || amount <= 0) {
+      message.error(t('pages.agent.withdrawAmountInvalid', '提现金额无效'));
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API_URL}/agent/wallet-own/withdraw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ amount }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      message.success(t('pages.agent.withdrawSubmitted', '提现申请已提交，待总台终审'));
+      setWithdrawOpen(false);
+      setAmount(undefined);
+      refetchLogs();
+    } catch {
+      message.error(t('pages.agent.withdrawFailed', '提现申请失败'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const typeText: Record<string, string> = {
+    SETTLE_IN: t('pages.agent.logSettleIn', '分账入账'),
+    WITHDRAW: t('pages.agent.logWithdraw', '提现申请'),
+    WITHDRAW_FAIL: t('pages.agent.logWithdrawFail', '提现退票'),
+    ADJUST: t('pages.agent.logAdjust', '人工调账'),
+  };
+
+  return (
+    <>
+      <PageHead title={title} sub={sub} chip={chip} />
+      <div className={GRID.kpis}>
+        <KpiCard
+          main
+          label={t('pages.agent.balance', '可提现余额')}
+          value={formatCents(s?.balanceCents ?? 0)}
+          delta={t('pages.agent.balanceDelta', '自有可分账余额')}
+          deltaTrend="up"
+        />
+        <KpiCard label={t('pages.agent.frozen', '冻结中')} value={formatCents(s?.frozenCents ?? 0)} delta={t('pages.agent.frozenDelta', '提现申请冻结')} />
+        <KpiCard label={t('pages.agent.totalIncome', '累计分账收入')} value={formatCents(s?.totalIncomeCents ?? 0)} delta={t('pages.agent.totalIncomeDelta', '历史累计')} deltaTrend="up" />
+        <KpiCard label={t('pages.agent.withdrawn', '已提现')} value={formatCents(s?.withdrawnCents ?? 0)} delta={t('pages.agent.withdrawnDelta', '累计已提现')} />
+      </div>
+
+      <Panel
+        title={t('pages.agent.withdrawPanel', '发起提现')}
+        hint={s?.minWithdrawCents ? t('pages.agent.minWithdrawHint', `最低提现 ${(s.minWithdrawCents / 100).toFixed(2)} 元`) : undefined}
+      >
+        <Space>
+          <Button type="primary" onClick={() => setWithdrawOpen(true)} disabled={(s?.balanceCents ?? 0) <= 0}>
+            {t('pages.agent.withdrawBtn', '发起提现')}
+          </Button>
+          <span style={{ color: T.ink3, fontSize: 13 }}>
+            {t('pages.agent.agentRateHint', `当前代理商分账比例 ${s?.agentRate ?? 0}%`)}
+          </span>
+        </Space>
+      </Panel>
+
+      <Panel title={t('pages.agent.logTitle', '资金流水')} hint={t('pages.agent.logHint', '只增不改的对账凭证')}>
+        <DataTable<{ id: string; type: string; amount: number; balanceAfter: number; createdAt: string; note?: string }>
+          rowKey="id"
+          dataSource={logs}
+          scroll={{ x: 700 }}
+          columns={[
+            { title: t('pages.agent.colType', '类型'), dataIndex: 'type', render: (v: string) => typeText[v] ?? v },
+            { title: t('pages.agent.colAmount', '金额(元)'), dataIndex: 'amount', render: (v: number) => formatCents(v) },
+            { title: t('pages.agent.colBalanceAfter', '变动后余额(元)'), dataIndex: 'balanceAfter', render: (v: number) => formatCents(v) },
+            { title: t('pages.agent.colTime', '时间'), dataIndex: 'createdAt', render: (v: string) => new Date(v).toLocaleString('zh-CN') },
+            { title: t('pages.agent.colNote', '备注'), dataIndex: 'note', render: (v?: string) => <span style={{ color: T.ink3 }}>{v || '—'}</span> },
+          ]}
+        />
+      </Panel>
+
+      <Panel
+        title={t('pages.agent.settlementTitle', '结算单')}
+        hint={t('pages.agent.settlementHint', `按结算周期（${settleData?.data?.periodType ?? 'MONTH'}）聚合的分账入账`)}
+      >
+        {settlements.length === 0 ? (
+          <span style={{ color: T.ink3, fontSize: 13 }}>{t('pages.agent.settlementEmpty', '暂无已结算周期')}</span>
+        ) : (
+          <DataTable<{ period: string; periodType: string; grossCents: number; count: number; status: string; startAt: string; endAt: string }>
+            rowKey="period"
+            dataSource={settlements}
+            scroll={{ x: 700 }}
+            columns={[
+              { title: t('pages.agent.colPeriod', '结算周期'), dataIndex: 'period' },
+              { title: t('pages.agent.colGross', '期内分账(元)'), dataIndex: 'grossCents', render: (v: number) => formatCents(v) },
+              { title: t('pages.agent.colCount', '笔数'), dataIndex: 'count' },
+              {
+                title: t('pages.agent.colStatus', '状态'),
+                dataIndex: 'status',
+                render: (v: string) =>
+                  v === 'SETTLED' ? t('pages.agent.settled', '已结算') : t('pages.agent.open', '进行中'),
+              },
+            ]}
+          />
+        )}
+      </Panel>
+
+      <Modal
+        title={t('pages.agent.withdrawModalTitle', '发起提现')}
+        open={withdrawOpen}
+        onCancel={() => setWithdrawOpen(false)}
+        onOk={doWithdraw}
+        confirmLoading={submitting}
+      >
+        <p style={{ color: T.ink3, fontSize: 13 }}>{t('pages.agent.withdrawModalDesc', '提现将冻结对应余额，待总台终审通过后放款（P3）。')}</p>
+        <InputNumber
+          style={{ width: '100%' }}
+          min={1}
+          placeholder={t('pages.agent.withdrawPlaceholder', '输入提现金额（分）')}
+          value={amount}
+          onChange={(v) => setAmount(typeof v === 'number' ? v : undefined)}
+        />
+      </Modal>
     </>
   );
 };

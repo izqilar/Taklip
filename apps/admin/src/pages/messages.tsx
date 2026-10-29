@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Select, Form, Input, Typography, Tag, message as antdMessage } from 'antd';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Select, Form, Input, Typography, Tag, Drawer, Descriptions, message as antdMessage } from 'antd';
 import { dataProvider } from '../providers/dataProvider';
 import { getStoredUser } from '../utility';
 import { StatusTag } from '../components/common/StatusTag';
@@ -48,16 +48,29 @@ const ROLE_LABEL: Record<string, string> = {
 export const MessageList = () => {
   const { readonly } = useLayer();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const me = getStoredUser<{ role: string; regionPath?: string | null; id: string }>();
   const role = me?.role;
   const isAdmin = role === 'ADMIN';
   const isAgent = role === 'AGENT';
   const isSp = role === 'SERVICE_PROVIDER';
 
+  /**
+   * 通道真相源 = 当前路由，而非登录者 role。
+   *
+   * 运营端「代理商视角」是 ADMIN 的视察窗口（菜单走 /agent/*，但登录者 role 仍是 ADMIN）。
+   * 若用 role==='AGENT' 判定通道，ADMIN 视察时会走全量通道，权威公告就会混入「业务消息」——
+   * 这正是本缺陷的根因。故一律以 pathname 判定：
+   *   /agent/messages  → 代理商「业务消息」（kind=business，排除 ANNOUNCEMENT）
+   *   /admin/messages  → 总台「消息中心」综合视图（全量，同时承担发布与公告审核职能）
+   */
+  const isAgentView = pathname.startsWith('/agent/');
+
   // 原型消息中心：收件箱 / 公告审核（仅总台）/ 发布管理 由胶囊筛选切换
   const [tab, setTab] = useState<string>('inbox');
   const [inbox, setInbox] = useState<any[]>([]);
   const [pending, setPending] = useState<any[]>([]);
+  const [mine, setMine] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -72,16 +85,34 @@ export const MessageList = () => {
   const [auditOpen, setAuditOpen] = useState(false);
   const [auditBusy, setAuditBusy] = useState(false);
 
+  // 业务消息「查看详情」抽屉（每条记录均可查看正文与元数据）
+  const [detail, setDetail] = useState<any>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+
   const msgStatusTag = (s: string) => {
     if (s === 'DRAFT') return <StatusTag value="INACTIVE" />;
     return <StatusTag value={s} />;
   };
 
+  /**
+   * 收件箱取数。
+   *
+   * 通道互斥（按路由判定，覆盖 ADMIN 视察代理商窗口）：
+   *   /agent/messages → kind=business（非 ANNOUNCEMENT），权威公告归「通知公告」页
+   *                     （/agent/notices，取 kind=announcement），两页互不交叉。
+   *   /admin/messages → 总台消息中心综合视图，保持全量。
+   */
   const loadInbox = async () => {
     setLoading(true);
     try {
-      const { data } = await dataProvider.custom!({ url: 'messages', method: 'get' });
-      setInbox(Array.isArray(data) ? data : []);
+      const url = isAgentView ? 'messages?kind=business' : 'messages';
+      const { data } = await dataProvider.custom!({ url, method: 'get' });
+      const all = Array.isArray(data) ? data : [];
+      // 兜底防御：代理商通道再校验一次，杜绝权威公告混入「业务消息」
+      const view = isAgentView ? all.filter((m: any) => m.type !== 'ANNOUNCEMENT') : all;
+      // 前端二次去重（按主键 id）：即便后端已去重，仍在此兜底，确保每条记录仅渲染一次
+      const seen = new Set<string>();
+      setInbox(view.filter((m: any) => (seen.has(m.id) ? false : (seen.add(m.id), true))));
     } catch (e: any) {
       antdMessage.error(e?.message || t('pages.toast.loadInboxFailed'));
     } finally {
@@ -100,9 +131,28 @@ export const MessageList = () => {
     }
   };
 
+  /**
+   * 我的发布记录（发布管理页签）。
+   * 此前该页签复用「待审队列 messages/audit」（仅 PENDING，且前端还把 PENDING 过滤掉），
+   * 导致 AGENT 直发的业务消息（PUBLISHED）与自己的待审公告都看不到 —— 即「发布后记录无新增」。
+   * 现改用 /messages/mine：按作者本人查全状态，由状态列区分「待审 / 已发布」。
+   */
+  const loadMine = async () => {
+    setLoading(true);
+    try {
+      const { data } = await dataProvider.custom!({ url: 'messages/mine', method: 'get' });
+      setMine(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      antdMessage.error(e?.message || t('pages.toast.loadInboxFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (tab === 'inbox') loadInbox();
     if (tab === 'audit') loadAudit();
+    if (tab === 'publish') loadMine();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
@@ -126,6 +176,9 @@ export const MessageList = () => {
       antdMessage.success(t('pages.toast.msgSubmitted') + (isAgent && v.type === 'ANNOUNCEMENT' ? t('pages.note.waitConsoleReview') : t('pages.btn.andPublish')));
       setDrawerOpen(false);
       form.resetFields();
+      // 发布后刷新：发布记录（本人发布）必然更新；若为辖区 REGION 业务消息，业务消息收件箱也可能新增
+      loadMine();
+      if (tab === 'inbox' || tab === 'publish') loadInbox();
     } catch (e: any) {
       antdMessage.error(e?.message || t('pages.toast.publishFailed'));
     } finally {
@@ -150,6 +203,12 @@ export const MessageList = () => {
   const inboxCols = useMemo(
     () => [
       { title: t("pages.col.type"), dataIndex: 'type', width: 110, render: (v: string) => t(MSG_TYPE[v] ?? v) },
+      {
+        title: t('pages.col.status', '状态'),
+        dataIndex: 'status',
+        width: 90,
+        render: (s: string) => msgStatusTag(s),
+      },
       {
         title: t("pages.lbl.scope"),
         dataIndex: 'scope',
@@ -235,7 +294,29 @@ export const MessageList = () => {
               </div>
             );
           }
-          return <span style={{ fontSize: 13, color: T.ink3 }}>—</span>;
+          return (
+            <span
+              role="button"
+              aria-label={t('common.viewDetail', '查看详情')}
+              tabIndex={0}
+              onClick={() => {
+                setDetail(r);
+                setDetailOpen(true);
+              }}
+              onKeyDown={(e: KeyboardEvent) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setDetail(r);
+                  setDetailOpen(true);
+                }
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.textDecoration = 'underline')}
+              onMouseLeave={(e) => (e.currentTarget.style.textDecoration = 'none')}
+              style={{ fontSize: 13, cursor: 'pointer', color: T.accent, whiteSpace: 'nowrap' }}
+            >
+              {t('common.viewDetail', '查看详情')}
+            </span>
+          );
         },
       },
     ],
@@ -291,21 +372,45 @@ export const MessageList = () => {
   );
 
   const rows = tab === 'audit' ? pending : inbox;
-  const submitted = tab === 'audit' ? pending.filter((m) => m.status !== 'PENDING') : [];
-  const shown = tab === 'publish' ? submitted : rows;
+  // 发布管理页签展示本人发布记录（mine），而非已废弃的待审队列过滤逻辑
+  const base = tab === 'publish' ? mine : rows;
+  /**
+   * 搜索在同一数据源上做本地过滤（标题 + 正文）。
+   * 此前 keyword 只被收集、从未参与过滤，搜索框形同虚设；补全后翻页总数随之收敛，
+   * 与「共 N 条」、Pager 的 total 保持同一口径（均由 shown 派生）。
+   */
+  const shown = useMemo(() => {
+    const kw = keyword.trim();
+    if (!kw) return base;
+    return base.filter(
+      (r: any) =>
+        String(r.title ?? '').includes(kw) || String(r.content ?? '').includes(kw),
+    );
+  }, [base, keyword]);
 
   return (
     <>
       <PageHead
-        title={t('menu.admin.messages')}
-        sub="收件箱 / 权威公告审核 · 同业务两段合一"
-        chip={isAdmin ? '总台 · 消息中心' : '消息中心'}
+        title={isAgentView ? t('menu.agent.messages') : t('menu.admin.messages')}
+        sub={
+          isAgentView
+            ? '一般消息 / 诉求 · 权威公告归「通知公告」，两通道互斥'
+            : '收件箱 / 权威公告审核 · 同业务两段合一'
+        }
+        chip={
+          isAgentView
+            ? '代理商 · 业务消息'
+            : isAdmin
+              ? '总台 · 消息中心'
+              : '消息中心'
+        }
       />
 
       <FilterBar
         filters={[
           { label: t("pages.lbl.inbox"), value: 'inbox' },
-          ...(isAdmin
+          // 权威公告审核属总台职能：代理商通道（含 ADMIN 视察代理商）不出现该页签
+          ...(isAdmin && !isAgentView
             ? [
                 {
                   label: `${t('pages.sec.authorityNoticeReview')}${pending.length ? `（${pending.length}）` : ''}`,
@@ -323,7 +428,10 @@ export const MessageList = () => {
         searchable
         searchPlaceholder="搜索消息标题…"
         searchValue={keyword}
-        onSearchChange={setKeyword}
+        onSearchChange={(v) => {
+          setKeyword(v);
+          setPage(1);
+        }}
         onSearch={setKeyword}
         actions={
           <button
@@ -373,10 +481,11 @@ export const MessageList = () => {
       )}
 
       <Panel
-        title={<span>{t('menu.admin.messages')}</span>}
+        title={<span>{isAgentView ? t('menu.agent.messages') : t('menu.admin.messages')}</span>}
         hint={
           <>
-            共 <b style={{ color: T.accent }}>{shown.length}</b> 条 · 数据隔离由后端强制
+            共 <b style={{ color: T.accent }}>{shown.length}</b> 条 ·{' '}
+            {isAgentView ? '仅业务消息（已排除权威公告）' : '数据隔离由后端强制'}
           </>
         }
       >
@@ -534,6 +643,44 @@ export const MessageList = () => {
             : []
         }
       />
+
+      {/* 业务消息「查看详情」：每条收件箱记录均可点开查看正文与元数据 */}
+      <Drawer
+        title={detail?.title || t('common.viewDetail', '查看详情')}
+        open={detailOpen}
+        width={520}
+        onClose={() => setDetailOpen(false)}
+      >
+        {detail && (
+          <Descriptions column={1} bordered size="small" styles={{ label: { width: 96 } }}>
+            <Descriptions.Item label={t("pages.col.type")}>
+              {t(MSG_TYPE[detail.type] ?? detail.type ?? '—')}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("pages.col.status", '状态')}>
+              {msgStatusTag(detail.status)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("pages.lbl.scope")}>
+              {detail.scope === 'REGION'
+                ? `${t(MSG_SCOPE.REGION)}${detail.regionPath ? `（${detail.regionPath}）` : ''}`
+                : t(MSG_SCOPE[detail.scope] ?? detail.scope)}
+            </Descriptions.Item>
+            {detail.scope === 'OWN' && detail.targetRole ? (
+              <Descriptions.Item label={t("pages.field.receiveRole")}>
+                {t(ROLE_LABEL[detail.targetRole] ?? detail.targetRole)}
+              </Descriptions.Item>
+            ) : null}
+            <Descriptions.Item label={t("pages.col.publisher")}>
+              {publisherText(detail.author, detail.authorRole)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("pages.col.time")}>
+              {detail.createdAt ? new Date(detail.createdAt).toLocaleString('zh-CN', { hour12: false }) : '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("pages.col.content")}>
+              {detail.content || '—'}
+            </Descriptions.Item>
+          </Descriptions>
+        )}
+      </Drawer>
     </>
   );
 };

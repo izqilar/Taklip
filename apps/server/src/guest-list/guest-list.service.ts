@@ -123,14 +123,12 @@ export class GuestListService {
   private listWhere(scope: OwnerScope): Record<string, unknown> {
     const base: Record<string, unknown> = { deletedAt: null };
     if (scope.ownerType === 'SELF') return { ...base, ownerId: scope.userId, ownerType: 'SELF' };
-    return {
-      ...base,
-      ownerType: scope.ownerType,
-      orgId: scope.orgId,
-      ...(scope.ownerType === 'CLIENT'
-        ? { clientId: scope.clientId }
-        : { clientId: null }),
-    };
+    if (scope.ownerType === 'CLIENT') {
+      // CLIENT 指定客户 → 收敛到该客户；未指定 → 组织级代客总览（不限 clientId，
+      // 覆盖「以用户名义创建 + 共享社交圈名单」合并展示场景，2026-10-23 归属单选改造）
+      return { ...base, ownerType: 'CLIENT', orgId: scope.orgId, ...(scope.clientId ? { clientId: scope.clientId } : {}) };
+    }
+    return { ...base, ownerType: scope.ownerType, orgId: scope.orgId, clientId: null };
   }
 
   private async mustGetList(scope: OwnerScope, listId: string) {
@@ -481,17 +479,18 @@ export class GuestListService {
    * 新建名单。
    * @param columnDefs 显式列定义快照（GuestFieldDef[]）。传入时**完全取代模板快照**，
    *   供「从社交圈创建名单」按用户勾选的圈内字段建列；缺省走既有模板联动逻辑。
+   * @param sourceCircleId 物化来源社交圈 id（2026-10-24）：「从圈建名单 / 共享圈物化」时写入，
+   *   使批量生成②弹窗能按来源圈识别物化名单（代客归属「自建」分组剔除仍存在有效共享的），
+   *   自建名单不传（null）。
    */
-  async createList(scope: OwnerScope, name: string, templateId?: string, columnDefs?: unknown) {
+  async createList(scope: OwnerScope, name: string, templateId?: string, columnDefs?: unknown, sourceCircleId?: string) {
     const nm = (name ?? '').trim();
     if (!nm) throw err422({ code: 'INVALID_FIELD', field: 'name', message: '名单名称必填' });
     if ([...nm].length > MAX_LIST_NAME) {
       throw err422({ code: 'INVALID_FIELD', field: 'name', message: `名单名称不得超过 ${MAX_LIST_NAME} 个字符` });
     }
-    // 代客(CLIENT)必须绑定客户：避免代客名单散落到组织域无法区分归属（D1）
-    if (scope.ownerType === 'CLIENT' && !scope.clientId) {
-      throw err422({ code: 'INVALID_FIELD', field: 'clientId', message: '代客名单必须指定客户' });
-    }
+    // 代客(CLIENT)客户为可选项：未指定时落组织级代客总览（clientId=null），
+    // 由 listWhere 的「CLIENT 无 clientId → 组织级」规则统一览（2026-10-23 归属单选改造）
 
     // 模板联动：选中模板则把其字段快照进 columnDefs，使新建名单按模板预设字段生成列。
     // 未显式选择时，自动套用系统默认模板「简易宾客模板」。
@@ -522,6 +521,7 @@ export class GuestListService {
         clientId: scope.ownerType === 'CLIENT' ? scope.clientId : null,
         name: nm,
         columnDefs: defsSnapshot as never,
+        sourceCircleId: sourceCircleId ?? null,
       },
     });
     return { id: list.id, ownerId: list.ownerId, name: list.name, state: 'DRAFT', recordCount: 0, columnDefs: list.columnDefs };
@@ -544,6 +544,8 @@ export class GuestListService {
       ownerType: r.ownerType,
       clientId: r.clientId,
       recordCount: map.get(r.id) ?? 0,
+      // 物化来源圈（2026-10-24）：批量生成②弹窗据此把「共享圈物化名单」从自建分组剔除
+      sourceCircleId: r.sourceCircleId,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
     }));
@@ -559,6 +561,8 @@ export class GuestListService {
       ownerType: list.ownerType,
       recordCount: count,
       columnDefs: (list.columnDefs as unknown) ?? {},
+      // 物化来源圈（2026-10-24）：详情页可据此标注「物化自共享圈」
+      sourceCircleId: list.sourceCircleId,
     };
   }
 

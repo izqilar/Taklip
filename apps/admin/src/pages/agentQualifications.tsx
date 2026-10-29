@@ -14,31 +14,10 @@ import { EmptyState } from '../components/common/EmptyState';
 import { T } from '../config/theme';
 import { t } from '../i18n/t';
 import { dataProvider } from '../providers/dataProvider';
-
-const STATUS_TEXT: Record<string, string> = {
-  FIRST_PENDING: '待初审',
-  FIRST_PASSED: '待补资料',
-  FINAL_PENDING: '待终审',
-  APPROVED: '已通过',
-  REJECTED: '已驳回',
-  WITHDRAWN: '已撤回',
-};
-
-/** 提交时风险旗标（与后端 riskFlags 同键） */
-const RISK_TEXT: Record<string, string> = {
-  DUPLICATE_CERT_NO: '重复证件号',
-  MATERIAL_MISSING: '材料缺失',
-  NO_REGION: '未选区域',
-  NO_AGENT_COVERAGE: '辖区无覆盖',
-};
+import { statusLabel, riskLabel, statusTone } from '../components/qualification/terms';
 
 const statusPill = (s: string) => {
-  const tone =
-    s === 'APPROVED'
-      ? { bg: 'rgba(29,122,107,0.12)', fg: '#0f5a4e' }
-      : s === 'REJECTED'
-        ? { bg: 'rgba(192,43,51,0.12)', fg: '#8f1d24' }
-        : { bg: 'rgba(183,122,22,0.14)', fg: '#7a4d07' };
+  const tone = statusTone(s);
   return (
     <span
       style={{
@@ -52,7 +31,7 @@ const statusPill = (s: string) => {
         color: tone.fg,
       }}
     >
-      {STATUS_TEXT[s] ?? s}
+      {statusLabel(s)}
     </span>
   );
 };
@@ -359,7 +338,7 @@ export const AgentQualifications = () => {
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                   {(current.riskFlags ?? []).map((f: string) => (
                     <Tag key={f} color={f === 'MATERIAL_MISSING' ? 'red' : 'orange'}>
-                      {RISK_TEXT[f] ?? f}
+                      {riskLabel(f)}
                     </Tag>
                   ))}
                 </div>

@@ -62,6 +62,9 @@ export const PERM_DOMAINS: PermDomain[] = [
       { key: 'withdrawal:review', label: '提现审核' },
       { key: 'withdrawal:operate', label: '提现打款' },
       { key: 'finance:reconcile', label: '财务对账' },
+      // 代理商「我的钱包」权限（P2，立项方案 §4.4）
+      { key: 'wallet:own', label: '查看自有钱包' },
+      { key: 'wallet:withdraw', label: '发起提现' },
     ],
   },
   {

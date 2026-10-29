@@ -403,7 +403,7 @@
   "invitationMapping": {
     "title": "Field pairing",
     "modeVariable": "Variable view",
-    "modeElement": "Canvas pick",
+    "modeElement": "Canvas view",
     "mapToList": "Map to list column",
     "unmapped": "Unmapped",
     "noMappingAtAll": "No mapping established yet; you may skip to generate the unified layout",
@@ -422,5 +422,15 @@
     "field": "Field",
     "noPreview": "No preview",
     "noElements": "No selectable elements"
+  ,
+    "autoMatched": "Auto-matched",
+    "requiredPick": "Required, pick one",
+    "pickHintShort": "Not set",
+    "unbind": "Unbind",
+    "canvasEmpty": "No canvas to render",
+    "canvasNoBindable": "No bindable object on this page",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageOf": "Page {{current}} / {{total}}"
   }
 }

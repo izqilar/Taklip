@@ -1,5 +1,5 @@
 /**
- * 注册即入驻（/onboarding）→ 入驻申请（/user/apply）的资料传递通道。
+ * 注册即入驻（/onboarding）→ 资格申请（/user/apply）的资料传递通道。
  *
  * 背景：注册页选择「入驻服务商 / 代理商」后进入 /onboarding 填写入驻资料，提交成功即落单
  * 并跳转 /user/apply 查看进度。原实现是裸的 `navigate('/user/apply')`，**不携带任何数据**：
@@ -16,7 +16,7 @@
 export const APPLY_PREFILL_KEY = 'taklip:applyPrefill';
 
 export interface ApplyPrefill {
-  /** 刚创建的入驻申请 id（用于提示条展示「已提交」） */
+  /** 刚创建的资格申请 id（用于提示条展示「已提交」） */
   applicationId?: string | null;
   /** 入驻层次：服务商 / 代理商 */
   kind: 'provider' | 'agent';

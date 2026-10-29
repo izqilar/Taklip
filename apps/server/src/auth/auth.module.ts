@@ -5,10 +5,12 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { JWT_SECRET } from './jwt-secrets';
+import { QualificationModule } from '../qualification/qualification.module';
 
 @Module({
   imports: [
     PassportModule,
+    QualificationModule,
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: JWT_SECRET,

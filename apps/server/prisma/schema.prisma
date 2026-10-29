@@ -145,6 +145,12 @@ model User {
   isZombie   Boolean   @default(false) @map("is_zombie")
   zombieAt   DateTime? @map("zombie_at")     // 进入回收站的时间
 
+  // —— 角色降级 / 退场清算（T2）：冻结态（降级发起即冻结，阻断新业务）——
+  suspendedAt         DateTime? @map("suspended_at")        // 降级冻结时间
+  suspendedReason     String?   @map("suspended_reason")    // 冻结/降级原因码（DowngradeReason）
+  pendingRoleChangeId String?   @map("pending_role_change_id") // 关联在途降级/升级单
+  @@index([suspendedAt])
+
   // —— 贡献等级（代理商/服务商经营分级，P-tier）——
   agentTier     Int      @default(0) @map("agent_tier")    // 代理商等级 0..4（L0 见习 → L4 钻石）
   providerTier  Int      @default(0) @map("provider_tier") // 服务商等级 0..4（L0 新锐 → L4 钻石）
@@ -175,6 +181,8 @@ model User {
   qualifications  QualificationApplication[] @relation("QualificationUser")
   contracts       ProviderContract[] @relation("ProviderContractToUser")
   walletLogs      WalletLog[] @relation("WalletLogUser")
+  agentWallet      AgentWallet?    @relation("AgentWalletOwner")
+  agentWalletLogs  AgentWalletLog[] @relation("AgentWalletLogOwner")
   coupons         UserCoupon[] @relation("UserCouponUser")
   joinApplications TeamJoinApplication[] @relation("JoinApplicationUser")
 }
@@ -303,7 +311,7 @@ model Asset {
   userId      String
   url         String // 历史公开资源（背景音乐等）仍存裸 url；图库私有图改用 storageKey
   name        String?  @map("name") // 上传原始文件名（图库展示用）
-  type        String // image | video | audio
+  type        String // image | video | audio | file（file 承载流转文档类，§7.3）
   // —— 图库私有图管线（2026-10）——
   storageKey  String?  @map("storage_key") // 对象/私有键：users/{userId}/imgs/{cuid}.webp（图库图片）
   mime        String?  @map("mime")        // 真实魔数判定后的 mime
@@ -312,6 +320,9 @@ model Asset {
   derivedFrom String?  @map("derived_from") // 裁剪派生：源 assetId（非破坏原图）
   status      String   @default("ready")   @map("status") // uploading | ready | deleted
   deletedAt   DateTime? @map("deleted_at") // 软删；后台硬清后释放配额
+  // —— 流转状态机扩展（T10 / §7.3）——
+  durationMs  Int?     @map("duration_ms") // 音视频时长（ms），前端预览进度条用
+  origin      String?  @map("origin")      // gallery | flow | media：孤儿回收的安全定位依据
   size        Int
   width      Int?
   height     Int?
@@ -319,9 +330,11 @@ model Asset {
 
   user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   refs    WorkImageRef[]
+  flowAttachments FlowAttachment[]
 
   @@index([userId])
   @@index([deletedAt])
+  @@index([origin, status])
 }
 
 // 图 ↔ 作品 引用（编辑器选用图库图片时写入；crop 仅作变换参数，不破坏原图）
@@ -355,6 +368,9 @@ model TemplateOrder {
   status        String   @default("paid") // paid | refunded（支付态）
   // 履约态（用户视角「待服务 / 履约中 / 已完成 / 已退款」）
   serviceStatus String   @default("completed") @map("service_status")
+  // 代理商分账归属（下单时快照 provider.agentId）；agentIncome 为该单代理商可分账收入（分）
+  agentId      String?  @map("agent_id")
+  agentIncome  Int      @default(0) @map("agent_income")
   createdAt     DateTime @default(now())
 
   buyer    User     @relation(fields: [buyerId], references: [id])
@@ -363,6 +379,7 @@ model TemplateOrder {
   @@index([templateId])
   @@index([buyerId])
   @@index([serviceStatus])
+  @@index([agentId])
 }
 
 // 服务商钱包 / 收益
@@ -376,29 +393,33 @@ model ProviderWallet {
   updatedAt   DateTime @updatedAt
 
   provider    User          @relation(fields: [providerId], references: [id])
-  withdrawals Withdrawal[]
 }
 
-// 提现记录
+// 提现记录（P3 泛化：ownerType PROVIDER | AGENT，同一张表承载服务商与代理商提现）
 model Withdrawal {
   id          String   @id @default(cuid())
-  providerId  String
-  walletId    String
+  ownerType   String   @default("PROVIDER") @map("owner_type") // PROVIDER | AGENT
+  // ⚠️ 本表历史列名是 camelCase `providerId`（非 provider_id）—— 加 @map("provider_id")
+  // 会让 Prisma 查询 provider_id 而报 "column does not exist"，连带 /console/badges 整体 500。
+  providerId  String?  // PROVIDER 提现必填；AGENT 提现为 NULL
+  agentId     String?  @map("agent_id")    // AGENT 提现归属（纯引用，无 FK）
+  walletId    String   // 钱包行 id（ProviderWallet 或 AgentWallet 行 id，纯字符串引用）
   amount      Int      // 提现金额（分）
   currency    String   @default("CNY")
   status      String   @default("pending") // pending | paid | failed（资金闸门，仅总台可改）
-  // 辖区初审（代理商一审 → 总台终审，两级审核）。null / AGENT_PENDING = 待代理商初审
+  // 辖区初审（代理商一审 → 总台终审，两级审核）。AGENT_PENDING = 待代理商初审；
+  // 代理商自有提现（ownerType=AGENT）一审由自己发起，直接置 AGENT_PASSED 进入总台终审（U4 单级）
   reviewStage String   @default("AGENT_PENDING") // AGENT_PENDING | AGENT_PASSED | AGENT_REJECTED
   agentReviewedById String? @map("agent_reviewed_by_id")
   agentReviewedAt   DateTime? @map("agent_reviewed_at")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  provider    User          @relation(fields: [providerId], references: [id])
-  wallet      ProviderWallet @relation(fields: [walletId], references: [id])
+  provider    User?    @relation(fields: [providerId], references: [id])
 
   @@index([providerId])
-  @@index([walletId])
+  @@index([agentId])
+  @@index([ownerType])
   @@index([reviewStage])
 }
 
@@ -617,15 +638,84 @@ model QualificationApplication {
   riskFlags           String[]  @default([]) @map("risk_flags")
   // 结果通知留痕：审核回执已投递（Message scope=USER）的时间，运营端据此显示「已通知」
   notifiedAt          DateTime? @map("notified_at")
+  // —— 升级管线标准化（P0）：单号 / 落地状态 / 环节计时 ——
+  // 申请单号 QA-YYMMDD-XXXX：双端展示与检索统一用它，取代前端各自拼接
+  code                String?   @unique
+  // 资格落地状态：NONE 未进入落地 / PENDING 落地中 / DONE / FAILED
+  settleStatus        String    @default("NONE") @map("settle_status")
+  // 落地失败原因（S1–S5 首失败点），供 ADMIN 重试与排障
+  settleError         String?   @map("settle_error")
+  settledAt           DateTime? @map("settled_at")
+  // 进入**当前状态**的时间（每次流转同事务刷新），超时扫描据此计算停留时长，
+  // 避免每单都去 join transition 表取最新一条
+  stageEnteredAt      DateTime? @map("stage_entered_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
+  // —— 角色降级 / 归属（T2）：提交时角色快照（升级后用于区分历史身份）+ 被升级覆盖的冗余单标记 ——
+  applicantRoleAtSubmission String? @map("applicant_role_at_submission")
+  supersededById           String? @map("superseded_by_id")
+
   user User @relation("QualificationUser", fields: [userId], references: [id])
+  transitions QualificationTransition[]
+  stageChecks QualificationStageCheck[]
 
   @@index([userId])
   @@index([status])
   @@index([kind, status])
   @@index([certNo])
+  @@index([status, stageEnteredAt])
+  @@index([applicantRoleAtSubmission])
+}
+
+/// 入驻申请状态流转记录 —— 每次写 `status` 必须同事务落一条（不变量 I2）。
+/// 与 AuditLog 互补：AuditLog 面向管理侧操作审计，
+/// 本表面向全角色链路可视化（含系统动作与申请人动作）。
+model QualificationTransition {
+  id            String   @id @default(cuid())
+  applicationId String   @map("application_id")
+  // 起始状态；首条为 INIT
+  fromStatus    String   @map("from_status")
+  toStatus      String   @map("to_status")
+  action        String
+  actorId       String   @map("actor_id")
+  actorRole     String   @map("actor_role")
+  // 操作人展示名快照（realName / nickname），防止人员改名后历史失真
+  actorName     String?  @map("actor_name")
+  // 原因 / 审核意见 / 整改要求（驳回与打回必填）
+  reason        String?
+  // 流转**后**申请关键字段快照
+  snapshot      Json?
+  // 幂等键：同一申请 + 同一业务幂等键只产生一条记录，重复提交直接复用既有结果。
+  // 由调用方按「动作 + 业务指纹」构造（如 `FINAL_PASS:<appId>`），NULL 不参与唯一约束。
+  idempotencyKey String? @map("idempotency_key")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  application QualificationApplication @relation(fields: [applicationId], references: [id])
+
+  @@unique([applicationId, idempotencyKey])
+  @@index([applicationId, createdAt])
+  @@index([action])
+  @@index([actorId])
+  @@index([applicationId, action])
+}
+
+/// 入驻申请阶段校验结果 —— 承载「逐环节展开查看资格要求、校验结果与不满足项说明」。
+/// 静态要求定义在共享内核 STAGE_REQUIREMENTS，本表存每次关卡的实测结果。
+model QualificationStageCheck {
+  id            String   @id @default(cuid())
+  applicationId String   @map("application_id")
+  stage         String
+  itemCode      String   @map("item_code")
+  passed        Boolean
+  level         String
+  detail        String?
+  checkedAt     DateTime @default(now()) @map("checked_at")
+
+  application QualificationApplication @relation(fields: [applicationId], references: [id])
+
+  @@index([applicationId, stage])
+  @@index([applicationId, itemCode])
 }
 
 // 招商意向（代理商专有拓客）—— 辖区资源池，区别于服务商自驱动的「入驻申请」隧道
@@ -666,6 +756,45 @@ model WalletLog {
 
   @@index([userId])
   @@index([createdAt])
+}
+
+// ————————————————————————————————————————————————
+// 代理商自有钱包（可分账经营收入，与服务商 ProviderWallet 隔离）
+// 余额单位：分（与全平台一致，禁止前端做除法）
+// ————————————————————————————————————————————————
+model AgentWallet {
+  id          String   @id @default(cuid())
+  agentId     String   @unique @map("agent_id")
+  balance     Int      @default(0) // 可提现余额（分）
+  frozen      Int      @default(0) // 冻结（分）
+  totalIncome Int      @default(0) @map("total_income") // 累计分账收入（分）
+  withdrawn   Int      @default(0) // 已提现（分）
+  // ⚠️ 本表历史列名为 snake_case；缺 @map 会让 Prisma 查询驼峰列名而报 “column does not exist”
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  agent User @relation("AgentWalletOwner", fields: [agentId], references: [id])
+
+  @@map("agent_wallets")
+}
+
+// 代理商钱包流水（对账凭证，只增不改）
+// type: SETTLE_IN 分账入账 | WITHDRAW 提现 | WITHDRAW_FAIL 退票 | ADJUST 人工调账
+model AgentWalletLog {
+  id           String   @id @default(cuid())
+  agentId      String   @map("agent_id")
+  type         String // SETTLE_IN | WITHDRAW | WITHDRAW_FAIL | ADJUST
+  amount       Int // 正=入账 负=出账（分）
+  balanceAfter Int      @map("balance_after")
+  refType      String?  @map("ref_type") // TEMPLATE_ORDER | WITHDRAWAL | MANUAL
+  refId        String?  @map("ref_id")
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  agent User @relation("AgentWalletLogOwner", fields: [agentId], references: [id])
+
+  @@index([agentId])
+  @@index([createdAt])
+  @@map("agent_wallet_logs")
 }
 
 // ————————————————————————————————————————————————
@@ -813,8 +942,90 @@ model TeamJoinApplication {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  // —— T2：提交时角色快照（升级后用于区分历史身份）——
+  applicantRoleAtSubmission String? @map("applicant_role_at_submission")
+
   @@index([orgType, orgId, status])
   @@index([userId, status])
+}
+
+// ————————————————————————————————————————————————
+// 角色降级管线（T2 · DOWNGRADE）— 对称于 SETTLE 资格升级，低侵入、不动 SETTLE 表
+// 降级 = 撤销角色能力 + 退场清算（先冻结 → 选接管人 → 撤销），杜绝资产孤儿
+// ————————————————————————————————————————————————
+model RoleDowngradeApplication {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")          // 被降级账户（标量外键，避免改动 User 反向关系）
+  fromRole    String   @map("from_role")   // 降级前角色
+  targetRole  String   @map("target_role") // 目标下层角色（可为 fromRole 之下任意层级）
+  reason      String   // DowngradeReason 枚举值
+  successorId String?  @map("successor_id")     // 接管人（用户/Admin 指定）；为空时 toAdmin 必为 true
+  toAdmin     Boolean  @default(false) @map("to_admin") // true=转交 Admin 接管
+  status      String   @default("DOWNGRADE_PENDING")
+  frozenAt    DateTime? @map("frozen_at")       // 冻结生效时间（发起即冻结）
+  code        String?   @unique
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  transitions RoleDowngradeTransition[]
+  stageChecks RoleDowngradeStageCheck[]
+
+  @@index([userId, status])
+}
+
+model RoleDowngradeTransition {
+  id            String  @id @default(cuid())
+  applicationId String  @map("application_id")
+  fromStatus    String  @map("from_status")
+  toStatus      String  @map("to_status")
+  action        String
+  actorId       String  @map("actor_id")
+  actorRole     String  @map("actor_role")
+  actorName     String? @map("actor_name")
+  reason        String?
+  snapshot      Json?
+  idempotencyKey String? @map("idempotency_key")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  application RoleDowngradeApplication @relation(fields: [applicationId], references: [id])
+
+  @@unique([applicationId, idempotencyKey])
+  @@index([applicationId, createdAt])
+}
+
+model RoleDowngradeStageCheck {
+  id            String  @id @default(cuid())
+  applicationId String  @map("application_id")
+  stage         String
+  itemCode      String  @map("item_code")
+  passed        Boolean
+  level         String
+  detail        String?
+  checkedAt     DateTime @default(now()) @map("checked_at")
+
+  application RoleDowngradeApplication @relation(fields: [applicationId], references: [id])
+
+  @@index([applicationId, stage])
+}
+
+// ————————————————————————————————————————————————
+// 角色历史审计（追加式）— 升级（SETTLE APPROVED）/ 降级（DOWNGRADE APPROVED）/ 冻结（SUSPEND）均落
+// 标量字段，无反向关系
+// ————————————————————————————————————————————————
+model RoleHistory {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  action        String   // GRANT | REVOKE | UPGRADE | DOWNGRADE | SUSPEND | RESTORE
+  fromRole      String?  @map("from_role")
+  toRole        String?  @map("to_role")
+  reason        String?
+  operatorId    String?  @map("operator_id")
+  operatorRole  String?  @map("operator_role")
+  refId         String?  @map("ref_id") // 关联 QualificationApplication / RoleDowngradeApplication
+  snapshot      Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
 }
 
 // 我的客户：客户档案与精准维护触达
@@ -939,6 +1150,7 @@ model GuestList {
   clientId   String?  @map("client_id")   // 代客(CLIENT)绑定的客户；否则 null
   name       String
   columnDefs Json     @default("{}") @map("column_defs") // 列定义/变量映射配置
+  sourceCircleId String? @map("source_circle_id") // 物化来源社交圈（从圈建名单/共享圈物化）；自建为 null
   deletedAt  DateTime? @map("deleted_at") // 软删；被锁定引用时返回 IN_USE
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
@@ -947,6 +1159,7 @@ model GuestList {
 
   @@index([ownerId, deletedAt])
   @@index([orgId, clientId])
+  @@index([sourceCircleId])
 }
 
 // 名单行：单条受邀者记录。data 为字段 key → 值的映射（字段定义见 core/guest-fields.ts）。
@@ -1174,6 +1387,7 @@ model SocialCircle {
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
   members    CircleMember[]
+  shares     CircleShare[]
   activities InvitationActivity[]
 
   @@index([ownerId, ownerType])
@@ -1200,6 +1414,8 @@ model CircleMember {
   address     String?                       // 家庭住址（复用既有 address 键语义，极敏，仅圈主可见）
   extra       Json      @default("{}") @map("extra") // 无专属列的采集字段（桌号/丈夫姓名/夫人姓名/运营端自定义占位符），key→value
   isCreator   Boolean   @default(false) @map("is_creator")
+  guestVisible Boolean   @default(false) @map("guest_visible") // 共享给他人时，该成员对宾客可见（仅 circle.visibility=SHARED 生效）
+  hidden      Boolean   @default(false) @map("hidden")      // 成员隐藏（2026-10-24）：勾选后在所有下游场景不可见且不参与选择（批量生成/共享/成员端名单）；仅圈主在编辑页管理，取消隐藏即恢复
   joinSource  String    @map("join_source") // INVITE_LINK | MANUAL | RECOMMEND
   remark      String?                       // 发起人内部备注（成员端响应须滤除）
   status      String    @default("PENDING") @map("status") // PENDING | JOINED | LEFT | REJECTED
@@ -1343,4 +1559,283 @@ model RecycleItem {
   @@unique([contentType, contentId])
   @@index([ownerId, ownerType, deletedAt])
   @@index([contentType])
+}
+
+/// 社交圈共享：圈主将圈内名单共享给服务商(PROVIDER)或宾客(GUEST)，支持字段级隐私与随时取消（逻辑删除）。
+/// - PROVIDER：共享给服务商代客制作，fieldKeys 控制可见字段，服务商视角只读不可编辑/克隆，归属溯源到发起用户。
+/// - GUEST：共享给他人（circle.visibility=SHARED），memberIds 控制对宾客可见的成员子集。
+model CircleShare {
+  id        String   @id @default(cuid())
+  circleId  String   @map("circle_id")
+  shareKind String   @map("share_kind")     // PROVIDER | GUEST
+  targetId  String   @map("target_id")      // 服务商 userId（PROVIDER）或 宾客 userId（GUEST）
+  ownerId   String   @map("owner_id")       // 发起共享方（归属溯源：共享来源 = 发起用户）
+  ownerType String   @default("SELF") @map("owner_type")
+  orgId     String?  @map("org_id")
+  clientId  String?  @map("client_id")
+  fieldKeys String[] @map("field_keys")     // 共享时勾选的可见字段（隐私保护）
+  memberIds String[] @map("member_ids")     // GUEST 共享时可见成员；PROVIDER 共享可空(=全员)
+  sharedAt  DateTime @default(now()) @map("shared_at")
+  revokedAt DateTime? @map("revoked_at")     // 取消共享 = 置位（逻辑删除，可恢复）
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  circle SocialCircle @relation(fields: [circleId], references: [id], onDelete: Cascade)
+
+  @@unique([circleId, shareKind, targetId])
+  @@index([targetId, shareKind, revokedAt])
+  @@index([circleId, revokedAt])
+}
+
+/// 入驻 / 升级管线「运营配置」覆盖层（单例，id 固定 'global'）。
+/// 设计：环境变量提供基线值；本表仅存**显式覆盖**，缺行即回落环境变量，
+/// 因此生产未配置时行为与纯环境变量一致（低风险）。
+/// 覆盖字段限定为 SLA / 超时扫描 / 催办家族，不把全部配置塞进 DB。
+model QualificationOperationalConfig {
+  id                  String   @id @default("global")
+  slaFirstReviewHours Int      @map("sla_first_review_hours") // 一审 SLA（小时），0 = 不设
+  slaFinalReviewHours Int      @map("sla_final_review_hours") // 终审 SLA（小时）
+  scanEnabled         Boolean  @map("scan_enabled")           // 超时扫描开关
+  scanIntervalMs      Int      @map("scan_interval_ms")       // 扫描周期（毫秒）
+  scanPageSize        Int      @map("scan_page_size")         // 单页扫描条数
+  escalateToAdmin     Boolean  @map("escalate_to_admin")      // 超时是否升级总台
+  remindCooldownHours Int      @map("remind_cooldown_hours")  // 催办冷却（小时）
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  updatedBy           String?  @map("updated_by")
+
+  @@map("qualification_operational_config")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 多层角色交互流转状态机（T09 —— docs/多层角色交互流转状态机-标准化开发文档.md §8）
+//
+// 定位（§1.3）：本组表是**编排留痕层**，不是领域真相。
+//   · Template.status / ProviderContract.signStage / RecruitLead.stage 仍是各自领域唯一真相；
+//   · 这里只记录「谁在何时以何理由把什么推到了哪一步」的全量历史；
+//   · 二者由 §17.2 同事务双写保持一致，漂移经 §17.3 对账告警发现。
+//
+// 不可变性（§8.7）：FlowTransition / FlowSignRecord / FlowAttachment 均 append-only，
+//   不提供任何 UPDATE / DELETE 路由；纠正靠新增补偿流转。FlowTicket.status / version
+//   仅由 FlowPipelineService.transition() 写入，控制器禁止直连 update。
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum FlowKind {
+  TEMPLATE_APPROVAL
+  BUSINESS_DEVELOPMENT
+  ROLE_UPGRADE
+  CONTRACT_SIGNING
+  AGREEMENT_SUPPLEMENT
+  QUALIFICATION_UPLOAD
+}
+
+enum FlowStatus {
+  DRAFT
+  PENDING
+  IN_REVIEW
+  SUPPLEMENT_REQUIRED
+  SUPPLEMENTING
+  APPROVED
+  REJECTED
+  SIGNING
+  SIGNED
+  COMPLETED
+  WITHDRAWN
+  VOIDED
+  CLOSED
+}
+
+enum FlowAction {
+  CREATE
+  EDIT
+  SUBMIT
+  REASSIGN
+  CLAIM
+  REQUEST_SUPPLEMENT
+  SUBMIT_SUPPLEMENT
+  RESUME_REVIEW
+  APPROVE
+  REJECT
+  WITHDRAW
+  START_SIGNING
+  SIGN
+  DECLINE_SIGN
+  COMPLETE
+  EXPIRE
+  VOID
+  CLOSE
+  REOPEN
+}
+
+enum FlowAttachmentCategory {
+  FILE
+  IMAGE
+  AUDIO
+  VIDEO
+}
+
+enum FlowSeat {
+  INITIATOR
+  COUNTERPART
+  OBSERVER
+  SIGNATORY
+}
+
+/// 流转工单（聚合根）。*(kind, status, stageEnteredAt)* 组合索引对齐 SLA 扫描谓词（§8.5）。
+model FlowTicket {
+  id              String     @id @default(cuid())
+  code            String     @unique @map("code") // FL-YYMMDD-BASE32(6)，见 §9.4
+  kind            FlowKind   @map("kind")
+  status          FlowStatus @default(DRAFT) @map("status")
+  defVersion      Int        @default(1) @map("def_version") // 建单时钉住的状态机定义版本（§5.5）
+  version         Int        @default(1) @map("version") // 乐观并发版本号，每次 transition +1
+  title           String     @map("title")
+  summary         String?    @map("summary")
+  initiatorId     String     @map("initiator_id")
+  initiatorRole   Role       @map("initiator_role")
+  counterpartRole Role?      @map("counterpart_role")
+  handlerId       String?    @map("handler_id") // 当前处理人（REASSIGN 可改）
+  regionPath      String?    @map("region_path")
+  priority        Int        @default(0) @map("priority")
+  reviewRound     Int        @default(0) @map("review_round") // 复审轮次，参与幂等键（§9.3）
+  signCursor      Int        @default(0) @map("sign_cursor") // 待签署位游标，参与 SIGN 乐观谓词
+  // 领域对象绑定（§1.3 双写真相）
+  bizDomain       String?    @map("biz_domain") // template | provider_contract | recruit_lead | qualification
+  bizId           String?    @map("biz_id")
+  riskFlags       String[]   @default([]) @map("risk_flags") // NO_AGENT_COVERAGE 等
+  stageEnteredAt  DateTime   @default(now()) @map("stage_entered_at")
+  expiresAt       DateTime?  @map("expires_at") // EXPIRE 扫描依据；null = 不设期限
+  closedReason    String?    @map("closed_reason") // EXPIRED | ADMIN_CLOSED | ...
+  remindedAt      DateTime?  @map("reminded_at") // 上次催办时间（§14.1 冷却判定，T18）
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  transitions  FlowTransition[]
+  attachments  FlowAttachment[]
+  participants FlowParticipant[]
+  signRecords  FlowSignRecord[]
+
+  @@unique([bizDomain, bizId, kind]) // 同一领域对象同 kind 仅一条编排单（NULL 组合不生效，见 §8.2 注）
+  @@index([kind, status, stageEnteredAt])
+  @@index([status, stageEnteredAt])
+  @@index([handlerId, status])
+  @@index([initiatorId, status])
+  @@index([counterpartRole, status])
+  @@index([regionPath])
+  @@index([expiresAt])
+  @@map("flow_tickets")
+}
+
+/// 流转留痕（append-only）。snapshot 为**转移完成后**的工单关键字段（§8.6）。
+model FlowTransition {
+  id              String     @id @default(cuid())
+  ticketId        String     @map("ticket_id")
+  seq             Int        @map("seq") // 单据内严格自增，保证回放有序
+  fromStatus      FlowStatus @map("from_status")
+  toStatus        FlowStatus @map("to_status")
+  action          FlowAction @map("action")
+  actorId         String     @map("actor_id")
+  actorRole       Role       @map("actor_role")
+  actorRegionPath String?    @map("actor_region_path")
+  reason          String?    @map("reason")
+  reasonCode      String?    @map("reason_code") // MATERIAL_MISSING / CONTENT_INCORRECT / ...
+  attachmentIds   String[]   @default([]) @map("attachment_ids") // 本次绑定 Asset id 快照
+  snapshot        Json       @map("snapshot")
+  idempotencyKey  String     @map("idempotency_key")
+  notifyStatus    String?    @map("notify_status") // SENT | FAILED | PENDING
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  ticket      FlowTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  attachments FlowAttachment[]
+
+  @@unique([ticketId, idempotencyKey])
+  @@unique([ticketId, seq])
+  @@index([ticketId, createdAt])
+  @@map("flow_transitions")
+}
+
+/// 流转附件：仅存流转语义，存储真值委托 Asset（§7.3 修 S3，避免配额与软删双轨）。
+model FlowAttachment {
+  id           String                 @id @default(cuid())
+  ticketId     String                 @map("ticket_id")
+  transitionId String?                @map("transition_id")
+  assetId      String                 @map("asset_id")
+  ownerId      String                 @map("owner_id")
+  ownerRole    Role                   @map("owner_role")
+  category     FlowAttachmentCategory @map("category")
+  label        String?                @map("label") // 材料名目（如「营业执照」）
+  createdAt    DateTime               @default(now()) @map("created_at")
+
+  ticket     FlowTicket      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  transition FlowTransition? @relation(fields: [transitionId], references: [id], onDelete: SetNull)
+  asset      Asset           @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId])
+  @@index([transitionId])
+  @@index([assetId])
+  @@map("flow_attachments")
+}
+
+/// 参与方席位（§2 术语表 / §10.3）。signOrder 非空即为签署方，1 起升序。
+model FlowParticipant {
+  id        String   @id @default(cuid())
+  ticketId  String   @map("ticket_id")
+  userId    String   @map("user_id")
+  role      Role     @map("role")
+  seat      FlowSeat @map("seat")
+  signOrder Int?     @map("sign_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket FlowTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, userId])
+  @@index([userId])
+  @@index([ticketId, signOrder])
+  @@map("flow_participants")
+}
+
+/// 签署证据（append-only）。contentHash 为「要约快照」sha256，防事后篡改（§8.4）。
+model FlowSignRecord {
+  id           String   @id @default(cuid())
+  ticketId     String   @map("ticket_id")
+  transitionId String   @map("transition_id")
+  signerId     String   @map("signer_id")
+  signerRole   Role     @map("signer_role")
+  order        Int      @map("order")
+  contentHash  String   @map("content_hash")
+  assetId      String?  @map("asset_id") // 当时签署的合同终稿 Asset
+  signedAt     DateTime @default(now()) @map("signed_at")
+  method       String   @default("PLATFORM_CONFIRM") @map("method")
+  ip           String?  @map("ip")
+  userAgent    String?  @map("user_agent")
+
+  ticket FlowTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, signerId]) // 同人在同一单只签一次（DB 兜底，§9.5 L3）
+  @@index([ticketId, order])
+  @@map("flow_sign_records")
+}
+
+/// 流转模块运营配置单例（T26 —— 文档 §12 / §17.2）。
+/// 仅存**运行期可调**的覆盖项；缺行时回落环境变量基线（见 flow.config.ts）。
+/// 拒绝把 SLA 之外的“开关/上限”都塞进 DB——那样会让配置漂移且难以回滚。
+model FlowOperationalConfig {
+  id                   String  @id @default("global")
+  scanEnabled          Boolean @default(true)                 @map("scan_enabled")
+  scanIntervalMs       Int     @default(300000)              @map("scan_interval_ms")
+  scanPageSize         Int     @default(200)                 @map("scan_page_size")
+  scanMaxActionsPerRun Int     @default(200)                 @map("scan_max_actions_per_run")
+  expireScanEnabled    Boolean @default(true)                @map("expire_scan_enabled")
+  escalateToAdmin      Boolean @default(true)                @map("escalate_to_admin")
+  remindCooldownHours  Int     @default(24)                  @map("remind_cooldown_hours")
+  orphanTtlHours       Int     @default(24)                 @map("orphan_ttl_hours")
+  defaultPageSize      Int     @default(20)                  @map("default_page_size")
+  maxPageSize          Int     @default(100)                 @map("max_page_size")
+  maxBatchReview       Int     @default(100)                 @map("max_batch_review")
+  notifyStrict         Boolean @default(false)               @map("notify_strict")
+  /// 各 kind/状态 SLA 覆盖：{ [kind]: { [status]: hours } }，0 = 关闭 SLA（文档 §9.8）
+  slaOverrides         Json?   @map("sla_overrides")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  updatedBy            String? @map("updated_by")
+
+  @@map("flow_operational_config")
 }

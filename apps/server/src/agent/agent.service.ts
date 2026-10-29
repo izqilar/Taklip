@@ -13,6 +13,7 @@ import {
   UpdateAgentRegionDto,
 } from './dto/agent.dto';
 import type { Prisma } from '../../prisma/prisma-client';
+import { invalidateAgentResolution } from '../qualification/agent-resolution.cache';
 
 const SALT_ROUNDS = 10;
 
@@ -139,6 +140,8 @@ export class AgentService {
       },
       select: agentSelect,
     });
+    // 新代理商进入「ACTIVE 代理商」集合，失效归属解析缓存
+    invalidateAgentResolution();
     const withPath = await this.enrichNamePath(agent);
     return this.enrichMetrics(withPath);
   }
@@ -157,6 +160,8 @@ export class AgentService {
       data: { regionId: region.id, regionPath: region.regionPath },
       select: agentSelect,
     });
+    // 代理商辖区变更会改变归属解析结果，失效缓存
+    invalidateAgentResolution();
     const withPath = await this.enrichNamePath(updated);
     return this.enrichMetrics(withPath);
   }

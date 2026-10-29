@@ -4,6 +4,7 @@ import {
   Delete,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
   NotFoundException,
   Get,
   Param,
@@ -25,6 +26,9 @@ import { StaffService } from './staff.service';
 import { CreateStaffDto, UpdateStaffDto } from './dto/staff.dto';
 import { TemplateService } from '../template/template.service';
 import { PublishService } from '../publish/publish.service';
+import { QualificationPipelineService } from '../qualification/qualification-pipeline.service';
+import type { StageCheckInput } from '../qualification/qualification-pipeline.service';
+import { qualificationConfig as qualificationCfg } from '../qualification/qualification.config';
 
 type ReqUser = Express.Request & { user: JwtUser };
 
@@ -75,7 +79,16 @@ export class AgentConsoleController {
     private readonly staff: StaffService,
     private readonly template: TemplateService,
     private readonly publish: PublishService,
+    private readonly qualificationPipeline: QualificationPipelineService,
   ) {}
+
+  /** 把 JWT 用户转成管线操作人（含展示名快照） */
+  private toActor(user: JwtUser): { id: string; role: 'USER' | 'AGENT' | 'ADMIN'; name: string | null } {
+    const role = (['ADMIN', 'AGENT'] as string[]).includes(String(user.role))
+      ? (String(user.role) as 'ADMIN' | 'AGENT')
+      : 'USER';
+    return { id: user.id, role, name: user.realName || user.nickname || null };
+  }
 
   /** 辖区前缀匹配条件；ADMIN（无 regionPath）返回 undefined → 全量 */
   private regionPrefix(user: JwtUser): { startsWith: string } | undefined {
@@ -415,7 +428,7 @@ export class AgentConsoleController {
     return this.staff.rolePool('AGENT');
   }
 
-  /* ───────── 加入申请队列（用户「入驻申请」JOIN 隧道 · 拥有者审批台）─────────
+  /* ───────── 加入申请队列（用户「资格申请」JOIN 隧道 · 拥有者审批台）─────────
    * 与服务商侧完全对齐：申请人始终是普通用户，接收后成为本代理商团队成员。
    */
 
@@ -528,6 +541,216 @@ export class AgentConsoleController {
     };
   }
 
+  /** 代理商「我的钱包」：自有可分账资金概览（SELF，仅本人，不得被辖区他人看到，R5） */
+  @Get('wallet-own')
+  @Roles('AGENT')
+  @UseGuards(RolesGuard)
+  async walletOwn(@Req() req: ReqUser) {
+    const agentId = req.user.id; // SELF 收敛
+    const wallet = await this.prisma.agentWallet.findUnique({ where: { agentId } });
+    const logCount = await this.prisma.agentWalletLog.count({ where: { agentId } });
+    const fee = await this.loadAgentFeeConfig();
+    return {
+      balanceCents: wallet?.balance ?? 0,
+      frozenCents: wallet?.frozen ?? 0,
+      totalIncomeCents: wallet?.totalIncome ?? 0,
+      withdrawnCents: wallet?.withdrawn ?? 0,
+      logCount,
+      agentRate: fee.agentRate,
+      minWithdrawCents: fee.minWithdrawCents,
+    };
+  }
+
+  /** 自有流水，分页 + type 过滤（SETTLE_IN/WITHDRAW/WITHDRAW_FAIL/ADJUST） */
+  @Get('wallet-own/logs')
+  @Roles('AGENT')
+  @UseGuards(RolesGuard)
+  async walletOwnLogs(
+    @Req() req: ReqUser,
+    @Query('type') type?: string,
+    @Query('page') page?: string,
+    @Query('take') take?: string,
+  ) {
+    const agentId = req.user.id;
+    const takeN = Math.min(Number(take) || 20, 100);
+    const pageN = Math.max(Number(page) || 1, 1);
+    const skipN = (pageN - 1) * takeN;
+    const where = { agentId, ...(type ? { type } : {}) };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.agentWalletLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: skipN,
+        take: takeN,
+      }),
+      this.prisma.agentWalletLog.count({ where }),
+    ]);
+    return { items, total, page: pageN, take: takeN };
+  }
+
+  /**
+   * 结算单（落地 settlePeriod）：把代理商 SETTLE_IN 入账流水按结算周期聚合成结算单。
+   * 只读聚合，不触碰资金；随 PlatformFeeConfig.settlePeriod 切换 MONTH/HALF_MONTH/WEEK。
+   */
+  @Get('wallet-own/settlements')
+  @Roles('AGENT')
+  @UseGuards(RolesGuard)
+  async walletOwnSettlements(@Req() req: ReqUser) {
+    const agentId = req.user.id;
+    const { settlePeriod } = await this.loadSettleConfig();
+    const period = settlePeriod || 'MONTH';
+    const logs = await this.prisma.agentWalletLog.findMany({
+      where: { agentId, type: 'SETTLE_IN' },
+      orderBy: { createdAt: 'asc' },
+      select: { amount: true, createdAt: true },
+    });
+    const buckets = new Map<string, { grossCents: number; count: number; start: Date; end: Date }>();
+    for (const log of logs) {
+      const { key, start, end } = this.settlementBucket(log.createdAt, period);
+      const b = buckets.get(key) ?? { grossCents: 0, count: 0, start, end };
+      b.grossCents += log.amount;
+      b.count += 1;
+      buckets.set(key, b);
+    }
+    const now = new Date();
+    const items = Array.from(buckets.entries())
+      .map(([key, b]) => ({
+        period: key,
+        periodType: period,
+        grossCents: b.grossCents,
+        count: b.count,
+        startAt: b.start,
+        endAt: b.end,
+        status: b.end < now ? 'SETTLED' : 'OPEN',
+      }))
+      .sort((a, b) => (a.startAt < b.startAt ? 1 : -1));
+    return { items, periodType: period };
+  }
+
+  /**
+   * 发起提现申请。
+   * 校验最低门槛与余额，冻结对应额度并写 WITHDRAW 流水。
+   * P3 开关 FEATURE_AGENT_WITHDRAW（默认关）：开启后同步写入 Withdrawal 表
+   * （ownerType=AGENT，reviewStage=AGENT_PASSED 直接进入总台终审，U4 单级），
+   * 关闭时维持 P2 行为（仅冻结 + 流水占位，不入审）。
+   */
+  @Post('wallet-own/withdraw')
+  @Roles('AGENT')
+  @UseGuards(RolesGuard)
+  async walletOwnWithdraw(@Req() req: ReqUser, @Body() body: { amount?: number }) {
+    const agentId = req.user.id;
+    const amount = Math.round(Number(body?.amount));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new BadRequestException('提现金额无效');
+    }
+    const fee = await this.loadAgentFeeConfig();
+    if (fee.minWithdrawCents > 0 && amount < fee.minWithdrawCents) {
+      throw new BadRequestException(`提现金额低于最低门槛 ${fee.minWithdrawCents} 分`);
+    }
+    const withdrawEnabled =
+      process.env.FEATURE_AGENT_WITHDRAW === '1' ||
+      process.env.FEATURE_AGENT_WITHDRAW === 'true';
+    const result = await this.prisma.$transaction(async (tx) => {
+      const wallet = await tx.agentWallet.findUnique({ where: { agentId } });
+      const balance = wallet?.balance ?? 0;
+      if (balance < amount) {
+        throw new BadRequestException('余额不足');
+      }
+      const updated = await tx.agentWallet.update({
+        where: { agentId },
+        data: {
+          balance: { decrement: amount },
+          frozen: { increment: amount },
+        },
+      });
+      // P3：写 Withdrawal（ownerType=AGENT），待总台终审放款
+      let withdrawalId: string | null = null;
+      if (withdrawEnabled) {
+        const wd = await tx.withdrawal.create({
+          data: {
+            ownerType: 'AGENT',
+            agentId,
+            walletId: wallet!.id,
+            amount,
+            currency: 'CNY',
+            status: 'pending',
+            reviewStage: 'AGENT_PASSED', // 自有提现一审由自己发起，直接进总台终审（U4 单级）
+          },
+        });
+        withdrawalId = wd.id;
+      }
+      const log = await tx.agentWalletLog.create({
+        data: {
+          agentId,
+          type: 'WITHDRAW',
+          amount: -amount,
+          balanceAfter: updated.balance,
+          refType: 'WITHDRAWAL',
+          refId: withdrawalId,
+          note: withdrawEnabled ? '提现申请（已入 Withdrawal，待总台终审）' : 'P2 提现申请（冻结，待 P3 终审放款）',
+        },
+      });
+      return { balanceAfter: updated.balance, frozen: updated.frozen, logId: log.id, withdrawalId };
+    });
+    return result;
+  }
+
+  /** 读取代理商钱包相关配置（PlatformFeeConfig 单例，带兜底） */
+  private async loadAgentFeeConfig(): Promise<{
+    agentRate: number;
+    minWithdrawCents: number;
+  }> {
+    try {
+      const cfg = await this.prisma.platformFeeConfig.findUnique({
+        where: { id: 'default' },
+      });
+      if (cfg) {
+        return { agentRate: cfg.agentRate, minWithdrawCents: cfg.minWithdrawCents };
+      }
+    } catch {
+      // 配置表缺失时安全回落
+    }
+    return { agentRate: 0, minWithdrawCents: 0 };
+  }
+
+  /** 读取结算周期配置（PlatformFeeConfig 单例，带兜底 MONTH） */
+  private async loadSettleConfig(): Promise<{ settlePeriod: string }> {
+    try {
+      const cfg = await this.prisma.platformFeeConfig.findUnique({ where: { id: 'default' } });
+      if (cfg) return { settlePeriod: cfg.settlePeriod || 'MONTH' };
+    } catch {
+      // 配置表缺失时安全回落
+    }
+    return { settlePeriod: 'MONTH' };
+  }
+
+  /** 按结算周期把时间戳归入周期桶，返回桶 key 与 [start, end) 边界（UTC） */
+  private settlementBucket(d: Date, period: string): { key: string; start: Date; end: Date } {
+    const dt = new Date(d);
+    const y = dt.getUTCFullYear();
+    const m = dt.getUTCMonth();
+    if (period === 'WEEK') {
+      const day = dt.getUTCDay(); // 0=Sun..6=Sat
+      const diffToMon = (day + 6) % 7;
+      const start = new Date(Date.UTC(y, m, dt.getUTCDate() - diffToMon, 0, 0, 0));
+      const end = new Date(Date.UTC(y, m, dt.getUTCDate() - diffToMon + 7, 0, 0, 0));
+      const wk = Math.ceil((dt.getUTCDate() - diffToMon) / 7);
+      return { key: `${y}-W${wk}`, start, end };
+    }
+    if (period === 'HALF_MONTH') {
+      const half = dt.getUTCDate() <= 15 ? 1 : 2;
+      const startDay = half === 1 ? 1 : 16;
+      const endDay = half === 1 ? 15 : new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      const start = new Date(Date.UTC(y, m, startDay, 0, 0, 0));
+      const end = new Date(Date.UTC(y, m, endDay, 0, 0, 0));
+      return { key: `${y}-${String(m + 1).padStart(2, '0')}-H${half}`, start, end };
+    }
+    // 默认 MONTH
+    const start = new Date(Date.UTC(y, m, 1, 0, 0, 0));
+    const end = new Date(Date.UTC(y, m + 1, 0, 0, 0, 0));
+    return { key: `${y}-${String(m + 1).padStart(2, '0')}`, start, end };
+  }
+
   /* ══════════════════ 辖区业务申请（入驻审批 · 代理一审） ══════════════════
    * 用户「入驻」资格升级隧道：FIRST_PENDING（待初审）→ FIRST_PASSED（待补资料）
    * → FINAL_PENDING（待终审）→ APPROVED（变更平台身份）。
@@ -535,7 +758,7 @@ export class AgentConsoleController {
    * 身份变更（role 落地）仅总台 ADMIN 终审（final）环节执行。辖区按申请 regionPath 收敛。
    */
 
-  /** 辖区入驻申请队列（只读，regionPath 前缀收敛） */
+  /** 辖区资格申请队列（只读，regionPath 前缀收敛） */
   @Get('qualifications')
   @Roles('AGENT', 'ADMIN')
   @UseGuards(RolesGuard)
@@ -551,8 +774,12 @@ export class AgentConsoleController {
     const rp = scope.regionPath ? { startsWith: scope.regionPath } : undefined;
     if (req.user.role === 'AGENT' && !scope.regionPath) return { items: [], total: 0 };
     const where: any = rp ? { regionPath: rp } : {};
-    // 默认隐藏已撤回申请（软删除语义）；显式传 status 时按传入值过滤
-    where.status = status ? status : { not: 'WITHDRAWN' };
+    // 显式传 status 时按传入值过滤；不再无条件排除 WITHDRAWN —— 交由下方可见性条件统一裁决，
+    // 否则「上层已审理过、后被撤回」的单会被顶层 status 过滤一并误杀，审批留痕随之上层不可见。
+    if (status) where.status = status;
+    // 撤回后上层不可见：仅隐藏「从未被上层审理过就被申请人撤回」的单；
+    // 上层曾作出裁定（通过 / 驳回 / 打回）的单即便最终撤回，仍保留可见以留存审批留痕。
+    where.AND = [this.qualificationPipeline.upperVisibleWhere()];
     // 入驻层次过滤（provider / agent）。不设默认值，避免 ADMIN 经此端点视察时漏看某一类，
     // 由前端按需传 kind（代理商一审队列默认传 provider）。
     if (kind) where.kind = kind;
@@ -562,13 +789,25 @@ export class AgentConsoleController {
       this.prisma.qualificationApplication.findMany({
         where,
         skip: (p - 1) * ps,
-        take: ps,
+        take: Math.min(ps, qualificationCfg.maxPageSize),
         orderBy: { createdAt: 'desc' },
         include: { user: { select: { id: true, nickname: true, realName: true, phone: true, role: true } } },
       }),
       this.prisma.qualificationApplication.count({ where }),
     ]);
-    return { items, total, page: p, pageSize: ps };
+    // 轻量装配：只补单号与进度（纯计算，不查流转记录），保证与总台/申请端口径一致
+    const enriched = await Promise.all(
+      items.map(async (it) => {
+        const { user, ...rest } = it as typeof it & { user?: unknown };
+        const assembled = await this.qualificationPipeline.assemble(rest, {
+          includeTransitions: false,
+          includeStageChecks: false,
+          persistCode: false,
+        });
+        return { ...assembled, user };
+      }),
+    );
+    return { items: enriched, total, page: p, pageSize: ps };
   }
 
   /** 代理一审（仅 FIRST_PENDING → FIRST_PASSED / REJECTED；不落地身份变更） */
@@ -593,34 +832,91 @@ export class AgentConsoleController {
       throw new ForbiddenException('代理商未配置辖区');
     }
     if (app.status !== 'FIRST_PENDING') {
+      // 已一审通过 / 已终审：属「状态已变更」，用 409 让前端刷新（幂等语义），
+      // 与并发场景的 409 同口径；其余非法状态沿用原 400 文案，不破坏既有前端提示。
+      if (['FIRST_PASSED', 'FINAL_PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'].includes(app.status)) {
+        throw new ConflictException('申请状态已变更，请刷新后重试');
+      }
       throw new BadRequestException('当前状态不可初审（仅待初审可代理一审）');
     }
     const note = (body.note ?? '').toString().trim() || null;
     // 驳回原因必填：与总台终审同口径，避免用户无从整改
     if (!body.pass && !note) throw new BadRequestException('请填写驳回原因');
+    if (note && note.length > qualificationCfg.maxNoteLength) {
+      throw new BadRequestException(`审核意见不得超过 ${qualificationCfg.maxNoteLength} 字`);
+    }
     const status = body.pass ? 'FIRST_PASSED' : 'REJECTED';
-    const updated = await this.prisma.qualificationApplication.update({
-      where: { id },
-      data: {
-        status,
-        reviewNote: note,
-        firstReviewedById: req.user.id,
-        firstReviewedAt: new Date(),
+    const action = body.pass ? 'FIRST_REVIEW_PASS' : 'FIRST_REVIEW_REJECT';
+    const actor = this.toActor(req.user);
+
+    // 一审关的逐项校验结果（双端可展开查看「资格要求 / 校验结果 / 不满足项」）
+    const mat = this.qualificationPipeline.checkMaterials(app);
+    const stageChecks: StageCheckInput[] = [
+      {
+        stage: 'FIRST_REVIEW',
+        itemCode: 'FR_MATERIALS',
+        passed: mat.complete,
+        level: 'HIGH',
+        detail: mat.complete ? '六项资质材料齐全' : `材料缺失：${mat.missing.join('、')}`,
       },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: req.user.id,
-        action: 'AGENT_QUALIFICATION_FIRST_REVIEW',
-        targetType: 'QUALIFICATION_APPLICATION',
-        targetId: id,
-        reason: note,
-        after: { status },
+      {
+        stage: 'FIRST_REVIEW',
+        itemCode: 'FR_REGION',
+        passed: !!app.regionPath && (!rp || app.regionPath.startsWith(rp)),
+        level: 'HIGH',
+        detail: app.regionPath ? `区域 ${app.regionPath} 在审方辖区内` : '区域缺失',
       },
+      {
+        stage: 'FIRST_REVIEW',
+        itemCode: 'FR_CERT',
+        passed: true,
+        level: 'HIGH',
+        detail: app.certNo ? '证件号已由提交阶段唯一性预检覆盖' : '未填写证件号，待补料阶段复核',
+      },
+    ];
+
+    // 走管线：条件更新防并发 + 同事务留痕 + 幂等键（重复点击安全）
+    // 幂等键随「重提」轮次自增：被驳回/撤回后重提会进入新一轮一审，旧一审幂等键不可跨轮复用，
+    // 否则重提后的再次驳回会被静默丢弃（状态机卡死，违背「驳回→重提→再驳回」闭环）。
+    const reviewCycle = await this.prisma.qualificationTransition.count({
+      where: { applicationId: id, action: 'RESUBMIT' },
     });
-    // 一审结果通知（此前 note 只进审计、申请人收不到任何回执）
-    await this.notifyQualificationResult(req.user, app, status, note);
-    return updated;
+    const outcome = await this.qualificationPipeline.transition({
+      applicationId: id,
+      action,
+      actor,
+      reason: note,
+      expectStatus: ['FIRST_PENDING'],
+      toStatus: status,
+      data: { reviewNote: note, firstReviewedById: req.user.id, firstReviewedAt: new Date() },
+      stageChecks,
+      idempotencyKey: `${action}:${id}:c${reviewCycle}`,
+    });
+    await this.prisma.auditLog
+      .create({
+        data: {
+          actorId: req.user.id,
+          action: 'AGENT_QUALIFICATION_FIRST_REVIEW',
+          targetType: 'QUALIFICATION_APPLICATION',
+          targetId: id,
+          reason: note,
+          after: { status },
+        },
+      })
+      .catch((e: any) => console.error(`[qualification] 一审审计留痕失败 app=${id}: ${e?.message}`));
+    // 一审结果通知
+    await this.notifyQualificationResult(req.user, app, status, note).catch((e: any) =>
+      console.error(`[qualification] 一审回执投递失败 app=${id}: ${e?.message}`),
+    );
+    // 一审已处理 → 消解「一审待办」
+    await this.prisma.message
+      .deleteMany({ where: { bizType: 'QUALIFICATION_FIRST', bizId: id } })
+      .catch(() => undefined);
+    const updated = await this.prisma.qualificationApplication.findUnique({ where: { id } });
+    return {
+      ...(await this.qualificationPipeline.assemble(updated!, { includeStageChecks: true })),
+      duplicated: outcome.duplicated,
+    };
   }
 
   /** 入驻一审回执：MessageScope=USER 定向投递，与总台终审回执同口径 */
@@ -636,12 +932,12 @@ export class AgentConsoleController {
       status === 'FIRST_PASSED'
         ? {
             title: `${layer}入驻资格初审通过（${code}）`,
-            content: '您的入驻申请已通过辖区代理商初审，请补充完整资料后进入管理总台终审。',
+            content: '您的资格申请已通过辖区代理商初审，请补充完整资料后进入管理总台终审。',
           }
         : status === 'REJECTED'
           ? {
               title: `${layer}入驻资格初审未通过（${code}）`,
-              content: note ? `未通过原因：${note}。请修改后重新提交。` : '您的入驻申请未通过初审，请修改后重新提交。',
+              content: note ? `未通过原因：${note}。请修改后重新提交。` : '您的资格申请未通过初审，请修改后重新提交。',
             }
           : null;
     if (!payload) return;
@@ -716,6 +1012,8 @@ export class AgentConsoleController {
     const rp = scope.regionPath ? { startsWith: scope.regionPath } : undefined;
     if (req.user.role === 'AGENT' && !scope.regionPath) return { items: [], total: 0 };
     const where: any = rp ? { provider: { regionPath: rp } } : {};
+    // 仅辖区服务商提现进入代理一审；代理商自有提现（ownerType=AGENT）走总台终审，不在此队列（U4）
+    where.ownerType = 'PROVIDER';
     if (status) where.status = status;
     if (reviewStage) where.reviewStage = reviewStage;
     const p = page ? Number(page) : 1;
@@ -728,12 +1026,24 @@ export class AgentConsoleController {
         orderBy: { createdAt: 'desc' },
         include: {
           provider: { select: { id: true, nickname: true, phone: true, regionPath: true } },
-          wallet: { select: { id: true, balance: true } },
         },
       }),
       this.prisma.withdrawal.count({ where }),
     ]);
-    return { items, total, page: p, pageSize: ps };
+    // walletId 为纯字符串引用（不再走 wallet 关系）；此处补查服务商钱包余额供前端展示
+    const providerIds = items.map((it: any) => it.providerId).filter(Boolean);
+    const wallets = providerIds.length
+      ? await this.prisma.providerWallet.findMany({
+          where: { providerId: { in: providerIds } },
+          select: { providerId: true, balance: true },
+        })
+      : [];
+    const walletMap = new Map(wallets.map((w: any) => [w.providerId, w.balance]));
+    const itemsWithWallet = items.map((it: any) => ({
+      ...it,
+      walletBalanceCents: walletMap.get(it.providerId) ?? 0,
+    }));
+    return { items: itemsWithWallet, total, page: p, pageSize: ps };
   }
 
   /** 代理一审标记（仅 pending + AGENT_PENDING 可标记；不动资金） */
@@ -781,7 +1091,7 @@ export class AgentConsoleController {
   }
 
   /* ══════════════════ 招商拓展（代理商专有 · 招商意向池） ══════════════════
-   * 区别于服务商自驱动的「入驻申请」隧道：招商意向由代理商主动拓客登记，辖区隔离。
+   * 区别于服务商自驱动的「资格申请」隧道：招商意向由代理商主动拓客登记，辖区隔离。
    */
 
   /** 辖区招商意向列表（regionPath 前缀收敛） */
@@ -880,7 +1190,7 @@ export class AgentConsoleController {
   /**
    * 招商意向 → 入驻邀请（方案 §3.4 / §7-9）。
    *
-   * 设计取舍：**不代客提交入驻申请**。意向主体此时通常尚未注册、也没有资质材料，
+   * 设计取舍：**不代客提交资格申请**。意向主体此时通常尚未注册、也没有资质材料，
    * 由代理商代填既无法提供真实材料（材料已强制必填），也会让代理商既招揽又自审
    * （第一闸口形同虚设）。因此本端点只做两件事：意向置 WON + 产出带手机号预填的
    * 入驻邀请链接，由意向主体本人完成注册与资料提交，走标准两段审。
@@ -942,6 +1252,18 @@ export class AgentConsoleController {
     const scope = await this.resolveAgentScope(req, subject);
     const rp = scope.regionPath;
     if (!Array.isArray(body.ids) || !body.ids.length) throw new BadRequestException('请选择至少一条记录');
+    if (body.ids.length > qualificationCfg.maxBatchReview) {
+      throw new BadRequestException(`单批最多处理 ${qualificationCfg.maxBatchReview} 条`);
+    }
+    const note = (body.note ?? '').toString().trim() || null;
+    // 批量驳回同样要求原因必填（现状缺陷：批量路径完全没校验，可凭空驳回一片申请）
+    if (!body.pass && !note) throw new BadRequestException('请填写驳回原因');
+    if (note && note.length > qualificationCfg.maxNoteLength) {
+      throw new BadRequestException(`审核意见不得超过 ${qualificationCfg.maxNoteLength} 字`);
+    }
+    const actor = this.toActor(req.user);
+    const action = body.pass ? 'FIRST_REVIEW_PASS' : 'FIRST_REVIEW_REJECT';
+    const status = body.pass ? 'FIRST_PASSED' : 'REJECTED';
     const failed: { id: string; reason: string }[] = [];
     let success = 0;
     for (const id of body.ids) {
@@ -952,18 +1274,54 @@ export class AgentConsoleController {
           if (!app.regionPath || !app.regionPath.startsWith(rp)) { failed.push({ id, reason: '超出辖区范围' }); continue; }
         } else if (req.user.role === 'AGENT') { failed.push({ id, reason: '代理商未配置辖区' }); continue; }
         if (app.status !== 'FIRST_PENDING') { failed.push({ id, reason: '状态不可初审' }); continue; }
-        const status = body.pass ? 'FIRST_PASSED' : 'REJECTED';
-        await this.prisma.qualificationApplication.update({ where: { id }, data: { status } });
-        await this.prisma.auditLog.create({
-          data: {
-            actorId: req.user.id,
-            action: 'AGENT_QUALIFICATION_FIRST_REVIEW',
-            targetType: 'QUALIFICATION_APPLICATION',
-            targetId: id,
-            reason: body.note ?? null,
-            after: { status, batch: true },
-          },
+        // 走管线（与单条一审同口径）：条件更新 + 留痕 + 幂等键 + 落一审关校验
+        // 幂等键随「重提」轮次自增：被驳回/撤回后重提进入新一轮一审，旧一键不可跨轮复用
+        const reviewCycle = await this.prisma.qualificationTransition.count({
+          where: { applicationId: id, action: 'RESUBMIT' },
         });
+        const mat = this.qualificationPipeline.checkMaterials(app);
+        await this.qualificationPipeline.transition({
+          applicationId: id,
+          action,
+          actor,
+          reason: note,
+          expectStatus: ['FIRST_PENDING'],
+          toStatus: status,
+          data: { reviewNote: note, firstReviewedById: req.user.id, firstReviewedAt: new Date() },
+          stageChecks: [
+            {
+              stage: 'FIRST_REVIEW',
+              itemCode: 'FR_MATERIALS',
+              passed: mat.complete,
+              level: 'HIGH',
+              detail: mat.complete ? '六项资质材料齐全' : `材料缺失：${mat.missing.join('、')}`,
+            },
+            {
+              stage: 'FIRST_REVIEW',
+              itemCode: 'FR_REGION',
+              passed: !!app.regionPath,
+              level: 'HIGH',
+              detail: app.regionPath ? `区域 ${app.regionPath} 在审方辖区内` : '区域缺失',
+            },
+          ],
+          idempotencyKey: `${action}:${id}:c${reviewCycle}`,
+        });
+        await this.prisma.auditLog
+          .create({
+            data: {
+              actorId: req.user.id,
+              action: 'AGENT_QUALIFICATION_FIRST_REVIEW',
+              targetType: 'QUALIFICATION_APPLICATION',
+              targetId: id,
+              reason: note,
+              after: { status, batch: true },
+            },
+          })
+          .catch(() => undefined);
+        await this.notifyQualificationResult(req.user, app, status, note).catch(() => undefined);
+        await this.prisma.message
+          .deleteMany({ where: { bizType: 'QUALIFICATION_FIRST', bizId: id } })
+          .catch(() => undefined);
         success++;
       } catch (e: any) {
         failed.push({ id, reason: e?.message || '处理失败' });

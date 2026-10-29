@@ -669,7 +669,7 @@ export const api = {
   /**
    * 注册（可扩展入驻意图）。
    * extra.intent 仅为引导/统计语义（user|provider|agent），**不会**改变 role；
-   * 资质材料不由此无鉴权接口承载，注册后走 /onboarding 提交入驻申请。
+   * 资质材料不由此无鉴权接口承载，注册后走 /onboarding 提交资格申请。
    */
   register: (
     phone: string,
@@ -783,8 +783,8 @@ export const api = {
 
   /**
    * 申请入驻服务商（复合服务子角色多选）。
-   * ⚠️ 语义变更：不再即时升级身份，仅提交入驻申请进入两段审管线（代理商一审 → 总台终审）。
-   * 返回入驻申请（QualificationApplication）而非更新后的 UserInfo。
+   * ⚠️ 语义变更：不再即时升级身份，仅提交资格申请进入两段审管线（代理商一审 → 总台终审）。
+   * 返回资格申请（QualificationApplication）而非更新后的 UserInfo。
    */
   applyForProvider: (serviceRoles: ServiceRole[]) =>
     request<{ id: string; status: string; duplicated?: boolean }>('/api/auth/apply-provider', {
@@ -1474,3 +1474,40 @@ export interface AgentReviewRow {
   regionPath?: string | null;
   region?: { id: string; name: string; regionPath: string | null } | null;
 }
+
+/* ── 多层角色交互流转状态机（§14，flow.controller）── */
+export interface FlowTicketRow {
+  id: string;
+  code: string;
+  title: string;
+  kind: string;
+  status: string;
+  summary?: string | null;
+  updatedAt: string;
+}
+export interface FlowTransitionRow {
+  seq: number;
+  action: string;
+  fromStatus: string;
+  toStatus: string;
+  actorRole?: string | null;
+  reason?: string | null;
+  reasonCode?: string | null;
+  createdAt: string;
+}
+export interface FlowTicketDetail extends FlowTicketRow {
+  availableActions: string[];
+  transitions: FlowTransitionRow[];
+  participants?: Array<{ userId: string; role: string; seat: string }>;
+}
+
+/** 流转工单端点（§14 / flow.controller）：列表 / 详情 / 统一转移入口 */
+export const apiFlow = {
+  list: (take = 50) => request<{ items: FlowTicketRow[]; total: number }>(`/api/flow/tickets?take=${take}`),
+  detail: (id: string) => request<FlowTicketDetail>(`/api/flow/tickets/${id}`),
+  transition: (id: string, body: { action: string; reason?: string }) =>
+    request<{ toStatus: string }>(`/api/flow/tickets/${id}/transition`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+};
