@@ -23,6 +23,13 @@ export interface JwtUser {
   agentId?: string | null;
   regionPath?: string | null;
   status: UserStatus;
+  // —— 注册管线：会员状态与身份认证材料状态（统一策略层三维中的两维）——
+  memberState?: number;
+  memberStateUpdatedAt?: Date | null;
+  stateVersion?: number;
+  registrationRole?: Role | null;
+  identityMaterialVerified?: boolean;
+  identityMaterialCheckStatus?: string | null;
   realName?: string | null;
   bio?: string | null;
   email?: string | null;

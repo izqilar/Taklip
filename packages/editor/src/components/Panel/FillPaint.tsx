@@ -1369,12 +1369,23 @@ export function ensureFillConfig(
   imageFill?: ImageFill;
   videoFill?: VideoFill;
   blendMode?: BlendMode;
+  /** 从「无填充」(fill==='transparent') 切到某类型时，用该类型首个颜色作基底色，避免切过去整块不可见 */
+  fill?: string;
 } {
   if (type === 'gradient') {
-    return { gradientFill: normalizeGradient(el.gradientFill) ?? gradientFromSolid(el.fill) };
+    const g = normalizeGradient(el.gradientFill) ?? gradientFromSolid(el.fill);
+    const out: { gradientFill: GradientFill; fill?: string } = { gradientFill: g };
+    // 从「无填充」(fill==='transparent') 切到渐变：fill 仍是 transparent → 三端统一按「无填充」渲染，
+    // 渐变在画布上不可见、也无法编辑。用首个停靠点颜色作基底色，渐变立即可见且可编辑；
+    // 用户再点「清除填充」即可回到无填充。
+    if (el.fill === 'transparent') out.fill = g.stops[0]?.color || '#111827';
+    return out;
   }
   if (type === 'pattern') {
-    return { patternFill: normalizePattern(el.patternFill) ?? patternFromSolid(el.fill) };
+    const p = normalizePattern(el.patternFill) ?? patternFromSolid(el.fill);
+    const out: { patternFill: PatternFill; fill?: string } = { patternFill: p };
+    if (el.fill === 'transparent') out.fill = p.foreground || '#111827';
+    return out;
   }
   if (type === 'image') {
     return { imageFill: el.imageFill && el.imageFill.href ? el.imageFill : { href: '', fit: 'cover' } };
@@ -1384,7 +1395,9 @@ export function ensureFillConfig(
   }
   if (type === 'blend') {
     // 混合模式必须有基底色：缺省沿用当前单色，模式缺省 normal
-    return { blendMode: normalizeBlendMode(el.blendMode) };
+    const out: { blendMode: BlendMode; fill?: string } = { blendMode: normalizeBlendMode(el.blendMode) };
+    if (el.fill === 'transparent') out.fill = '#111827';
+    return out;
   }
   return {};
 }

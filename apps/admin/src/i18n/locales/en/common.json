@@ -44,10 +44,11 @@
   },
   "group": {
     "overview": "Overview & Governance",
+    "org": "Entity Management",
     "ops": "Operations Supervision",
     "finance": "Finance Center",
     "feedback": "Reviews & Feedback",
-    "system": "System Settings",
+    "system": "Platform Settings",
     "trade": "Trading Center",
     "message": "Message Center",
     "personal": "Personal Center",
@@ -56,7 +57,7 @@
     "servicecontent": "Services & Content",
     "qualification": "Qualification",
     "teamsetting": "Workspace Settings",
-    "providersupervise": "Region Providers",
+    "providersupervise": "Region Governance",
     "contentreview": "Content Review",
     "regionops": "Region Ops",
     "recruit": "Recruitment",
@@ -131,7 +132,8 @@
       "settle": "Settlement Overview",
       "fee-config": "Revenue Share Rates",
       "placeholders": "Placeholder Management",
-      "contracts": "Platform Contracts"
+      "contracts": "Platform Contracts",
+      "flow-tickets": "Workflow Center"
     },
     "agent": {
       "team": "Team Management",
@@ -147,16 +149,17 @@
       "withdraw-review": "Withdrawal Review",
       "notices": "Notices",
       "center": "Agent Center",
-      "dashboard": "Region Business Overview",
-      "users": "Region Users",
+      "dashboard": "Business Overview",
+      "users": "Users",
       "providers": "Region Providers",
-      "orders": "Region Orders",
+      "orders": "Orders",
       "wallet": "Settlement & Wallet",
       "feedback": "Service Reviews",
       "messages": "Business Messages",
       "roles": "Staff Roles",
       "gallery": "My Gallery",
-      "walletOwn": "My Wallet"
+      "walletOwn": "My Wallet",
+      "flow-tickets": "Workflow Center"
     },
     "sp": {
       "center": "Service Center",
@@ -174,7 +177,7 @@
       "apply": "Applications",
       "contract": "Contracts",
       "income": "Billing",
-      "withdraw": "Withdrawals",
+      "withdraw": "Withdrawal Records",
       "notices": "Notices",
       "team": "Team Management",
       "clients": "My Clients",
@@ -186,7 +189,8 @@
         "lists": "Guest List",
         "generate": "Batch Generate",
         "groups": "Marketing Groups"
-      }
+      },
+      "flow-tickets": "Workflow Center"
     },
     "user": {
       "center": "User View",
@@ -208,7 +212,8 @@
         "fields": "List Template",
         "lists": "Guest List",
         "jobs": "Batch Generate"
-      }
+      },
+      "flow-tickets": "Workflow Center"
     },
     "account": {
       "profile-user": "Account Details",
@@ -995,26 +1000,49 @@
     }
   },
   "flow": {
-    "adminTitle": "Flow Tickets",
-    "adminSub": "Multi-role orchestration · audit trail & unified entry",
-    "listTitle": "Tickets",
-    "detailTitle": "Ticket Detail",
-    "emptyDetail": "Select a ticket to view details",
+    "adminTitle": "Workflow Center",
+    "adminSub": "Multi-role workflow · orchestration trace and unified entry",
+    "goCenter": "Go to workflow center",
+    "viewInitiated": "Created by me",
+    "viewHandled": "Assigned to me",
+    "viewWatch": "Involved",
+    "searchPlaceholder": "Search by code / username / phone / ID / nickname",
+    "searchBtn": "Search",
+    "pageJumpTitle": "Type page number and press Enter",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "totalCount": "{{n}} total",
+    "pageIndicator": "{{current}} / {{total}}",
+    "listTitle": "Ticket list",
+    "detailTitle": "Ticket detail",
+    "emptyDetail": "Select a ticket on the left to view details",
+    "emptyList": "No tickets",
     "loadFailed": "Failed to load tickets",
-    "actionOk": "Success",
+    "actionOk": "Action completed",
     "actionFailed": "Action failed",
-    "reasonPlaceholder": "Enter a reason (recorded in the timeline)",
+    "reasonPlaceholder": "Please enter a reason (recorded in the workflow log)",
     "reasonRequired": "A reason is required for this action",
     "confirm": "Confirm",
     "cancel": "Cancel",
-    "userTitle": "My Tickets",
-    "userSub": "Orchestration · progress & timeline",
-    "empty": "No tickets yet",
+    "userTitle": "Workflow Center",
+    "userSub": "Workflow · progress and trace",
+    "empty": "No tickets",
+    "filterKind": "Type filter",
+    "filterClear": "Clear filter",
+    "detail": {
+      "code": "No.",
+      "kind": "Type",
+      "initiator": "From",
+      "handler": "Handled by",
+      "timeline": "Transition history",
+      "todoPrefix": "To-do: "
+    },
+    "attachment": "Attachment",
     "status": {
       "DRAFT": "Draft",
       "PENDING": "Pending",
-      "IN_REVIEW": "In Review",
-      "SUPPLEMENT_REQUIRED": "Supplement Needed",
+      "IN_REVIEW": "In review",
+      "SUPPLEMENT_REQUIRED": "Supplement required",
       "SUPPLEMENTING": "Supplementing",
       "APPROVED": "Approved",
       "REJECTED": "Rejected",
@@ -1031,20 +1059,60 @@
       "SUBMIT": "Submit",
       "REASSIGN": "Reassign",
       "CLAIM": "Claim",
-      "REQUEST_SUPPLEMENT": "Request Supplement",
-      "SUBMIT_SUPPLEMENT": "Submit Supplement",
-      "RE_REVIEW": "Re-review",
+      "REQUEST_SUPPLEMENT": "Request supplement",
+      "SUBMIT_SUPPLEMENT": "Submit supplement",
+      "RESUME_REVIEW": "Resume review",
       "APPROVE": "Approve",
       "REJECT": "Reject",
       "WITHDRAW": "Withdraw",
-      "START_SIGNING": "Start Signing",
+      "START_SIGNING": "Start signing",
       "SIGN": "Sign",
-      "DECLINE_SIGN": "Decline",
+      "DECLINE_SIGN": "Decline to sign",
       "COMPLETE": "Complete",
       "EXPIRE": "Expire",
       "VOID": "Void",
       "CLOSE": "Close",
       "REOPEN": "Reopen"
+    },
+    "kind": {
+      "TEMPLATE_APPROVAL": "Template review",
+      "BUSINESS_DEVELOPMENT": "Business development",
+      "ROLE_UPGRADE": "Role upgrade",
+      "CONTRACT_SIGNING": "Contract signing",
+      "AGREEMENT_SUPPLEMENT": "Agreement supplement",
+      "QUALIFICATION_UPLOAD": "Qualification upload",
+      "TEAM_JOIN": "Team join",
+      "WITHDRAWAL_REVIEW": "Withdrawal review"
+    },
+    "todoItem": {
+      "TODO_REVIEW": "Review",
+      "TODO_SUPPLEMENT": "Supplement",
+      "TODO_NEXT": "Follow-up",
+      "TODO_SIGN": "Signing",
+      "TODO_COMPLETE": "Complete"
+    },
+    "role": {
+      "ADMIN": "Platform admin",
+      "AGENT": "Agent",
+      "SERVICE_PROVIDER": "Service provider",
+      "USER": "User"
+    },
+    "mirror": {
+      "readonly": "This ticket is generated automatically by the business module. Progress and history are shown here for reference; perform actions on the original business page.",
+      "stubHint": "This page keeps the native actions; progress, to-dos and history are shown in the workflow center.",
+      "goto": {
+        "qualification": "Go to onboarding review",
+        "teamJoin": "Go to team join review",
+        "recruit": "Go to recruitment",
+        "cashout": "Go to withdrawal review"
+      },
+      "title": {
+        "withdrawalAgent": "Agent withdrawal review ¥{{amount}}",
+        "withdrawalProvider": "Provider withdrawal review ¥{{amount}}",
+        "recruit": "Recruitment lead {{who}}",
+        "roleUpgrade": "Role upgrade application {{code}}",
+        "teamJoin": "Team join application {{code}}"
+      }
     }
   }
 }

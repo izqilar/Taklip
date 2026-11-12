@@ -177,6 +177,9 @@ export interface ParsedListQuery {
   where: Record<string, unknown>;
   take: number;
   view: 'initiated' | 'handled' | 'watch';
+  /** 原始检索词（来自 ?q=）；单号/标题/ID 之外的「用户名/手机号/昵称」需关联 User 表解析，
+   *  故不在本层构造 OR，改由 controller 结合 prisma 统一拼装。 */
+  search: string | null;
 }
 
 export function parseListQuery(q: Record<string, unknown>): ParsedListQuery {
@@ -197,10 +200,9 @@ export function parseListQuery(q: Record<string, unknown>): ParsedListQuery {
   const regionPath = raw.regionPath ? String(raw.regionPath) : null;
   if (regionPath) where.regionPath = { startsWith: regionPath };
   const search = raw.q ? String(raw.q).trim() : null;
-  if (search) {
-    if (search.length > 50) bad('FLOW_INVALID_ACTION', '搜索词不得超过 50 字');
-    where.OR = [{ code: { contains: search } }, { title: { contains: search } }];
-  }
+  if (search && search.length > 50) bad('FLOW_INVALID_ACTION', '搜索词不得超过 50 字');
+  // 检索 OR（单号/标题/ID + 用户名/手机号/昵称）需关联 User 表解析，故不在本层构造，
+  // 由 controller 结合 prisma 统一拼装（见 flow.controller.ts list()）。这里仅透传 search。
 
   const size = raw.size == null ? flowConfig.defaultPageSize : Number(raw.size);
   if (!Number.isInteger(size) || size < 1) bad('FLOW_INVALID_ACTION', 'size 必须为正整数');
@@ -210,6 +212,7 @@ export function parseListQuery(q: Record<string, unknown>): ParsedListQuery {
     where,
     take: Math.min(size, flowConfig.maxPageSize),
     view: (view === 'handled' || view === 'watch' ? view : 'initiated') as ParsedListQuery['view'],
+    search,
   };
 }
 

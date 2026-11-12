@@ -19,6 +19,7 @@
  */
 import type { Prisma } from '../../prisma/prisma-client';
 import type { JwtUser } from '../common/types/jwt-user';
+import { FLOW_TERMINAL_STATUSES } from '@h5design/flow-core';
 
 /** ALL 作用域的空对象常量：显式标记「无过滤」，避免与「忘记加条件」混淆 */
 export const ALL_SCOPE: Prisma.FlowTicketWhereInput = {};
@@ -34,7 +35,8 @@ function selfScope(userId: string): Prisma.FlowTicketWhereInput {
 function regionScope(user: JwtUser): Prisma.FlowTicketWhereInput {
   return {
     OR: [
-      { regionPath: { startsWith: user.regionPath as string } },
+      // 空辖区绝不退化成 `{ startsWith: null }`（Prisma 直接抛错），也不得退化成全量可见。
+      ...(user.regionPath ? [{ regionPath: { startsWith: user.regionPath } }] : []),
       { participants: { some: { userId: user.id } } },
     ],
   };
@@ -78,9 +80,43 @@ export function viewPredicate(
     case 'initiated':
       return { initiatorId: user.id };
     case 'handled':
-      return user.role === 'ADMIN' || user.role === 'AGENT'
-        ? { handlerId: user.id }
-        : { handlerId: user.id };
+      // 决策 12 / R6：镜像单（mirrorOnly）无具体 handler，受理方按角色/辖区路由。
+      // 不扩展则 AGENT 在「待办」视图看不到辖内无 handler 的镜像单 —— 复刻「无审核入口」同款问题。
+      // 故 handled 视图 =「指给我处理的」∪「辖内（AGENT）/全域（ADMIN）未分配且非终态的」。
+      if (user.role === 'ADMIN' || user.role === 'AGENT') {
+        const unassigned: Prisma.FlowTicketWhereInput = {
+          handlerId: null,
+          status: { notIn: [...FLOW_TERMINAL_STATUSES] },
+        };
+        if (user.role === 'AGENT') {
+          // REGION：辖内前缀 + AGENT 自身参与方永远可见（宁可少给）。
+          // 辖区为空（含 ADMIN 视察折算时字段缺失的历史路径）时只保留最窄的
+          // 「指派给我 / 我参与」两支，绝不生成 `{ startsWith: null }` 触发 Prisma 500。
+          if (!user.regionPath) {
+            return {
+              OR: [{ handlerId: user.id }, { participants: { some: { userId: user.id } } }],
+            };
+          }
+          return {
+            OR: [
+              { handlerId: user.id },
+              {
+                AND: [
+                  { regionPath: { startsWith: user.regionPath } },
+                  unassigned,
+                ],
+              },
+              { participants: { some: { userId: user.id } } },
+            ],
+          };
+        }
+        // ADMIN（ALL）：全域未分配且非终态
+        return {
+          OR: [{ handlerId: user.id }, unassigned, { participants: { some: { userId: user.id } } }],
+        };
+      }
+      // USER / SERVICE_PROVIDER 无受理席位，handled 退化为「指给我的」
+      return { handlerId: user.id };
     case 'watch':
       return { participants: { some: { userId: user.id } } };
     default:

@@ -10,6 +10,7 @@ import {
   setStoredUser,
   type UserInfo,
   type ServiceRole,
+  type MemberStateSummary,
 } from '@/api/client';
 
 interface AuthState {
@@ -29,12 +30,23 @@ interface AuthState {
    * store 层不持有任何语言文案，由视图层 t() 翻译。
    */
   error: string | null;
+  /** 整型会员状态：0=PRE_ACTIVE 预备会员 / 1=ACTIVE 正式会员 */
+  memberState: number | null;
+  /** 会员状态摘要（转正缺失项 + 展示层能力矩阵），转正成功后刷新 */
+  membership: MemberStateSummary | null;
+  /** 刷新会员状态与权限（转正 / 材料校验成功后调用） */
+  refreshMemberState: () => Promise<MemberStateSummary | null>;
 
   register: (
     phone: string,
     password: string,
     nickname?: string,
-    extra?: { realName?: string; regionId?: string; intent?: 'user' | 'provider' | 'agent' },
+    extra?: {
+      realName?: string;
+      regionId?: string;
+      intent?: 'user' | 'provider' | 'agent';
+      role?: 'USER' | 'SERVICE_PROVIDER' | 'AGENT';
+    },
   ) => Promise<boolean>;
   /** 多方式登录（D6 显式 type：phone | email | userId | username） */
   login: (
@@ -43,8 +55,18 @@ interface AuthState {
     password: string,
   ) => Promise<boolean>;
   logout: () => void;
-  /** 忘记密码：返回模拟送达的验证码（D1 模拟模式回带）或 null（失败） */
-  forgotPassword: (identifier: string) => Promise<{ devChannel?: string; devCode?: string } | null>;
+  /**
+   * 忘记密码：
+   *  - delivered=true  → 凭证已下发（模拟模式带 devCode / 真实渠道已发送）
+   *  - delivered=false → 模拟模式下未下发 ⇒ 账户不存在或已被停用（前端据此明确提示）
+   *  - null            → 请求失败（限流 / 服务端异常）
+   */
+  forgotPassword: (identifier: string) => Promise<{
+    devChannel?: string;
+    devCode?: string;
+    simulated?: boolean;
+    delivered: boolean;
+  } | null>;
   /** 重置密码：成功返回 true */
   resetPassword: (token: string, newPassword: string) => Promise<boolean>;
   /** 轮询扫码登录状态；done 时落地登录态并返回 true */
@@ -80,6 +102,17 @@ interface AuthState {
       idCard?: string;
       idCardFront?: string;
       idCardBack?: string;
+      /** 账户详情「编辑」共用字段：性别 / 所在地 / 通讯地址 */
+      gender?: string;
+      regionId?: string;
+      contactAddress?: string;
+      /** 身份证人像面识别 / 手填的结构化字段 */
+      nation?: string;
+      idCardBirthDate?: string;
+      idCardAddress?: string;
+      /** 「身份认证资料」有效期至 / 长期有效 */
+      idCardExpire?: string;
+      idCardLongTerm?: boolean;
     },
   ) => Promise<boolean>;
   /** 修改密码 */
@@ -104,16 +137,28 @@ export const useAuthStore = create<AuthState>((set) => ({
   isAdmin: roleFlags(getStoredUser()).isAdmin,
   isAgent: roleFlags(getStoredUser()).isAgent,
   error: null,
+  memberState: getStoredUser()?.memberState ?? null,
+  membership: null,
 
   register: async (phone, password, nickname, extra) => {
     set({ isLoading: true, error: null });
     try {
       const res = await api.register(phone, password, nickname, extra);
-      // 服务端把落点 home 与 user 平级下发，并入 user 后落盘，刷新后仍可读
-      const user = res.home ? { ...res.user, home: res.home } : res.user;
+      // 服务端把落点 home 与 user 平级下发；注册后统一为预备会员(memberState=0)，一并落盘
+      const user = {
+        ...(res.home ? { ...res.user, home: res.home } : res.user),
+        memberState: res.memberState ?? 0,
+      };
       setTokens(res.accessToken, res.refreshToken);
       setStoredUser(user);
-      set({ user, isAuthenticated: true, isLoading: false, ...roleFlags(user) });
+      set({
+        user,
+        isAuthenticated: true,
+        isLoading: false,
+        memberState: res.memberState ?? 0,
+        membership: null, // 切换身份时清空上一账号的能力矩阵快照
+        ...roleFlags(user),
+      });
       return true;
     } catch (err) {
       if (import.meta.env.DEV) console.error('[auth] register failed:', err);
@@ -130,17 +175,29 @@ export const useAuthStore = create<AuthState>((set) => ({
       const user = res.home ? { ...res.user, home: res.home } : res.user;
       setTokens(res.accessToken, res.refreshToken);
       setStoredUser(user);
-      set({ user, isAuthenticated: true, isLoading: false, ...roleFlags(user) });
+      set({
+        user,
+        isAuthenticated: true,
+        isLoading: false,
+        memberState: res.user?.memberState ?? null,
+        membership: null,
+        ...roleFlags(user),
+      });
       return true;
     } catch (err) {
       if (import.meta.env.DEV) console.error('[auth] login failed:', err);
-      // 按状态码给出精确文案，避免把「限流 / 服务端异常 / 网络错误」误报成「账号密码错误」：
-      //  - 429：登录接口限流（RateLimitGuard 10 次/分钟/IP），提示稍后再试；
+      // 按「状态码 + 服务端错误码」给出精确文案，避免把「限流 / 账户停用 / 服务端异常」
+      // 一律误报成「账号密码错误」：
+      //  - 429：登录接口限流（RateLimitGuard 20 次/分钟/IP），提示稍后再试；
+      //  - ACCOUNT_DISABLED：账户被停用（回收站软删除 / 服务商挂起），密码本身是对的，
+      //    必须明确告知「联系客服或管理员恢复」，否则用户会反复核对手机号与密码；
       //  - 401/400/422：账号或密码错误（含服务端「ACCOUNT_OR_PASSWORD_INVALID」等）；
       //  - 其它（5xx / 网络断开）：统一服务端异常文案。
       const status = (err as { statusCode?: number })?.statusCode;
+      const serverCode = (err as { body?: { code?: string } })?.body?.code;
       let key: string;
       if (status === 429) key = 'errors:error.tooManyRequests';
+      else if (serverCode === 'ACCOUNT_DISABLED') key = 'errors:error.accountDisabled';
       else if (status === 401 || status === 400 || status === 422) key = 'errors:error.loginFailed';
       else key = 'errors:error.loginServerError';
       set({ error: key, isLoading: false });
@@ -154,11 +211,17 @@ export const useAuthStore = create<AuthState>((set) => ({
       const res = await api.forgotPassword(identifier);
       set({ isLoading: false });
       // D1 模拟送达：回带验证码与渠道，由找回页弹窗展示
-      return { devChannel: res.devChannel, devCode: res.devCode };
+      // simulated=true 且无 devCode ⇒ 账户不存在或已停用（服务端未发放凭证）
+      return {
+        devChannel: res.devChannel,
+        devCode: res.devCode,
+        simulated: res.simulated,
+        delivered: !!res.devCode || !res.simulated,
+      };
     } catch (err) {
       if (import.meta.env.DEV) console.error('[auth] forgotPassword failed:', err);
       const status = (err as { statusCode?: number })?.statusCode;
-      set({ error: status === 429 ? 'errors:error.tooManyRequests' : 'errors:error.loginFailed', isLoading: false });
+      set({ error: status === 429 ? 'errors:error.tooManyRequests' : 'errors:error.loginServerError', isLoading: false });
       return null;
     }
   },
@@ -172,8 +235,18 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch (err) {
       if (import.meta.env.DEV) console.error('[auth] resetPassword failed:', err);
       const status = (err as { statusCode?: number })?.statusCode;
+      const serverCode = (err as { body?: { code?: string } })?.body?.code;
+      // ACCOUNT_DISABLED：账户被停用（令牌有效也不允许改密码，避免「重置成功却登不上」）
       // 400 = 令牌无效/过期（RESET_TOKEN_INVALID）；其它 = 服务端异常
-      set({ error: status === 400 ? 'errors:error.resetTokenInvalid' : 'errors:error.loginServerError', isLoading: false });
+      set({
+        error:
+          serverCode === 'ACCOUNT_DISABLED'
+            ? 'errors:error.accountDisabled'
+            : status === 400
+              ? 'errors:error.resetTokenInvalid'
+              : 'errors:error.loginServerError',
+        isLoading: false,
+      });
       return false;
     }
   },
@@ -186,7 +259,16 @@ export const useAuthStore = create<AuthState>((set) => ({
         const user = t.home ? { ...t.user, home: t.home } : t.user;
         setTokens(t.accessToken, t.refreshToken);
         setStoredUser(user);
-        set({ user, isAuthenticated: true, isLoading: false, ...roleFlags(user) });
+        // 扫码登录与密码/注册是并列的入口：必须同样落地会员态，
+        // 否则预备会员扫码登录后 store.memberState 仍为 null，全站展示条不会出现。
+        set({
+          user,
+          isAuthenticated: true,
+          isLoading: false,
+          memberState: user?.memberState ?? null,
+          membership: null,
+          ...roleFlags(user),
+        });
         return true;
       }
       return false;
@@ -198,14 +280,45 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: () => {
     clearTokens();
     localStorage.removeItem('user_info');
-    set({ user: null, isAuthenticated: false, isProvider: false, isProviderApproved: false, isAdmin: false, isAgent: false, error: null });
+    set({
+      user: null, isAuthenticated: false,
+      isProvider: false, isProviderApproved: false, isAdmin: false, isAgent: false,
+      error: null, memberState: null, membership: null,
+    });
   },
 
   clearError: () => set({ error: null }),
 
+  /**
+   * 刷新会员状态与权限摘要：转正成功 / 身份材料校验通过后必须调用，
+   * 使前端展示、按钮禁用与后端策略判定保持同一步调。
+   */
+  refreshMemberState: async () => {
+    try {
+      const membership = await api.getMemberState();
+      const current = getStoredUser();
+      const merged = current
+        ? {
+            ...current,
+            memberState: membership.memberState,
+            identityMaterialVerified: membership.identityMaterialVerified,
+          }
+        : null;
+      if (merged) setStoredUser(merged);
+      set({
+        membership,
+        memberState: membership.memberState,
+        ...(merged ? { user: merged } : {}),
+      });
+      return membership;
+    } catch {
+      return null;
+    }
+  },
+
   rehydrate: () => {
     const user = getStoredUser();
-    set({ user, isAuthenticated: !!user, ...roleFlags(user) });
+    set({ user, isAuthenticated: !!user, memberState: user?.memberState ?? null, ...roleFlags(user) });
   },
 
   applyForProvider: async (serviceRoles) => {

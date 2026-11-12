@@ -112,7 +112,25 @@
     "submitReviewFailed": "Failed to submit qualification review, please retry",
     "tooManyRequests": "Too many attempts, please try again later",
     "loginServerError": "Login failed, please try again later",
-    "resetTokenInvalid": "Reset code invalid or expired"
+    "resetTokenInvalid": "Reset code invalid or expired",
+    "accountDisabled": "Account disabled, please contact support or an administrator to restore it"
+  },
+  "forgot": {
+    "title": "Forgot password",
+    "identifier": "Phone / Email / User ID / Username",
+    "sent": "If the account exists, a reset credential has been sent",
+    "token": "Reset token / code",
+    "newPassword": "New password",
+    "confirm": "Confirm new password",
+    "success": "Password reset, please sign in again",
+    "next": "Send reset credential",
+    "reset": "Reset password",
+    "back": "Back",
+    "devHint": "[Simulated delivery] Reset code",
+    "devEmail": "(Channel: email)",
+    "devSms": "(Channel: SMS)",
+    "devNone": "(No contact channel on the account, shown directly in dev mode)",
+    "accountUnavailable": "Account not found, or the account has been disabled. Please contact support or an administrator to restore it."
   },
   "submitReviewFailed": "Failed to submit qualification review, please retry"
 }

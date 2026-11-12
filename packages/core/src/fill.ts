@@ -1276,6 +1276,17 @@ export function konvaFillProps(el: FillCapable, box: FillBox): KonvaFillProps | 
   const type = getFillType(el);
   const opacity = fillOpacityOf(el);
 
+  // 「无填充」唯一真值：fill 为 'transparent' 时，除图片/视频外一律不绘制填充。
+  // 清除填充按钮即将数据置为 fill:'transparent'，三端必须据此一致地表现为「无填充」，
+  // 否则非 solid 类型（渐变/图案）会忽略 transparent 而仍绘制填充
+  // —— 这正是「形状无法清除填充色」的根因。返回 undefined 后，konvaFill 兜底为
+  // { ...clearedFillProps(), fill:'transparent' }，即无填充。
+  // 注意：图片/视频填充的「有无」由 href 决定（el.fill 只是无 href 时的回落单色），
+  // 故不能被 transparent 抑制，否则「清空后上传图片」会整块被吞掉。
+  if (el.fill === 'transparent' && type !== 'image' && type !== 'video') {
+    return undefined;
+  }
+
   if (type === 'gradient') {
     const g = normalizeGradient(el.gradientFill);
     if (!g) return undefined;
@@ -1398,6 +1409,13 @@ export function domFillStyle(el: FillCapable): DomFillStyle {
    */
   const blend: DomFillStyle =
     type === 'blend' ? { mixBlendMode: blendModeToCss(normalizeBlendMode(el.blendMode)) } : {};
+
+  // 与 konvaFillProps / svgFill 同源：fill 为 'transparent' 一律无填充（图片/视频除外，
+  // 其填充由 href 决定）。透明基底对混合模式也无可视效果，故直接回落无填充，
+  // 保证预览/导出与编辑器一致。
+  if (el.fill === 'transparent' && type !== 'image' && type !== 'video') {
+    return { ...blend, backgroundColor: 'transparent' };
+  }
 
   if (type === 'gradient') {
     const g = normalizeGradient(el.gradientFill);
@@ -1533,6 +1551,13 @@ export function svgFill(el: FillCapable, id: string): SvgFillPaint {
     if (blendStyle) base.style = blendStyle;
     return base;
   };
+
+  // 与 konvaFillProps / domFillStyle 同源：fill 为 'transparent' 一律无填充
+  // （SVG 侧即 fillAttr='transparent'），保证导出与预览/编辑器三端一致。
+  // 图片/视频填充由 href 决定，不受 el.fill 透明影响。
+  if (el.fill === 'transparent' && type !== 'image' && type !== 'video') {
+    return plain();
+  }
 
   if (type === 'gradient') {
     const g = normalizeGradient(el.gradientFill);

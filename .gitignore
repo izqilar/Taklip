@@ -11,7 +11,8 @@ build/
 # env
 .env
 .env.local
-.env.*.local
+.env.*
+!.env.example
 
 # logs
 logs/
@@ -77,6 +78,11 @@ apps/web/parity-text.html
 # 字体目录扫描产生的 cmap 覆盖缓存（由服务端运行时生成，非源码）
 uploads/fonts/.coverage-cache.json
 apps/web/parity-text.tsx
+
+# OCR / 第三方凭证便签（含明文 AK/SK，禁止入库；凭证一律放 .env）
+Aliyun OCR API.txt
+*OCR*API*.txt
+*accessKey*.txt
 
 # project working memory (contains dev credentials; keep local only)
 .workbuddy/memory/

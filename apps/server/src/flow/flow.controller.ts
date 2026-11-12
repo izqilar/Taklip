@@ -29,6 +29,7 @@ import { join } from 'path';
 import { mkdirSync } from 'fs';
 import type { JwtUser } from '../common/types/jwt-user';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Prisma } from '../../prisma/prisma-client';
 import { FlowPipelineService } from './flow-pipeline.service';
 import { FlowAssetService } from './flow-asset.service';
 import { FlowNotifyService } from './flow-notify.service';
@@ -39,6 +40,7 @@ import { FlowMetricsService } from './flow-metrics.service';
 import { effectiveActorAsRole } from './effective-actor';
 import { parseCreateBody, parseFlowConfigPatch, parseListQuery, parseSort, parseTransitionBody } from './flow.dto';
 import { flowConfig } from './flow.config';
+import { getFlowDef } from '@h5design/flow-core';
 import type { FlowAttachmentCategory } from '@h5design/flow-core';
 
 type AuthedRequest = { user: JwtUser };
@@ -84,6 +86,12 @@ export class FlowController {
   @Post('tickets')
   async create(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
     const input = parseCreateBody(body);
+    // §7.4 镜像 kind 守卫：ROLE_UPGRADE / TEAM_JOIN 等业务真相在各自领域对象，
+    // 流转工单仅作单向镜像，禁止经 HTTP 端点直建（否则造出无领域对象的孤儿工单）。
+    const def = getFlowDef(input.kind);
+    if (def.mirrorOnly) {
+      throw new ForbiddenException('该业务类型仅支持领域管线内部流转，禁止直接建单');
+    }
     return this.pipeline.createTicket({
       kind: input.kind,
       title: input.title,
@@ -109,11 +117,40 @@ export class FlowController {
   ) {
     const actor = await this.resolveActor(req, subject);
     const parsed = parseListQuery(q);
+    // 检索：单号 / 标题 / ID 直接在工单上匹配；用户名 / 手机号 / 昵称需先解析成用户 ID，
+    // 再命中 initiator / handler / participants。检索条件与视图/作用域叠加（AND）后返回。
+    let filters: Prisma.FlowTicketWhereInput = parsed.where as Prisma.FlowTicketWhereInput;
+    if (parsed.search) {
+      const term = parsed.search;
+      const matchedUsers = await this.prisma.user.findMany({
+        where: {
+          OR: [
+            { nickname: { contains: term, mode: 'insensitive' } },
+            { phone: { contains: term } },
+            { email: { contains: term, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true },
+      });
+      const userIds = matchedUsers.map((u) => u.id);
+      const searchOr: Prisma.FlowTicketWhereInput[] = [
+        { code: { contains: term, mode: 'insensitive' } },
+        { title: { contains: term, mode: 'insensitive' } },
+        { id: { contains: term } },
+      ];
+      if (userIds.length) {
+        searchOr.push({ initiatorId: { in: userIds } });
+        searchOr.push({ handlerId: { in: userIds } });
+        searchOr.push({ participants: { some: { userId: { in: userIds } } } });
+      }
+      filters = { AND: [parsed.where as Prisma.FlowTicketWhereInput, { OR: searchOr }] };
+    }
     const rows = await this.pipeline.listTickets(
       actor,
-      parsed.where as never,
+      filters,
       parsed.take,
       parseSort(q.sort as string) as never,
+      parsed.view,
     );
     return { items: rows, total: rows.length, take: parsed.take };
   }

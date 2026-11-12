@@ -125,7 +125,8 @@ export class SocialCircleController {
     @Query('subject') subject?: string,
   ) {
     const eff = this.svc.effectiveUser(req.user, subject);
-    const r = role === 'USER' ? 'USER' : 'SERVICE_PROVIDER';
+    const r =
+      role === 'USER' ? 'USER' : role === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER';
     return this.svc.searchUsers(eff, q ?? '', r);
   }
 

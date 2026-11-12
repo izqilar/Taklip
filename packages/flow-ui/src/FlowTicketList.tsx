@@ -3,11 +3,15 @@ import { STATUS_META } from '@h5design/flow-core';
 import type { FlowKind, FlowStatus } from '@h5design/flow-core';
 import { StatusBadge } from './StatusBadge';
 import { NEUTRAL } from './theme';
+import { kindLabel, titleLabel, type FlowTranslate } from './labels';
 
 export interface TicketRowView {
   id: string;
   code: string;
   title: string;
+  /** 多语言标题模板键（镜像单系统标题）；用户自填标题不设，原样展示 */
+  titleKey?: string | null;
+  titleParams?: Record<string, string> | null;
   kind: FlowKind;
   status: FlowStatus;
   updatedAt: string;
@@ -16,7 +20,7 @@ export interface TicketRowView {
 
 export interface FlowTicketListProps {
   items: TicketRowView[];
-  t?: (i18nKey: string, fallback: string) => string;
+  t?: FlowTranslate;
   onSelect?: (id: string) => void;
   selectedId?: string;
 }
@@ -27,9 +31,10 @@ export function FlowTicketList({ items, t, onSelect, selectedId }: FlowTicketLis
     return React.createElement(
       'div',
       { style: { padding: 24, textAlign: 'center', color: NEUTRAL.ink3, fontSize: 13 } },
-      '暂无工单',
+      t ? t('flow.emptyList', '暂无工单') : '暂无工单',
     );
   }
+  const todoPrefix = t ? t('flow.detail.todoPrefix', '待办：') : '待办：';
   return React.createElement(
     'div',
     { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
@@ -52,17 +57,26 @@ export function FlowTicketList({ items, t, onSelect, selectedId }: FlowTicketLis
         React.createElement(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 } },
-          React.createElement('span', { style: { fontSize: 13, fontWeight: 600, color: NEUTRAL.ink1 } }, it.title || it.code),
+          React.createElement(
+            'span',
+            { style: { fontSize: 13, fontWeight: 600, color: NEUTRAL.ink1 } },
+            titleLabel(it, t) || it.code,
+          ),
           React.createElement(StatusBadge, { status: it.status, t, size: 'sm' }),
         ),
         React.createElement(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', marginTop: 4, fontSize: 12, color: NEUTRAL.ink3 } },
-          React.createElement('span', null, `${it.code} · ${it.kind}`),
+          // 类型走 i18n（flow.kind.*），不直出 WITHDRAWAL_REVIEW 这类枚举
+          React.createElement('span', null, `${it.code} · ${kindLabel(it.kind, t)}`),
           React.createElement('span', null, fmt(it.updatedAt)),
         ),
         meta.todoKey && it.todo
-          ? React.createElement('div', { style: { marginTop: 4, fontSize: 12, color: NEUTRAL.brand } }, `待办：${it.todo}`)
+          ? React.createElement(
+              'div',
+              { style: { marginTop: 4, fontSize: 12, color: NEUTRAL.brand } },
+              `${todoPrefix}${it.todo}`,
+            )
           : null,
       );
     }),

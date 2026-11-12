@@ -48,6 +48,13 @@ export default function ForgotPassword() {
         setDevCode(res.devCode);
         setDevChannel(res.devChannel || '');
       }
+      // 模拟模式下服务端未下发验证码 ⇒ 账户不存在或已被停用。
+      // ⚠️ 不能继续进入第 2 步：那会让用户拿到一个空令牌表单，最终只看到
+      //    「令牌无效」，把「账户被停用」的真实原因彻底掩盖（历史缺陷）。
+      if (!res.delivered) {
+        useAuthStore.setState({ error: 'errors:forgot.accountUnavailable' });
+        return;
+      }
       setStep(2);
     },
     [forgotPassword, identifier],

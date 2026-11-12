@@ -166,6 +166,36 @@ model User {
   birthday       DateTime?   @map("birthday")
   formalizedAt   DateTime?   @map("formalized_at") // 升级正式会员时刻；不用 phone != null 推导
 
+  // —— 注册管线 / 会员状态机（整型状态 + 乐观锁，唯一真源 = MemberStateService）——
+  // 0=PRE_ACTIVE 预备会员（注册后默认，禁用一切有偿功能） / 1=ACTIVE 正式会员。
+  // 不复用 status（账户启停闸门）、vipLevel（付费等级）、memberLevel（社交圈枚举展示）；
+  // memberLevel/formalizedAt 由统一状态入口同步写入，避免出现两个互相矛盾的真相源。
+  memberState          Int       @default(0) @map("member_state")
+  memberStateUpdatedAt DateTime? @map("member_state_updated_at") // 状态更新时间（要求 5）
+  stateVersion         Int       @default(0) @map("state_version") // 乐观锁：CAS 更新防并发覆盖
+  registrationRole     Role?     @map("registration_role") // 注册时选择的角色（审计/按角色必填判定）
+
+  // —— 账户详情「身份认证资料」OCR 结构化字段（2026-11-10）——
+  // 由身份证人像面识别后回填，也可手动填写并参与「手填值 ↔ 识别值」比对校验。
+  // 出生日期用字符串存 YYYY-MM-DD / YYYY年M月D日，避免 DateTime 时区把日期偏移一天。
+  nation          String? @map("nation")
+  idCardBirthDate String? @map("id_card_birth_date")
+  idCardAddress   String? @map("id_card_address")
+  // —— 证件有效期 / 长期有效（2026-11-12 业务申请表单「主体资质材料」共用）——
+  // 「主体资质材料」与「身份认证资料」是同一份资料的两个视图，字段必须落在同一张 User 表，
+  // 禁止在 QualificationApplication 里另建一套身份资料表 / 另存用户填写副本。
+  idCardExpire    String? @map("id_card_expire")
+  idCardLongTerm  Boolean @default(false) @map("id_card_long_term")
+
+  // —— 身份认证材料（OCR 材料合法性校验标记；**不是实名认证 / 不含活体或人脸比对**）——
+  // 仅代表「用户提交的身份证正反面是合法、相关、可识别且正反面信息一致的证件材料」。
+  // 高风险功能由统一策略层读取此标记；普通用户转正不依赖它。
+  identityMaterialVerified     Boolean                 @default(false) @map("identity_material_verified")
+  identityMaterialVerifiedAt   DateTime?               @map("identity_material_verified_at")
+  identityMaterialCheckStatus  String?                 @map("identity_material_check_status") // VERIFIED / QUALITY_RETRY / BLOCKED
+  identityMaterialCheckMessage String?                 @map("identity_material_check_message")
+  identityMaterialChecks       IdentityMaterialCheck[]
+
   // —— 评价与反馈 / 消息（P3/P4）回向关系 ——
   ticketsReporter  Ticket[]                   @relation("TicketReporter")
   ticketsTarget    Ticket[]                   @relation("TicketTarget")
@@ -186,6 +216,26 @@ model User {
   joinApplications TeamJoinApplication[]      @relation("JoinApplicationUser")
 
   @@index([suspendedAt])
+}
+
+/// 身份证材料合法性校验记录（OCR 审计；只存判定结果与可识别字段，不宣称实名认证）
+/// result: VERIFIED=材料合法且正反面一致 / QUALITY_RETRY=图像质量导致低置信度可重试 / BLOCKED=无关图片或明显不一致
+model IdentityMaterialCheck {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  frontKey    String?  @map("front_key")
+  backKey     String?  @map("back_key")
+  result      String   @default("PENDING") @map("result")
+  confidence  Float?
+  simulated   Boolean  @default(false) // 开发态模拟 OCR 判定标记；接入真实 OCR 后为 false
+  frontFields Json?    @map("front_fields")
+  backFields  Json?    @map("back_fields")
+  message     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("identity_material_checks")
 }
 
 model Project {
@@ -332,10 +382,41 @@ model Asset {
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   refs            WorkImageRef[]
   flowAttachments FlowAttachment[]
+  shares          AssetShare[]
 
   @@index([userId])
   @@index([deletedAt])
   @@index([origin, status])
+}
+
+/// 私有图片分享给其他对象（用户 / 服务商 / 代理商 / 全平台）。逻辑删除（revokedAt）实现撤回。
+model AssetShare {
+  id         String           @id @default(cuid())
+  assetId    String           @map("asset_id")
+  targetType String           @map("target_type") // USER | SERVICE_PROVIDER | AGENT | PLATFORM
+  targetId   String           @map("target_id") // 接收方 userId；PLATFORM 用哨兵 '__platform__'
+  ownerId    String           @map("owner_id") // 分享发起方 userId
+  sharedAt   DateTime         @default(now()) @map("shared_at")
+  revokedAt  DateTime?        @map("revoked_at") // 逻辑删除（撤回）
+  asset      Asset            @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  hides      AssetShareHide[]
+
+  @@unique([assetId, targetType, targetId])
+  @@index([targetId, targetType, revokedAt])
+  @@index([ownerId, revokedAt])
+}
+
+/// 共享「仅对本人隐藏」：接收方撤销分享只写本人隐藏状态，
+/// 不改动 AssetShare 原始记录，也不影响分享方记录与其他接收方的可见性。
+model AssetShareHide {
+  id       String     @id @default(cuid())
+  shareId  String     @map("share_id")
+  userId   String     @map("user_id")
+  hiddenAt DateTime   @default(now()) @map("hidden_at")
+  share    AssetShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+
+  @@unique([shareId, userId])
+  @@index([userId])
 }
 
 // 图 ↔ 作品 引用（编辑器选用图库图片时写入；crop 仅作变换参数，不破坏原图）
@@ -415,6 +496,8 @@ model Withdrawal {
   agentReviewedAt   DateTime? @map("agent_reviewed_at")
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
+  // 流转中心镜像工单回指（mirrorOnly 单向投影；领域 Withdrawal 为资金真相，本列仅作链接，不参与资金闸门）
+  flowTicketId      String?   @unique @map("flow_ticket_id")
 
   provider User? @relation(fields: [providerId], references: [id])
 
@@ -650,6 +733,8 @@ model QualificationApplication {
   // 进入**当前状态**的时间（每次流转同事务刷新），超时扫描据此计算停留时长，
   // 避免每单都去 join transition 表取最新一条
   stageEnteredAt      DateTime? @map("stage_entered_at")
+  // —— 流转中心镜像单（Phase 2：mirrorOnly 单向投影，领域 QualificationApplication.status 仍为唯一真相）——
+  flowTicketId        String?   @unique @map("flow_ticket_id")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
@@ -732,6 +817,8 @@ model RecruitLead {
   ownerAgentId String?  @map("owner_agent_id") // 归属代理商（辖区隔离锚点）
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
+  // 流转中心镜像工单回指（mirrorOnly 单向投影；领域 RecruitLead 为真相，本列仅作链接）
+  flowTicketId String?  @unique @map("flow_ticket_id")
 
   @@index([regionPath])
   @@index([ownerAgentId])
@@ -946,8 +1033,45 @@ model TeamJoinApplication {
   // —— T2：提交时角色快照（升级后用于区分历史身份）——
   applicantRoleAtSubmission String? @map("applicant_role_at_submission")
 
+  // —— 流转中心镜像单（Phase 2：mirrorOnly 单向投影，领域 TeamJoinApplication.status 仍为唯一真相）——
+  flowTicketId String? @unique @map("flow_ticket_id")
+
+  // —— U5：收编进统一管线后的流转留痕（与 QualificationTransition / RoleDowngradeTransition 对称）——
+  transitions TeamJoinTransition[]
+
   @@index([orgType, orgId, status])
   @@index([userId, status])
+}
+
+// ————————————————————————————————————————————————
+// 加入团队申请流转记录（U5 · JOIN 隧道收编统一管线）
+// 对称于 QualificationTransition / RoleDowngradeTransition：每次状态变更同事务落一条，
+// 由 TeamJoinPipelineService.transition() 统一写入（流程编排 + 流转留痕 + 幂等键）。
+// ————————————————————————————————————————————————
+model TeamJoinTransition {
+  id             String   @id @default(cuid())
+  applicationId  String   @map("application_id")
+  // 起始状态；首条为 INIT（submit 以 INIT 起笔）
+  fromStatus     String   @map("from_status")
+  toStatus       String   @map("to_status")
+  action         String
+  actorId        String   @map("actor_id")
+  actorRole      String   @map("actor_role")
+  // 操作人展示名快照（realName / nickname），防止人员改名后历史失真
+  actorName      String?  @map("actor_name")
+  // 原因 / 审核意见（拒绝必填）
+  reason         String?
+  // 流转后申请关键字段快照
+  snapshot       Json?
+  // 幂等键：同一申请 + 同一业务幂等键只产生一条记录，重复提交直接复用既有结果。
+  // 由调用方按「动作 + 业务指纹」构造（如 `JOIN_ACCEPT:<appId>`），NULL 不参与唯一约束。
+  idempotencyKey String?  @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  application TeamJoinApplication @relation(fields: [applicationId], references: [id])
+
+  @@unique([applicationId, idempotencyKey])
+  @@index([applicationId, createdAt])
 }
 
 // ————————————————————————————————————————————————
@@ -1627,6 +1751,8 @@ enum FlowKind {
   CONTRACT_SIGNING
   AGREEMENT_SUPPLEMENT
   QUALIFICATION_UPLOAD
+  TEAM_JOIN
+  WITHDRAWAL_REVIEW
 }
 
 enum FlowStatus {
@@ -1689,7 +1815,9 @@ model FlowTicket {
   status          FlowStatus @default(DRAFT) @map("status")
   defVersion      Int        @default(1) @map("def_version") // 建单时钉住的状态机定义版本（§5.5）
   version         Int        @default(1) @map("version") // 乐观并发版本号，每次 transition +1
-  title           String     @map("title")
+  title           String     @map("title") // 中文兜底标题：搜索、通知、导出与无 i18n 消费方使用
+  titleKey        String?    @map("title_key") // 系统生成标题的 i18n 模板键（如 flow.mirror.title.withdrawal）
+  titleParams     Json?      @map("title_params") // 模板插值参数（业务数据原值，不预格式化）
   summary         String?    @map("summary")
   initiatorId     String     @map("initiator_id")
   initiatorRole   Role       @map("initiator_role")

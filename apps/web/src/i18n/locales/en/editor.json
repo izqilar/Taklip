@@ -297,6 +297,7 @@
     }
   },
   "fill": {
+    "clear": "Clear fill",
     "type": "Fill type",
     "typeSolid": "Solid",
     "typeGradient": "Gradient",

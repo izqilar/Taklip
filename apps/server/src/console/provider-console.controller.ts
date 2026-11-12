@@ -34,6 +34,8 @@ import {
 import { PublishService } from '../publish/publish.service';
 import { StaffService } from './staff.service';
 import { ContributionService } from '../contribution/contribution.service';
+import { WithdrawalFlowMirrorService } from '../wallet/withdrawal-flow-mirror.service';
+import { composeWithdrawalTodoTitle } from '../wallet/withdrawal-notice';
 import { CreateStaffDto, UpdateStaffDto } from './dto/staff.dto';
 import { AdvanceContractDto } from './dto/advance-contract.dto';
 
@@ -115,6 +117,8 @@ export class ProviderConsoleController {
     private readonly publishService: PublishService,
     private readonly staff: StaffService,
     private readonly contribution: ContributionService,
+    // 提现镜像投影（只读快照；镜像服务不注入 WalletService，结构上无法触碰资金）
+    private readonly withdrawalMirror: WithdrawalFlowMirrorService,
   ) {}
 
   /** 我的看板：钱包 + 订单 + 服务 + 反馈概览 */
@@ -1414,7 +1418,15 @@ export class ProviderConsoleController {
     };
   }
 
-  /** 提现申请（扣减可提现余额，状态 pending 待打款） */
+  /**
+   * 提现申请（扣减可提现余额，状态 pending 待打款）。
+   *
+   * 与 `POST /api/wallet/withdraw` 是并列的两个服务商提现入口，**资金语义必须完全一致**：
+   *  - 事务内完成「校验余额 → 建 Withdrawal → 扣 balance → 累计 withdrawn」；
+   *    （此前本入口只扣 balance 不累计 withdrawn，而 ADMIN 驳回时会 `withdrawn -= amount`，
+   *     会把累计可提现流水打成负数——Phase 5 一并修正）
+   *  - 同事务投影流转中心镜像工单（mirrorOnly；镜像层绝不动账）。
+   */
   @Post('withdrawals')
   @Roles('SERVICE_PROVIDER', 'ADMIN')
   @UseGuards(RolesGuard)
@@ -1424,28 +1436,49 @@ export class ProviderConsoleController {
     @Query('subject') subject?: string,
   ) {
     const uid = subjectId(req, subject);
-    const wallet = await this.prisma.providerWallet.findUnique({
-      where: { providerId: uid },
-    });
-    if (!wallet) throw new BadRequestException('钱包不存在');
     const amount = Math.round(Number(body.amount));
     if (!amount || amount <= 0) throw new BadRequestException('金额无效');
-    if (amount > wallet.balance)
-      throw new BadRequestException('提现金额不可超过可提现余额');
-    const wd = await this.prisma.withdrawal.create({
-      data: {
-        providerId: uid,
-        walletId: wallet.id,
-        amount,
-        status: 'pending',
-        currency: 'CNY',
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const wallet = await tx.providerWallet.findUnique({ where: { providerId: uid } });
+      if (!wallet) throw new BadRequestException('钱包不存在');
+      if (amount > wallet.balance) throw new BadRequestException('提现金额不可超过可提现余额');
+      const wd = await tx.withdrawal.create({
+        data: {
+          providerId: uid,
+          walletId: wallet.id,
+          amount,
+          status: 'pending',
+          currency: 'CNY',
+        },
+      });
+      await tx.providerWallet.update({
+        where: { id: wallet.id },
+        data: { balance: { decrement: amount }, withdrawn: { increment: amount } },
+      });
+      const owner = await tx.user.findUnique({ where: { id: uid }, select: { regionPath: true } });
+      await this.withdrawalMirror.mirror(
+        tx,
+        {
+          id: wd.id,
+          ownerType: 'PROVIDER',
+          providerId: uid,
+          agentId: null,
+          amount,
+          status: wd.status,
+          reviewStage: wd.reviewStage,
+          regionPath: owner?.regionPath ?? null,
+          initiatorId: uid,
+          initiatorRole: 'SERVICE_PROVIDER',
+          titleHint: composeWithdrawalTodoTitle({ amount, ownerType: 'PROVIDER' }),
+        },
+        {
+          id: req.user.id,
+          role: req.user.role,
+          regionPath: req.user.regionPath,
+        },
+      );
+      return wd;
     });
-    await this.prisma.providerWallet.update({
-      where: { id: wallet.id },
-      data: { balance: { decrement: amount } },
-    });
-    return wd;
   }
 
   /**

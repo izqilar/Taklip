@@ -1,7 +1,8 @@
 import React from 'react';
-import { TRANSITION_ACTIONS, STATUS_META } from '@h5design/flow-core';
+import { STATUS_META } from '@h5design/flow-core';
 import type { FlowAction, FlowStatus } from '@h5design/flow-core';
 import { NEUTRAL, toneColor } from './theme';
+import { actionLabel, roleLabel, statusLabel, type FlowTranslate } from './labels';
 
 export interface TransitionView {
   seq: number;
@@ -18,19 +19,20 @@ export interface TransitionView {
 
 export interface TransitionTimelineProps {
   items: TransitionView[];
-  t?: (i18nKey: string, fallback: string) => string;
+  t?: FlowTranslate;
 }
 
-/** 流转留痕时间线：逐条展示动作、状态迁移、操作席位、备注与附件（倒序） */
+/** 流转留痕时间线：逐条展示动作、状态迁移、操作席位、备注与附件。
+ *  排序为「倒序（最新在上）」—— 与工单详情「流转记录」板块一致：自上而下展示由新到旧。 */
 export function TransitionTimeline({ items, t }: TransitionTimelineProps) {
-  const ordered = [...items].sort((a, b) => a.seq - b.seq);
+  const ordered = [...items].sort((a, b) => b.seq - a.seq);
   return React.createElement(
     'div',
     { style: { padding: '4px 0' } },
     ordered.map((it, idx) => {
-      const act = TRANSITION_ACTIONS[it.action];
-      const actLabel = t ? t(`flow.action.${it.action}`, act?.note ?? it.action) : act?.note ?? it.action;
-      const toLabel = STATUS_META[it.toStatus]?.label ?? it.toStatus;
+      const actLabel = actionLabel(it.action, t);
+      const toLabel = statusLabel(it.toStatus, t);
+      const fromLabel = statusLabel(it.fromStatus, t);
       const c = toneColor(STATUS_META[it.toStatus]?.tone ?? 'neutral');
       const last = idx === ordered.length - 1;
       return React.createElement(
@@ -67,8 +69,8 @@ export function TransitionTimeline({ items, t }: TransitionTimelineProps) {
           React.createElement(
             'div',
             { style: { fontSize: 12, color: NEUTRAL.ink2, marginTop: 2 } },
-            `${STATUS_META[it.fromStatus]?.label ?? it.fromStatus} → ${toLabel}`,
-            it.actorRole ? ` · ${it.actorRole}` : '',
+            `${fromLabel} → ${toLabel}`,
+            it.actorRole ? ` · ${roleLabel(it.actorRole, t)}` : '',
           ),
           it.note ? React.createElement('div', { style: { fontSize: 12, color: NEUTRAL.ink2, marginTop: 4 } }, it.note) : null,
           it.attachments && it.attachments.length
@@ -89,7 +91,7 @@ export function TransitionTimeline({ items, t }: TransitionTimelineProps) {
                         color: NEUTRAL.ink2,
                       },
                     },
-                    a.label || a.category || '附件',
+                    a.label || a.category || (t ? t('flow.attachment', '附件') : '附件'),
                   ),
                 ),
               )

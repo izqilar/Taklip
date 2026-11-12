@@ -9,7 +9,9 @@
  *
  * 本文件是 flow 模块内部的轻量接入：
  *   · 不改动既有 social-circle 实现（避免牵一发动全身）；
- *   · 与其保持逐字一致的行为：被视察用户不存在时仍改写 id，由下游查询自然落空。
+ *   · 在 social-circle 的「id + role」基础上额外补齐区域维度（regionPath/regionId/agentId）
+ *     与 status —— flow 的资源级作用域按 regionPath 前缀收敛，缺字段会让 AGENT 视察窗口 500；
+ *   · 被视察用户不存在时仍改写 id，由下游查询自然落空（与 social-circle 同语义）。
  * TODO(重构 debt)：待更多模块需要该语义时，提取为 `common/utils/effective-user.ts` 并由两处共用。
  */
 import type { Prisma } from '../../prisma/prisma-client';
@@ -28,10 +30,20 @@ export async function effectiveActorAsRole(
   if (user.role !== 'ADMIN' || !subject) return user;
   const target = await prisma.user.findUnique({
     where: { id: subject },
-    select: { role: true },
+    // 不能只取 role：flow-scope 的 AGENT 辖区谓词依赖 regionPath，
+    // ADMIN 自身 regionPath 恒为 null，只改 id+role 会拼出 { regionPath: { startsWith: null } }
+    // 让 Prisma 抛 "Argument startsWith is missing" → 视察窗口流转中心 500。
+    // 与 JwtUser 的区域/状态维度一并按被视察者真实值落地，才能做到「所见即被视察者所见」。
+    select: {
+      role: true,
+      regionPath: true,
+      regionId: true,
+      agentId: true,
+      status: true,
+    },
   });
   // 即便查不到也要改 id：让下游按「被视察者」口径查询并自然为空，而非退回 ADMIN 全量可见
-  return target ? { ...user, id: subject, role: target.role } : { ...user, id: subject };
+  return target ? { ...user, ...target, id: subject } : { ...user, id: subject };
 }
 
 /** 当前请求是否为「代位视察」（仅供留痕与审计判定使用） */

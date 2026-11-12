@@ -8,6 +8,23 @@ export function invalidateAccessCache() {
   cache = null;
 }
 
+/**
+ * 读取当前登录者的权限摘要（与服务端 `/auth/access` 同源，进程内缓存一次）。
+ * 供需要按角色决定跳转目标 / 展示差异的页面使用（如流转中心里镜像单的「前往处理」深链）：
+ * 提现领域页在总台、代理商、服务商三层各有一条路由，必须按当前角色落到正确的层。
+ */
+export async function getAccessInfo(): Promise<AccessInfo | null> {
+  if (cache) return cache;
+  try {
+    const res = await fetch(`${API_URL}/auth/access`, { headers: authHeaders() });
+    if (!res.ok) return null;
+    cache = (await res.json()) as AccessInfo;
+    return cache;
+  } catch {
+    return null;
+  }
+}
+
 function permFor(resource: string, action: string): string | null {
   // P1：团队写操作门控（与服务端 OrgAccess requirePerm 同源）。仅成员关系 + team:manage 可写，
   // 其余动作（读/列表）对成员开放，交由 canSeeByRole 判定显隐。
@@ -48,6 +65,17 @@ function permFor(resource: string, action: string): string | null {
 
 function canSeeByRole(resource: string | undefined, role: string | undefined, staff?: StaffMembershipLite[]): boolean | null {
   if (!resource) return null;
+  // 流转中心：四视角各一个入口（同一路由 /admin/flow-tickets，由服务端 viewPredicate + buildFlowScope
+  // 收敛数据边界）。故**不做角色拦截**，登录即可见；数据可见范围完全交给服务端作用域（SELF/REGION/ALL）。
+  // ⚠️ 必须显式登记：否则 `admin/flow-tickets` 会掉进下方「admin/* 未映射一律拒绝」的兜底分支被误拒。
+  if (
+    resource === 'admin/flow-tickets' ||
+    resource === 'agent/flow-tickets' ||
+    resource === 'sp/flow-tickets' ||
+    resource === 'user/flow-tickets'
+  ) {
+    return true;
+  }
   const inLayer = (layer: StaffMembershipLite['orgType']) => (staff ?? []).some((s) => s.orgType === layer);
   // 总台根 / 财务中心 / 系统级资源（字体、模板审核、角色权限、系统设置、操作日志）：
   // 仅 ADMIN。员工（含总台员工）即便有 CONSOLE 成员关系也不开放系统级菜单（R-03 防越权）。

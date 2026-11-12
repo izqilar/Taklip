@@ -11,6 +11,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  GalleryEyeIcon,
+  GalleryCropIcon,
+  GalleryTrashIcon,
+  GalleryShareIcon,
+} from '@h5design/ui';
 import { api, getStoredToken } from '@/api/client';
 
 /** 图库单图硬上限 2MB（与后端 MAX_GALLERY_BYTES 一致；前端预压缩保证达标） */
@@ -31,6 +37,22 @@ export interface GalleryAsset {
   usedInWorks?: number;
   /** 内容哈希：用于裁剪「原位替换原图」后让缩略图缓存失效并刷新（与后端 sha256 一致） */
   sha256?: string;
+  /** 是否为别人分享给我的图片（后端 list 现会额外返回接收方图片） */
+  shared?: boolean;
+  /** 是否可编辑（接收的共享图不可编辑：不可裁剪/删除/再分享） */
+  canEdit?: boolean;
+  /** 共享来源用户 id */
+  sharedFromUserId?: string;
+  /** 共享来源用户昵称/姓名 */
+  sharedFromName?: string;
+  /** 共享时间（ISO 字符串） */
+  sharedAt?: string;
+  /** 共享目标类型（我收到的图标记当初被分享到的目标类型） */
+  shareTargetType?: string;
+  /** 共享记录 id（接收方「删除共享图片」时据此撤销共享；后端 list 对共享图返回） */
+  shareId?: string;
+  /** 该图是否被我分享出去（owner 维度的有效外部分享）；用于卡片「已分享」标记，与 shared(接收)互斥 */
+  sharedOut?: boolean;
 }
 
 export interface Quota {
@@ -240,7 +262,33 @@ export function useGalleryData() {
   );
 
   /**
+   * 撤销共享：接收方把别人分享给我的图从自己图库移除（原图与分享方记录都不动，只断开本人可见性）。
+   *
+   * 服务端语义（见 asset.service.ts revokeShare 接收方分支）：接收方撤销 = **仅对本人隐藏**，
+   * 且按图片维度收敛 —— 同一张图即使同时存在「定向给我」与「全平台」等多条授权，
+   * 服务端一次调用即隐藏该图对本人的全部有效授权。故前端只需传一个 shareId，
+   * 与运营端 apps/admin/src/gallery/galleryShared.tsx 的 onDelete 行为完全一致。
+   */
+  const revokeShared = useCallback(
+    async (asset: GalleryAsset) => {
+      if (!asset.shareId) {
+        window.alert(t('gallery.delErr', { defaultValue: '删除失败' }));
+        return;
+      }
+      try {
+        await api.revokeAssetShare(asset.shareId);
+        await load();
+      } catch {
+        window.alert(t('gallery.delErr', { defaultValue: '删除失败' }));
+      }
+    },
+    [load, t],
+  );
+
+  /**
    * 删除入口：二次确认后再执行（与服务商端 apps/admin GalleryPage 行为一致）。
+   * - 接收的共享图（asset.shared）：语义为「撤销共享」——确认后仅对本人的授权做隐藏，
+   *   从本图库移除（不影响分享方原图与其他接收方）。
    * - 普通图片：常规确认，说明会同时移除磁盘文件且不可恢复。
    * - 被作品使用（usedInWorks>0）：额外点名作品数，警示作品内该图可能失效；
    *   用户确认后带 force=1 强制删除（服务端默认仍以 409 兜底硬保护）。
@@ -248,6 +296,18 @@ export function useGalleryData() {
    */
   const confirmRemove = useCallback(
     (asset: GalleryAsset) => {
+      const noConfirm =
+        typeof window === 'undefined' || typeof window.confirm !== 'function';
+      // —— 接收的共享图：撤销共享（仅对本人隐藏，不影响分享方原图与其他接收方） ——
+      if (asset.shared) {
+        const tip = t('gallery.deleteSharedConfirm', {
+          defaultValue: '确认删除该分享图片？将从你的图库移除，不影响分享方的分享。',
+        });
+        if (noConfirm || window.confirm(tip)) {
+          void revokeShared(asset);
+        }
+        return;
+      }
       const inUse = (asset.usedInWorks ?? 0) > 0;
       const name = asset.name || t('gallery.thisImage', { defaultValue: '该图片' });
       const content = inUse
@@ -258,7 +318,7 @@ export function useGalleryData() {
         : t('gallery.delConfirm', {
             defaultValue: `「${name}」将从图库和磁盘中永久删除，且无法恢复。`,
           });
-      if (typeof window === 'undefined' || typeof window.confirm !== 'function') {
+      if (noConfirm) {
         void remove(asset.id, inUse);
         return;
       }
@@ -266,7 +326,7 @@ export function useGalleryData() {
         void remove(asset.id, inUse);
       }
     },
-    [remove, t],
+    [remove, revokeShared, t],
   );
 
   const full = quota ? quota.used >= quota.limit : false;
@@ -344,6 +404,8 @@ export function GalleryCard({
   onPreview,
   onDelete,
   onCrop,
+  onShare,
+  onTrace,
   onSelect,
 }: {
   asset: GalleryAsset;
@@ -351,6 +413,10 @@ export function GalleryCard({
   onPreview: () => void;
   onDelete: () => void;
   onCrop: () => void;
+  /** 分享图片给其他对象（仅自己的图可见） */
+  onShare?: () => void;
+  /** 接收的共享图点击「共享图片」标签追溯共享来源 */
+  onTrace?: () => void;
   /** 弹窗模式提供：点击缩略图即选中并关闭弹窗 */
   onSelect?: () => void;
 }) {
@@ -389,68 +455,119 @@ export function GalleryCard({
       <div className="p-2" style={{ fontSize: 12 }}>
         {/* 原先展示的图片文件名，按需求替换为「作品引用状态」标签（显著位置：缩略图正下方首行）；
             文件名下沉到缩略图 title，悬停仍可查看，避免信息丢失。 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+        {/* 状态行：左侧「作品引用状态」，右侧「已分享」标记（被我分享出去时显示）；两端对齐 */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 2 }}>
           <UsageTag inUse={inUse} count={asset.usedInWorks ?? 0} />
+          {asset.sharedOut ? (
+            <span
+              title={t('gallery.sharedOutTip', { defaultValue: '该图片已分享给其他人' })}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                flex: 'none',
+                borderRadius: 10,
+                padding: '1px 8px',
+                fontSize: 11,
+                fontWeight: 600,
+                lineHeight: '16px',
+                background: 'rgba(224,138,30,0.14)',
+                color: '#E08A1E',
+              }}
+            >
+              <i style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', display: 'block' }} />
+              {t('gallery.sharedOut', { defaultValue: '已分享' })}
+            </span>
+          ) : null}
         </div>
         <div style={{ color: '#999' }}>
           {asset.width && asset.height ? `${asset.width}×${asset.height} · ` : ''}
           {fmtSize(asset.size)}
         </div>
+        {/* 接收的共享图：缩略图正下方标注「共享图片」徽标（中性 chip），
+            悬停 title 展示来源与分享时间，避免卡片信息过密。
+            传入 onTrace 时该 chip 可点击，弹出「共享记录」追溯分享来源。 */}
+        {asset.shared ? (
+          <div style={{ marginTop: 4 }}>
+            {onTrace ? (
+              <button
+                type="button"
+                onClick={onTrace}
+                title={`${asset.sharedFromName || ''}${asset.sharedAt ? ' · ' + new Date(asset.sharedAt).toLocaleString() : ''}`}
+                style={{
+                  /* font 简写必须写在 fontSize/lineHeight 之前：否则会把字号/行高重置为 inherit，
+                     导致按钮与相邻标签（span 版 chip）视觉不一致。 */
+                  font: 'inherit',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  borderRadius: 4,
+                  padding: '1px 6px',
+                  fontSize: 11,
+                  lineHeight: '16px',
+                  background: 'rgba(210,72,48,0.10)',
+                  color: '#B2442B',
+                  cursor: 'pointer',
+                  border: 'none',
+                  appearance: 'none',
+                }}
+              >
+                {t('gallery.sharedImage', { defaultValue: '分享图片' })}
+              </button>
+            ) : (
+              <span
+                title={`${asset.sharedFromName || ''}${asset.sharedAt ? ' · ' + new Date(asset.sharedAt).toLocaleString() : ''}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  borderRadius: 4,
+                  padding: '1px 6px',
+                  fontSize: 11,
+                  lineHeight: '16px',
+                  background: 'rgba(210,72,48,0.10)',
+                  color: '#B2442B',
+                }}
+              >
+                {t('gallery.sharedImage', { defaultValue: '分享图片' })}
+              </span>
+            )}
+          </div>
+        ) : null}
         {/* 操作按钮组：与服务商端（apps/admin GalleryPage）IconBtn 保持完全一致的
-            尺寸 / 圆角 / 边框 / 间距 / 排布 / hover / danger 表现 */}
+            尺寸 / 圆角 / 边框 / 间距 / 排布 / hover / danger 表现。
+            自有图：预览 / 裁剪 / 删除 /（可选）分享；接收的共享图：仅 预览 / 删除（=撤销共享）。 */}
         <div style={{ display: 'flex', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
           <IconBtn title={t('gallery.preview', { defaultValue: '预览' })} onClick={onPreview}>
-            <EyeIcon />
+            <GalleryEyeIcon />
           </IconBtn>
-          <IconBtn title={t('gallery.crop', { defaultValue: '裁剪' })} onClick={onCrop}>
-            <ScissorIcon />
-          </IconBtn>
-          <IconBtn title={t('gallery.delete', { defaultValue: '删除' })} danger onClick={onDelete}>
-            <TrashIcon />
-          </IconBtn>
+          {asset.shared ? (
+            <IconBtn title={t('gallery.delete', { defaultValue: '删除' })} danger onClick={onDelete}>
+              <GalleryTrashIcon />
+            </IconBtn>
+          ) : (
+            <>
+              <IconBtn title={t('gallery.crop', { defaultValue: '裁剪' })} onClick={onCrop}>
+                <GalleryCropIcon />
+              </IconBtn>
+              <IconBtn title={t('gallery.delete', { defaultValue: '删除' })} danger onClick={onDelete}>
+                <GalleryTrashIcon />
+              </IconBtn>
+              {onShare ? (
+                <IconBtn title={t('gallery.share', { defaultValue: '分享' })} onClick={onShare}>
+                  <GalleryShareIcon />
+                </IconBtn>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/* —— 图库卡片图标：与运营端 antd 图标视觉对齐（1.6 描边、currentColor、14px）——
-   web 端未引入 @ant-design/icons（无该依赖），此处以内联 SVG 复刻 antd
-   EyeOutlined / ScissorOutlined / DeleteOutlined 的形状与描边，保持两端按钮观感一致。 */
-const ICON_SIZE = 14;
-const ICON_STROKE = 1.6;
-
-function EyeIcon() {
-  return (
-    <svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={ICON_STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
-function ScissorIcon() {
-  return (
-    <svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={ICON_STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <circle cx="6" cy="6" r="3" />
-      <circle cx="6" cy="18" r="3" />
-      <line x1="20" y1="4" x2="8.12" y2="15.88" />
-      <line x1="14.47" y1="14.48" x2="20" y2="20" />
-      <line x1="8.12" y1="8.12" x2="12" y2="12" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={ICON_STROKE} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6M14 11v6" />
-      <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
-    </svg>
-  );
-}
+/* —— 图库卡片图标 ——
+   预览 / 裁剪 / 删除 / 分享四个图标统一来自 @h5design/ui（GalleryEyeIcon /
+   GalleryCropIcon / GalleryTrashIcon / GalleryShareIcon），与运营端共用单一真值，
+   保证两端按钮观感完全一致。此处只保留按钮外壳。 */
 
 /** 图库卡片操作按钮（web / 运营端视觉一致：28×28、radius 6、border #e0e0e0、gap 4） */
 function IconBtn({

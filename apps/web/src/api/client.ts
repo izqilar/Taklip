@@ -89,13 +89,38 @@ export interface UserInfo {
   /** 身份证人像面 / 国徽面影像 URL */
   idCardFront?: string | null;
   idCardBack?: string | null;
+  /** 「身份认证资料」六字段 + 证件有效期（与业务申请表单「主体资质材料」共用同一份资料） */
+  nation?: string | null;
+  idCardBirthDate?: string | null;
+  idCardAddress?: string | null;
+  idCardExpire?: string | null;
+  idCardLongTerm?: boolean;
   /**
    * 登录后应落地的工作台（服务端 ROLE_HOME 单一真值，登录/注册/刷新令牌均带回）。
    * origin 为逻辑端标识：web = 用户端(:5173)；admin = 运营端(:5174)。
    * 与本端一致时内部跳转，不一致时跨端桥接（?ticket= 一次性票据）。
    */
   home?: { origin: 'web' | 'admin'; path: string };
+  /** —— 注册管线：整型会员状态 0=PRE_ACTIVE 预备会员 / 1=ACTIVE 正式会员 —— */
+  memberState?: number;
+  memberStateUpdatedAt?: string | null;
+  stateVersion?: number;
+  registrationRole?: UserRole | null;
+  memberLevel?: 'PROVISIONAL' | 'FORMAL';
+  /** 身份证「材料合法性校验」标记（不是实名认证） */
+  identityMaterialVerified?: boolean;
+  identityMaterialCheckStatus?: string | null;
+  identityMaterialCheckMessage?: string | null;
+  contactAddress?: string | null;
+  gender?: string | null;
 }
+
+/** 统一策略层拒绝码：由 App 根的 PolicyDeniedNotice 统一展示与引导 */
+export const POLICY_DENIED_CODES = new Set([
+  'PRE_ACTIVE_RESTRICTED',
+  'IDENTITY_MATERIAL_REQUIRED',
+  'FEATURE_ROLE_FORBIDDEN',
+]);
 
 export interface AuthResponse {
   accessToken: string;
@@ -107,6 +132,107 @@ export interface AuthResponse {
    * authStore 会把它并入 user 后再落 localStorage，使刷新后仍可读。
    */
   home?: UserInfo['home'];
+  /** 注册成功后统一为 0（预备会员），guide 指向「账户详情」唯一落点 */
+  memberState?: number;
+  guide?: string;
+}
+
+/** 转正缺失项（后端按角色计算，不含身份认证资料） */
+export interface MissingField {
+  field: string;
+  section: string;
+  sectionLabel: string;
+  label: string;
+}
+
+/** 会员状态摘要（GET /api/user/member-state） */
+export interface MemberStateSummary {
+  memberState: number;
+  memberStateLabel: string;
+  memberStateUpdatedAt: string | null;
+  stateVersion: number;
+  role: UserRole;
+  registrationRole: UserRole | null;
+  identityMaterialVerified: boolean;
+  identityMaterialCheckStatus: string | null;
+  identityMaterialCheckMessage: string | null;
+  missing: MissingField[];
+  canActivate: boolean;
+  /** 展示层能力矩阵：前端据此禁用按钮，最终拦截仍以后端为准 */
+  capabilities: Record<string, boolean>;
+  highRiskFeatureKeys: string[];
+  guide: string;
+}
+
+/** 身份证人像面识别的六字段（账户详情「身份认证资料」自动填充 / 比对校验） */
+export interface OcrRecognizedFields {
+  name?: string;
+  gender?: string;
+  nation?: string;
+  birthDate?: string;
+  idNumber?: string;
+  address?: string;
+}
+
+/** 账户详情「编辑」保存入参（原独立完善资料页逻辑已迁入） */
+export interface CompleteProfilePayload {
+  nickname?: string;
+  realName?: string;
+  bio?: string;
+  avatar?: string;
+  gender?: string;
+  email?: string;
+  newPassword?: string;
+  regionId?: string;
+  contactAddress?: string;
+  idCard?: string;
+  idCardFront?: string;
+  idCardBack?: string;
+  nation?: string;
+  idCardBirthDate?: string;
+  idCardAddress?: string;
+  /** 「身份认证资料」有效期至 / 长期有效（与业务申请表单「主体资质材料」同表字段） */
+  idCardExpire?: string;
+  idCardLongTerm?: boolean;
+}
+
+export interface CompleteProfileResult {
+  activated: boolean;
+  saved: boolean;
+  memberState: number;
+  missing: MissingField[];
+  errors: { field: string; message: string }[];
+  message: string;
+  membership: MemberStateSummary;
+}
+
+export interface VerifyMaterialPayload {
+  frontKey: string;
+  backKey: string;
+  realName?: string;
+  idCard?: string;
+  /** 手填的其余四字段：与证件识别结果逐字段比对，不一致由服务端判 BLOCKED */
+  gender?: string;
+  nation?: string;
+  birthDate?: string;
+  address?: string;
+  quality?: { blur?: boolean; glare?: boolean; cropped?: boolean; lowRes?: boolean };
+  sample?: 'normal' | 'irrelevant' | 'mismatch' | 'low-confidence';
+  recognized?: OcrRecognizedFields;
+}
+
+export interface VerifyMaterialResult {
+  status: 'VERIFIED' | 'QUALITY_RETRY' | 'BLOCKED';
+  verified: boolean;
+  message: string;
+  confidence: number;
+  issues: string[];
+  simulated: boolean;
+  provider: string;
+  recognized: OcrRecognizedFields | null;
+  scope: string;
+  guide: string;
+  membership: MemberStateSummary;
 }
 
 export interface ProjectListItem {
@@ -514,6 +640,26 @@ export async function buildAdminUrl(path = ''): Promise<string> {
     : `${ADMIN_BASE}${path}`;
 }
 
+/**
+ * 认证入口端点判定。
+ *
+ * ⚠️ 这些端点返回的 401 属于**业务失败**（账号密码错误 / 账户被停用 / 重置令牌无效），
+ *    不是「access token 过期」，因此**不得**进入「静默刷新令牌后重试」的管线。
+ *
+ * 历史缺陷（2026-10-30 定位）：登录端点的 401 走了刷新分支后，无论刷新成败都抛出
+ * 一个**不带 body** 的通用 401，服务端的 `ACCOUNT_DISABLED` 错误码被整个吞掉，
+ * 前端只能按状态码渲染成「登录失败，请检查手机号和密码」——把「账户已被停用」
+ * 误报成「密码错误」，用户反复核对密码却永远登不进去。
+ */
+function isAuthEntryEndpoint(path: string): boolean {
+  return (
+    path.startsWith('/api/auth/login') ||
+    path.startsWith('/api/auth/register') ||
+    path.startsWith('/api/auth/forgot-password') ||
+    path.startsWith('/api/auth/reset-password')
+  );
+}
+
 async function request<T>(
   path: string,
   options?: RequestInit,
@@ -536,7 +682,8 @@ async function request<T>(
   });
 
   // 访问令牌过期（401）：尝试用 refresh token 静默刷新后重试一次，避免用户被静默登出
-  if (res.status === 401 && !_retry) {
+  // ⚠️ 认证入口端点不走此分支：其 401 是业务失败，重试既无意义又会吞掉服务端错误码（见 isAuthEntryEndpoint）
+  if (res.status === 401 && !_retry && !isAuthEntryEndpoint(path)) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       return request<T>(path, options, true);
@@ -570,6 +717,28 @@ async function request<T>(
     if (res.status === 403 && body?.code === ROLE_MISMATCH_CODE && body?.identity) {
       reportFromServerIdentity(body.identity);
       throw new Error(IDENTITY_CHANGED_MESSAGE);
+    }
+
+    // ★ 统一策略层拒绝（预备会员 / 身份材料缺失 / 角色权限）：由 App 根的
+    //   PolicyDeniedNotice 统一展示服务端原文与引导跳转，业务页无需各自实现提示，
+    //   保证「提示语 + 跳转路径」全站一致。仍抛 ApiError 供调用方追加局部处理。
+    if (res.status === 403 && typeof body?.code === 'string' && POLICY_DENIED_CODES.has(body.code)) {
+      // 记住被拦下的目标功能，转正 / 材料校验成功后可返回原目标
+      try {
+        sessionStorage.setItem('policy:next', window.location.pathname + window.location.search);
+      } catch {
+        /* 隐私模式下 sessionStorage 不可用，忽略 */
+      }
+      window.dispatchEvent(
+        new CustomEvent('app:policy-denied', {
+          detail: {
+            code: body.code,
+            message: typeof body.message === 'string' ? body.message : '',
+            guide: typeof body.guide === 'string' ? body.guide : '/user/account',
+            feature: body.feature,
+          },
+        }),
+      );
     }
 
     // 结构化抛出：携带状态码与服务端消息，让上层（如登录页）按状态码给出精确文案，
@@ -667,15 +836,19 @@ async function requestBlobGet(path: string): Promise<Blob> {
 export const api = {
   // ── 认证 ──
   /**
-   * 注册（可扩展入驻意图）。
-   * extra.intent 仅为引导/统计语义（user|provider|agent），**不会**改变 role；
-   * 资质材料不由此无鉴权接口承载，注册后走 /onboarding 提交资格申请。
+   * 注册（注册管线改造）：role 三选一（USER / SERVICE_PROVIDER / AGENT）。
+   * 三种角色注册成功后统一为「预备会员」，响应回带 memberState=0 与 guide=/user/account；
+   * 兼容旧 intent 字段（user|provider|agent），同时提供时以 role 为准。
    */
   register: (
     phone: string,
     password: string,
     nickname?: string,
-    extra?: { realName?: string; intent?: 'user' | 'provider' | 'agent' },
+    extra?: {
+      realName?: string;
+      intent?: 'user' | 'provider' | 'agent';
+      role?: 'USER' | 'SERVICE_PROVIDER' | 'AGENT';
+    },
   ) =>
     request<AuthResponse>('/api/auth/register', {
       method: 'POST',
@@ -692,9 +865,11 @@ export const api = {
       body: JSON.stringify({ type, account, password }),
     }),
 
-  /** 忘记密码：提交任一登录标识，定位账户并发放重置凭证（D1 模拟送达会回带 devCode） */
+  /** 忘记密码：提交任一登录标识，定位账户并发放重置凭证（D1 模拟送达会回带 devCode）
+   *  simulated=true 表示当前为模拟送达模式（未接入真实 SMTP/SMS）：
+   *  此时「没拿到 devCode」= 账户不存在或已停用，前端据此给出明确提示而非让用户空等。 */
   forgotPassword: (identifier: string) =>
-    request<{ message: string; devChannel?: 'email' | 'sms' | 'none'; devCode?: string }>('/api/auth/forgot-password', {
+    request<{ message: string; simulated?: boolean; devChannel?: 'email' | 'sms' | 'none'; devCode?: string }>('/api/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ identifier }),
     }),
@@ -725,6 +900,30 @@ export const api = {
 
   getMe: () =>
     request<UserInfo>('/api/auth/me', { method: 'POST' }),
+
+  // ── 注册管线：会员状态 / 完善资料转正 / 身份材料合法性校验 ──
+  /** 会员状态摘要 + 转正缺失项 + 展示层能力矩阵（转正成功后据此刷新权限） */
+  getMemberState: () =>
+    request<MemberStateSummary>('/api/user/member-state'),
+
+  /** 保存「完善个人资料」：先暂存，再按角色校验必填项决定是否转正 */
+  completeProfile: (dto: CompleteProfilePayload) =>
+    request<CompleteProfileResult>('/api/user/profile/complete', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  /**
+   * 身份证正反面「材料合法性校验」（不是实名认证，不含活体/人脸比对）。
+   * 质量不足返回 QUALITY_RETRY 可重试；无关图片或信息不一致返回 BLOCKED。
+   */
+  verifyIdentityMaterial: (dto: VerifyMaterialPayload) =>
+    request<VerifyMaterialResult>('/api/user/identity-material/verify', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  // 行政区划树复用代理商工作台段已有的 api.getRegionTree()（返回 RegionNode[]），避免重复定义。
 
   /**
    * 通用 GET —— 用于 /api/user/* 等尚未逐一封装的端点。
@@ -819,6 +1018,17 @@ export const api = {
     idCard?: string;
     idCardFront?: string;
     idCardBack?: string;
+    /** 与账户详情「编辑」共用字段：性别 / 所在地 / 通讯地址 */
+    gender?: string;
+    regionId?: string;
+    contactAddress?: string;
+    /** 身份证人像面识别 / 手填的结构化字段 */
+    nation?: string;
+    idCardBirthDate?: string;
+    idCardAddress?: string;
+    /** 「身份认证资料」有效期至 / 长期有效 */
+    idCardExpire?: string;
+    idCardLongTerm?: boolean;
   }) =>
     request<UserInfo>('/api/auth/me', {
       method: 'PATCH',
@@ -1054,6 +1264,64 @@ export const api = {
 
   deleteAsset: (id: string) =>
     request<void>(`/api/assets/${id}`, { method: 'DELETE' }),
+
+  /** 分享图片给其他对象（USER / SERVICE_PROVIDER / AGENT / PLATFORM） */
+  shareAsset: (assetId: string, dto: { targetType: string; targetId?: string }) =>
+    request<{
+      id: string;
+      assetId: string;
+      targetType: string;
+      targetId: string;
+      ownerId: string;
+      sharedAt: string;
+      duplicated: boolean;
+    }>('/api/assets/' + assetId + '/share', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
+
+  /** 分享选对象：按 ID/手机号/姓名/昵称 检索用户（role: USER|SERVICE_PROVIDER|AGENT） */
+  searchShareUsers: (q: string, role: string) =>
+    request<
+      Array<{
+        id: string;
+        realName?: string | null;
+        nickname?: string | null;
+        phoneMasked?: string | null;
+        role?: string;
+        providerStatus?: string | null;
+      }>
+    >('/api/social-circles/search-users?q=' + encodeURIComponent(q) + '&role=' + encodeURIComponent(role)),
+
+  /**
+   * 某张图的有效共享记录（序号由前端索引）。
+   * 所有者调用返回该图全部有效共享（targetName=接收方名称）；
+   * 接收方调用仅返回授权给本人且未被本人隐藏的记录（sharerName=分享方），用于「共享图片」溯源。
+   */
+  listAssetShares: (assetId: string) =>
+    request<
+      Array<{
+        id: string;
+        targetType: string;
+        targetId: string;
+        targetName: string;
+        /** 分享方（图片所有者）：接收方溯源弹窗展示用 */
+        sharerId?: string;
+        sharerName?: string;
+        sharedAt: string;
+      }>
+    >('/api/assets/' + assetId + '/shares'),
+
+  /**
+   * 撤销共享（分享方「删除共享」/ 接收方「删除共享图片」共用）。
+   * 后端按主体分流：scope='owner' 表示全局失效（原始记录置 revokedAt）；
+   * scope='self' 表示仅对本人隐藏（不影响分享方记录与其他接收方）。
+   */
+  revokeAssetShare: (shareId: string) =>
+    request<{ id: string; revoked: boolean; scope?: 'owner' | 'self' }>(
+      '/api/assets/shares/' + shareId,
+      { method: 'DELETE' },
+    ),
 
   // ── 背景音乐 ──
   /** 获取平台预置的系统背景音乐列表（公开接口） */
@@ -1503,7 +1771,13 @@ export interface FlowTicketDetail extends FlowTicketRow {
 
 /** 流转工单端点（§14 / flow.controller）：列表 / 详情 / 统一转移入口 */
 export const apiFlow = {
-  list: (take = 50) => request<{ items: FlowTicketRow[]; total: number }>(`/api/flow/tickets?take=${take}`),
+  // ⚠️ 分页参数名是 `size` 不是 `take`：服务端 parseListQuery 只读 `size`，`take` 被静默忽略并按
+  //    defaultPageSize(=20) 截断（曾致列表恒为 20 条）。maxPageSize=100。
+  // `q`：服务端检索单号/标题/工单 ID + 命中用户（用户名/昵称/手机号/邮箱/用户 ID）的关联工单
+  list: (size = 50, q?: string) =>
+    request<{ items: FlowTicketRow[]; total: number }>(
+      `/api/flow/tickets?size=${size}${q ? `&q=${encodeURIComponent(q)}` : ''}`,
+    ),
   detail: (id: string) => request<FlowTicketDetail>(`/api/flow/tickets/${id}`),
   transition: (id: string, body: { action: string; reason?: string }) =>
     request<{ toStatus: string }>(`/api/flow/tickets/${id}/transition`, {

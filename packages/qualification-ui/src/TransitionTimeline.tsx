@@ -74,6 +74,8 @@ export function TransitionTimeline({ transitions, reverse = true, style }: Trans
                   {t.actorName ? ` · ` : ''}
                   {ROLE_LABEL[t.actorRole] ?? t.actorRole}
                 </span>
+                {/* 流转记录仅保留动作 / 操作人 / 时间 / 审核意见；
+                    「申请说明」已上移到展开区独立的「申请内容」板块，此处不再内联展示。 */}
                 <span style={{ marginLeft: 'auto', fontSize: 11.5, color: BRAND.ink3 }}>{fmtTime(t.createdAt)}</span>
               </div>
               {t.reason && (

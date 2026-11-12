@@ -29,6 +29,10 @@ import { PublishService } from '../publish/publish.service';
 import { QualificationPipelineService } from '../qualification/qualification-pipeline.service';
 import type { StageCheckInput } from '../qualification/qualification-pipeline.service';
 import { qualificationConfig as qualificationCfg } from '../qualification/qualification.config';
+import { AuditService } from '../audit/audit.service';
+import { RecruitLeadFlowMirrorService, composeRecruitTodoTitle, recruitSubject } from './recruit-flow-mirror.service';
+import { WithdrawalFlowMirrorService } from '../wallet/withdrawal-flow-mirror.service';
+import { composeWithdrawalTodoTitle } from '../wallet/withdrawal-notice';
 
 type ReqUser = Express.Request & { user: JwtUser };
 
@@ -80,7 +84,25 @@ export class AgentConsoleController {
     private readonly template: TemplateService,
     private readonly publish: PublishService,
     private readonly qualificationPipeline: QualificationPipelineService,
+    private readonly audit: AuditService,
+    private readonly recruitMirror: RecruitLeadFlowMirrorService,
+    private readonly withdrawalMirror: WithdrawalFlowMirrorService,
   ) {}
+
+  /** 把 JWT 用户转成镜像留痕操作人（含展示名 / 辖区） */
+  private mirrorOp(user: JwtUser): {
+    id: string;
+    role: string;
+    name: string | null;
+    regionPath: string | null;
+  } {
+    return {
+      id: user.id,
+      role: String(user.role),
+      name: user.realName || user.nickname || null,
+      regionPath: user.regionPath ?? null,
+    };
+  }
 
   /** 把 JWT 用户转成管线操作人（含展示名快照） */
   private toActor(user: JwtUser): { id: string; role: 'USER' | 'AGENT' | 'ADMIN'; name: string | null } {
@@ -435,15 +457,25 @@ export class AgentConsoleController {
   @Get('team/join-applications')
   @OrgAccess('AGENT', { requirePerm: 'team:manage' })
   @UseGuards(OrgAccessGuard)
-  async listJoinApplications(@Req() req: ReqUser, @Query('status') status?: string) {
-    return this.staff.listJoinQueue('AGENT', agentTeamOrg(req), status ?? 'PENDING');
+  async listJoinApplications(
+    @Req() req: ReqUser,
+    @Query('status') status?: string,
+    @Query('subject') subject?: string,
+  ) {
+    // 视察视角：ADMIN 选定某代理商后，队列必须按被视察代理商的 orgId 查（与 provider 侧同口径）。
+    // 历史缺陷：端点未声明/透传 subject，withSubject 注入的 ?subject= 被忽略 → orgId 回落 ADMIN 自己 → 恒空。
+    return this.staff.listJoinQueue('AGENT', agentTeamOrg(req, subject), status ?? 'PENDING');
   }
 
   @Get('team/join-applications/:id')
   @OrgAccess('AGENT', { requirePerm: 'team:manage' })
   @UseGuards(OrgAccessGuard)
-  async oneJoinApplication(@Req() req: ReqUser, @Param('id') id: string) {
-    return this.staff.oneJoin('AGENT', agentTeamOrg(req), id);
+  async oneJoinApplication(
+    @Req() req: ReqUser,
+    @Param('id') id: string,
+    @Query('subject') subject?: string,
+  ) {
+    return this.staff.oneJoin('AGENT', agentTeamOrg(req, subject), id);
   }
 
   @Post('team/join-applications/:id/accept')
@@ -453,8 +485,9 @@ export class AgentConsoleController {
     @Req() req: ReqUser,
     @Param('id') id: string,
     @Body() body: { staffRole?: string },
+    @Query('subject') subject?: string,
   ) {
-    const orgId = agentTeamOrg(req);
+    const orgId = agentTeamOrg(req, subject);
     const name = await this.orgDisplayName(orgId);
     return this.staff.acceptJoin(req.user, 'AGENT', orgId, name, id, body);
   }
@@ -466,8 +499,9 @@ export class AgentConsoleController {
     @Req() req: ReqUser,
     @Param('id') id: string,
     @Body() body: { reviewNote?: string },
+    @Query('subject') subject?: string,
   ) {
-    const orgId = agentTeamOrg(req);
+    const orgId = agentTeamOrg(req, subject);
     const name = await this.orgDisplayName(orgId);
     return this.staff.rejectJoin(req.user, 'AGENT', orgId, name, id, body?.reviewNote ?? '');
   }
@@ -678,6 +712,24 @@ export class AgentConsoleController {
           },
         });
         withdrawalId = wd.id;
+        // 同事务镜像投影（资金零触碰：仅投影状态，绝不动 balance/frozen）
+        await this.withdrawalMirror.mirror(
+          tx,
+          {
+            id: wd.id,
+            ownerType: 'AGENT',
+            providerId: null,
+            agentId,
+            amount,
+            status: wd.status,
+            reviewStage: wd.reviewStage,
+            regionPath: req.user.regionPath ?? null,
+            initiatorId: agentId,
+            initiatorRole: 'AGENT',
+            titleHint: composeWithdrawalTodoTitle({ amount, ownerType: 'AGENT' }),
+          },
+          this.mirrorOp(req.user),
+        );
       }
       const log = await tx.agentWalletLog.create({
         data: {
@@ -1072,20 +1124,48 @@ export class AgentConsoleController {
     }
     if (w.status !== 'pending') throw new BadRequestException('该提现已处理（资金闸门已闭合）');
     if (w.reviewStage !== 'AGENT_PENDING') throw new BadRequestException('该提现已初审');
+    // 解析镜像投影所需辖区（PROVIDER → 服务商辖区；AGENT 自有提现 → 该代理商自身辖区）
+    let mirrorRegion: string | null = w.provider?.regionPath ?? null;
+    if (w.ownerType === 'AGENT' && w.agentId) {
+      const agent = await this.prisma.user.findUnique({
+        where: { id: w.agentId },
+        select: { regionPath: true },
+      });
+      mirrorRegion = agent?.regionPath ?? null;
+    }
     const stage = body.pass ? 'AGENT_PASSED' : 'AGENT_REJECTED';
-    const updated = await this.prisma.withdrawal.update({
-      where: { id },
-      data: { reviewStage: stage, agentReviewedById: req.user.id, agentReviewedAt: new Date() },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.withdrawal.update({
+        where: { id },
+        data: { reviewStage: stage, agentReviewedById: req.user.id, agentReviewedAt: new Date() },
+      });
+      await this.withdrawalMirror.mirror(
+        tx,
+        {
+          id: row.id,
+          ownerType: row.ownerType,
+          providerId: row.providerId,
+          agentId: row.agentId,
+          amount: row.amount,
+          status: row.status,
+          reviewStage: row.reviewStage,
+          regionPath: mirrorRegion,
+          initiatorId:
+            row.ownerType === 'AGENT' ? (row.agentId ?? req.user.id) : (row.providerId ?? req.user.id),
+          initiatorRole: row.ownerType === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER',
+          titleHint: composeWithdrawalTodoTitle({ amount: row.amount, ownerType: row.ownerType }),
+        },
+        this.mirrorOp(req.user),
+      );
+      return row;
     });
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: req.user.id,
-        action: 'AGENT_WITHDRAWAL_FIRST_REVIEW',
-        targetType: 'WITHDRAWAL',
-        targetId: id,
-        reason: body.note ?? null,
-        after: { reviewStage: stage },
-      },
+    await this.audit.log({
+      actor: req.user,
+      action: 'AGENT_WITHDRAWAL_FIRST_REVIEW',
+      targetType: 'WITHDRAWAL',
+      targetId: id,
+      reason: body.note ?? null,
+      after: { reviewStage: stage },
     });
     return updated;
   }
@@ -1148,16 +1228,33 @@ export class AgentConsoleController {
       throw new ForbiddenException('意向区域超出辖区范围');
     }
     const ownerAgentId = scope.orgId;
-    return this.prisma.recruitLead.create({
-      data: {
-        name,
-        phone,
-        regionPath,
-        regionLabel: body.regionLabel || null,
-        intro: (body.intro || '').toString().trim() || null,
-        stage: 'NEW',
-        ownerAgentId,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.recruitLead.create({
+        data: {
+          name,
+          phone,
+          regionPath,
+          regionLabel: body.regionLabel || null,
+          intro: (body.intro || '').toString().trim() || null,
+          stage: 'NEW',
+          ownerAgentId,
+        },
+      });
+      // 同事务镜像投影（失败隔离：mirror 内部 catch 仅 log，绝不回滚领域）
+      await this.recruitMirror.mirror(
+        tx,
+        {
+          id: created.id,
+          ownerAgentId,
+          stage: created.stage,
+          regionPath: created.regionPath,
+          initiatorRole: 'AGENT',
+          titleHint: composeRecruitTodoTitle(created),
+          subject: recruitSubject(created),
+        },
+        this.mirrorOp(req.user),
+      );
+      return created;
     });
   }
 
@@ -1184,7 +1281,23 @@ export class AgentConsoleController {
     }
     const STAGES = ['NEW', 'CONTACTED', 'WON', 'LOST'];
     const stage = body.stage && STAGES.includes(body.stage) ? body.stage : lead.stage;
-    return this.prisma.recruitLead.update({ where: { id }, data: { stage } });
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.recruitLead.update({ where: { id }, data: { stage } });
+      await this.recruitMirror.mirror(
+        tx,
+        {
+          id: updated.id,
+          ownerAgentId: updated.ownerAgentId,
+          stage: updated.stage,
+          regionPath: updated.regionPath,
+          initiatorRole: 'AGENT',
+          titleHint: composeRecruitTodoTitle(updated),
+          subject: recruitSubject(updated),
+        },
+        this.mirrorOp(req.user),
+      );
+      return updated;
+    });
   }
 
   /**
@@ -1215,19 +1328,33 @@ export class AgentConsoleController {
       throw new ForbiddenException('代理商未配置辖区');
     }
 
-    const updated = await this.prisma.recruitLead.update({
-      where: { id },
-      data: { stage: 'WON' },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.recruitLead.update({
+        where: { id },
+        data: { stage: 'WON' },
+      });
+      await this.recruitMirror.mirror(
+        tx,
+        {
+          id: row.id,
+          ownerAgentId: row.ownerAgentId,
+          stage: row.stage,
+          regionPath: row.regionPath,
+          initiatorRole: 'AGENT',
+          titleHint: composeRecruitTodoTitle(row),
+          subject: recruitSubject(row),
+        },
+        this.mirrorOp(req.user),
+      );
+      return row;
     });
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: req.user.id,
-        action: 'RECRUIT_CONVERT_TO_INVITE',
-        targetType: 'RECRUIT_LEAD',
-        targetId: id,
-        reason: '招商意向转为入驻邀请（由意向主体本人提交申请）',
-        after: { stage: 'WON', phone: lead.phone },
-      },
+    await this.audit.log({
+      actor: req.user,
+      action: 'RECRUIT_CONVERT_TO_INVITE',
+      targetType: 'RECRUIT_LEAD',
+      targetId: id,
+      reason: '招商意向转为入驻邀请（由意向主体本人提交申请）',
+      after: { stage: 'WON', phone: lead.phone },
     });
 
     const webOrigin = process.env.WEB_ORIGIN || 'http://localhost:5173';
@@ -1358,15 +1485,13 @@ export class AgentConsoleController {
           where: { id },
           data: { reviewStage: stage, agentReviewedById: req.user.id, agentReviewedAt: new Date() },
         });
-        await this.prisma.auditLog.create({
-          data: {
-            actorId: req.user.id,
-            action: 'AGENT_WITHDRAWAL_FIRST_REVIEW',
-            targetType: 'WITHDRAWAL',
-            targetId: id,
-            reason: body.note ?? null,
-            after: { reviewStage: stage, batch: true },
-          },
+        await this.audit.log({
+          actor: req.user,
+          action: 'AGENT_WITHDRAWAL_FIRST_REVIEW',
+          targetType: 'WITHDRAWAL',
+          targetId: id,
+          reason: body.note ?? null,
+          after: { reviewStage: stage, batch: true },
         });
         success++;
       } catch (e: any) {

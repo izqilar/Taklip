@@ -1,4 +1,15 @@
-import { IsString, IsOptional, IsIn, IsInt, Min, Max, IsObject, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsIn,
+  IsInt,
+  Min,
+  Max,
+  MinLength,
+  MaxLength,
+  IsObject,
+  IsBoolean,
+} from 'class-validator';
 import type { Role, UserStatus, ProviderStatus } from '../../../prisma/prisma-client';
 
 /** 启用/禁用账号 */
@@ -167,4 +178,116 @@ export class UpdatePlaceholderDto {
   @IsOptional()
   @IsInt()
   sortOrder?: number;
+}
+
+/* ───────── 超级管理员：代管编辑任意账号档案（四视角全内容可编辑） ───────── */
+
+/**
+ * 运营端「账户详情」代管编辑入参（ADMIN 专用）。
+ *
+ * 设计约束：
+ * - 全部字段可选，前端只传「发生变化」的字段，未声明字段由 ValidationPipe 静默忽略 → 必须在此登记齐全；
+ * - 空串语义 = 显式清空该字段（与 PATCH /api/auth/me 同口径），不可用 undefined 表达清空；
+ * - 不包含 role / status / password：角色走 users/:id/role、启停走 users/:id/status、
+ *   密码走 users/:id/reset-password，各自独立留痕，避免一次请求混合多种高风险动作；
+ * - reason 为代管编辑理由（必填留痕，审计可见），与 UpdateProviderReviewDto.reason 同用途。
+ */
+export class AdminUpdateUserProfileDto {
+  /** 编辑理由（审计留痕，必填） */
+  @IsString()
+  reason!: string;
+
+  @IsOptional()
+  @IsString()
+  nickname?: string;
+
+  @IsOptional()
+  @IsString()
+  realName?: string;
+
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  /** 手机号（脱敏展示字段，超管可改；服务端校验唯一性 409） */
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  bio?: string;
+
+  @IsOptional()
+  @IsString()
+  locale?: string;
+
+  @IsOptional()
+  @IsIn(['M', 'F', 'U', ''])
+  gender?: string;
+
+  @IsOptional()
+  @IsString()
+  nation?: string;
+
+  @IsOptional()
+  @IsString()
+  idCardBirthDate?: string;
+
+  @IsOptional()
+  @IsString()
+  idCardAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  contactAddress?: string;
+
+  /** 身份证号（脱敏展示字段，超管可写；服务端验真 + 变更即撤销材料校验结论） */
+  @IsOptional()
+  @IsString()
+  idCard?: string;
+
+  @IsOptional()
+  @IsString()
+  idCardFront?: string;
+
+  @IsOptional()
+  @IsString()
+  idCardBack?: string;
+
+  /** 「身份认证资料」有效期至 / 长期有效：与 web 端同表字段，超管代管也可保存 */
+  @IsOptional()
+  @IsString()
+  idCardExpire?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  idCardLongTerm?: boolean;
+
+  @IsOptional()
+  @IsString()
+  avatar?: string;
+
+  /** 会员等级 0..3（普通 / 银卡 / 金卡 / 黑金） */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3)
+  vipLevel?: number;
+
+  /** 所在地区域 id（服务端据此派生 regionPath，不接受前端自断言路径） */
+  @IsOptional()
+  @IsString()
+  regionId?: string;
+}
+
+/** 超级管理员重置他人登录密码（ADMIN 专用，禁止作用于管理员账号） */
+export class AdminResetPasswordDto {
+  @IsString()
+  @MinLength(6, { message: '密码至少 6 位' })
+  @MaxLength(64, { message: '密码过长' })
+  newPassword!: string;
+
+  @IsString()
+  reason!: string;
 }

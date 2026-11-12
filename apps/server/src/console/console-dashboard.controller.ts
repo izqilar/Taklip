@@ -5,6 +5,8 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { ContentSafetyService } from '../common/services/content-safety.service';
 import type { JwtUser } from '../common/types/jwt-user';
+import { mergeFlowScope, viewPredicate } from '../flow/flow-scope';
+import { FLOW_TERMINAL_STATUSES } from '@h5design/flow-core';
 
 type ReqUser = Express.Request & { user: JwtUser };
 
@@ -386,6 +388,11 @@ export class ConsoleDashboardController {
       }
     }
     if (me.role === 'SERVICE_PROVIDER' || me.role === 'AGENT') {
+      // 团队加入待审（joinPending）：**保留 domain 计数，不切 flow 镜像聚合**。
+      // 原因：本 badge 按 org 级精确（orgId = 该代理商/服务商自身 id），而 TEAM_JOIN 镜像单按 regionPath
+      // 辖区可见（REGION 作用域）。若切到 flow 按 regionPath 计数，会把同辖区其他 org 的团队加入也算入，
+      // 造成跨 org 多算（正确性 bug）。TEAM_JOIN 镜像组织归属未下沉到 FlowTicket，待 Phase 4/5 镜像携带
+      // owner 上下文后再评估切换。此处口径与 teamManage 列表（orgId 过滤）严格一致。
       joinPending = await this.prisma.teamJoinApplication.count({
         where: { orgType: me.role === 'AGENT' ? 'AGENT' : 'PROVIDER', orgId: me.id, status: 'PENDING' },
       });
@@ -431,10 +438,13 @@ export class ConsoleDashboardController {
       }, []);
       const [onb, onbFirst, onbFinal, qual, tplRev, svcRev, comp, wdRev, bizUnread, bizPending] =
         await this.prisma.$transaction([
-          // 入驻审批（onboarding）：辖区待初审/复审的「入驻 / 资格升级」申请（QualificationApplication）
-          // 口径与「入驻审批」页(agent/apply)一致：辖区内全部入驻层次（代理商 / 服务商）的待审申请
-          this.prisma.qualificationApplication.count({
-            where: { kind: { in: ['provider', 'agent'] }, status: { in: ['FIRST_PENDING', 'FINAL_PENDING'] }, regionPath: { startsWith: rp } },
+          // 入驻审批（onboarding）：辖区待初审/复审的「入驻 / 资格升级」申请。
+          // Phase 3（决策 6）：数据源切流转中心镜像聚合 —— ROLE_UPGRADE 镜像把
+          //   FIRST_PENDING / FINAL_PENDING 统一投影为 flow 规范态 IN_REVIEW（见 qualification-flow-mirror STATUS_MAP），
+          //   且镜像与领域同事务双写，计数口径与「入驻审批」页(agent/apply)严格一致、且消除了双计数源。
+          //   辖区对齐：镜像单 regionPath 即领域 regionPath，故 startsWith rp 等价于领域 regionPath 过滤。
+          this.prisma.flowTicket.count({
+            where: { kind: 'ROLE_UPGRADE', status: 'IN_REVIEW', regionPath: { startsWith: rp } },
           }),
           // 待本辖区一审（FIRST_PENDING）—— 代理商自己的活
           this.prisma.qualificationApplication.count({
@@ -514,6 +524,20 @@ export class ConsoleDashboardController {
       }
     }
 
+    // ⑩ 流转中心统一角标（文档 §6.5：badgeKey 数据源切 flow 聚合）。
+    //    口径严格等于各视角菜单的 landing 视图，避免「角标 N 条、点进去是空的」：
+    //      - ADMIN / AGENT：受理方 → 与 view=handled 同一套谓词（含「辖内/全域未分配且非终态」的镜像单）；
+    //      - SP / USER    ：无受理席位（viewPredicate 走 handlerId 恒为空集）→ 统计「我发起的未终态」。
+    //    作用域由 mergeFlowScope 强制（ALL/REGION/SELF），与列表页完全同源。
+    const flowPending = await this.prisma.flowTicket.count({
+      where: mergeFlowScope(
+        me,
+        isAdmin || rp
+          ? viewPredicate(me, 'handled')
+          : { initiatorId: me.id, status: { notIn: [...FLOW_TERMINAL_STATUSES] } },
+      ),
+    });
+
     return {
       providerReview,
       withdrawals,
@@ -525,6 +549,7 @@ export class ConsoleDashboardController {
       messagePending,
       feedbackPending,
       joinPending,
+      flowPending,
       // ── 代理商视角新增角标 ──
       onboarding,
       onboardingFirst,

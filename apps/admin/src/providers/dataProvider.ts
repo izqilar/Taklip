@@ -8,8 +8,19 @@ import {
 } from './identityDrift';
 
 /**
+ * 统一策略层拒绝码（与 web `api/client.ts`、服务端 `AccessPolicyService` 同源）。
+ * 运营端不自建第二套提示文案：派发与 web 同名的 `app:policy-denied` 事件，
+ * 由 App 根的 MemberPolicyNotice 展示服务端原文并引导到 web「完善个人资料」。
+ */
+const POLICY_DENIED_CODES = new Set([
+  'PRE_ACTIVE_RESTRICTED',
+  'IDENTITY_MATERIAL_REQUIRED',
+  'FEATURE_ROLE_FORBIDDEN',
+]);
+
+/**
  * 视察窗口 subject 注入：ADMIN 在服务商/代理商/用户视角下选定被视察对象后，
- * 对 provider/* / wallet/* / agent/* 的 GET 请求追加 ?subject=<id>，使总台视察窗口看到的数据
+ * 对 provider/* / wallet/* / agent/* / flow/* 的 GET 请求追加 ?subject=<id>，使总台视察窗口看到的数据
  * 与被视察账号登录后看到的数据严格一致（后端据此改写作用域）。
  * 仅 ADMIN + 只读 GET 生效；SP/Agent/User 自身登录不带 subject，走各自的 req.user.id。
  * 注意：
@@ -23,10 +34,12 @@ import {
  * 与内核服务层（editorServices 的 draft/publish 路径）也必须走同一口径，
  * 否则 ADMIN 视察视角下「列表能看到、编辑加载 404」。
  *
- * @param method 请求方法（默认 GET）。GET 注入 provider|wallet|export 与 messages；
- *        写操作（POST/PUT/PATCH/DELETE）仅注入 provider|export —— 服务端这些端点
- *        通过 subjectId(req, subject) 以显式 subject 解析归属（发布/取消发布/删作品/
- *        升级为服务/保存草稿/导出），使 ADMIN 视察视角可代被视察对象执行操作。
+ * @param method 请求方法（默认 GET）。GET 注入 provider|wallet|export|agent|flow 与 messages
+ *        （flow/ 为「流转中心」视察视角按被视察者角色/辖区读工单所必需）；
+ *        写操作（POST/PUT/PATCH/DELETE）仅注入 provider|export 与 agent/team/join-applications/*
+ *        —— 服务端这些端点通过 subjectId(req, subject) 以显式 subject 解析归属
+ *        （发布/取消发布/删作品/升级为服务/保存草稿/导出/加入申请接收·拒绝），
+ *        使 ADMIN 视察视角可代被视察对象执行操作。
  */
 export function withSubject(path: string, method?: string): string {
   const role = getStoredUser<{ role?: string }>()?.role;
@@ -37,8 +50,8 @@ export function withSubject(path: string, method?: string): string {
     // 「messages」原本严格相等匹配，一旦带上 ?kind= 通道参数就不再命中、subject 丢失，
     // ADMIN 视察视角会退回成总台自身数据。改为前缀匹配，兼容 messages / messages?kind=…
     const matched = isGet
-      ? /^(provider|wallet|export|agent)\//.test(p) || /^messages(\?|$)/.test(p)
-      : /^(provider|export)\//.test(p);
+      ? /^(provider|wallet|export|agent|flow)\//.test(p) || /^messages(\?|$)/.test(p)
+      : /^(provider|export)\//.test(p) || /^agent\/team\/join-applications\//.test(p);
     if (matched) {
       const sep = path.includes('?') ? '&' : '?';
       return `${path}${sep}subject=${encodeURIComponent(subject)}`;
@@ -80,6 +93,29 @@ async function parse(res: Response, url?: string): Promise<any> {
       err.code = ROLE_MISMATCH_CODE;
       if (url) err.url = url;
       throw err;
+    }
+
+    // ★ 会员状态 / 高风险材料 / 角色功能准入被统一策略层拒绝：
+    // 仍照常抛 Error 供调用方处理，但额外派发全站唯一事件，保证两端提示语与引导一致。
+    // 不设置 policy:next（跨端 localStorage/sessionStorage 不同源，无法承诺返回原目标功能）。
+    if (
+      res.status === 403 &&
+      typeof (body as any)?.code === 'string' &&
+      POLICY_DENIED_CODES.has((body as any).code) &&
+      typeof window !== 'undefined'
+    ) {
+      const bodyAny = body as any;
+      window.dispatchEvent(
+        new CustomEvent('app:policy-denied', {
+          detail: {
+            code: bodyAny.code,
+            message: typeof bodyAny.message === 'string' ? bodyAny.message : '',
+            guide: typeof bodyAny.guide === 'string' ? bodyAny.guide : '/user/account',
+            feature: bodyAny.feature,
+            source: 'admin',
+          },
+        }),
+      );
     }
 
     let message = `请求失败 (${res.status})`;

@@ -4,6 +4,7 @@ import {
   Delete,
   Param,
   Post,
+  Body,
   UseGuards,
   Req,
   UseInterceptors,
@@ -159,6 +160,16 @@ export class AssetController {
     return this.assetService.getQuota(subjectId(req, subject));
   }
 
+  /** 某张图的有效共享记录（所有者=全部；接收方=仅授权给本人且未隐藏的，用于「共享图片」溯源） */
+  @Get(':id/shares')
+  listShares(
+    @Param('id') id: string,
+    @Req() req: AuthedRequest,
+    @Query('subject') subject?: string,
+  ) {
+    return this.assetService.listShares(id, subjectId(req, subject));
+  }
+
   @Get(':id')
   @UseGuards(InspectSubjectGuard)
   findOne(
@@ -223,6 +234,27 @@ export class AssetController {
     if (Number.isFinite(w) && w > 0) meta.width = Math.round(w);
     if (Number.isFinite(h) && h > 0) meta.height = Math.round(h);
     return this.assetService.replace(id, subjectId(req, subject), file, meta);
+  }
+
+  /** 分享图片给其他对象：用户 / 服务商 / 代理商 / 全平台（targetId 仅全平台可省） */
+  @Post(':id/share')
+  share(
+    @Param('id') id: string,
+    @Req() req: AuthedRequest,
+    @Body() body: { targetType: string; targetId?: string },
+    @Query('subject') subject?: string,
+  ) {
+    return this.assetService.shareAsset(id, subjectId(req, subject), body);
+  }
+
+  /** 撤销共享（分享方 owner / 定向接收方 / 全平台接收方） */
+  @Delete('shares/:shareId')
+  revokeShare(
+    @Param('shareId') shareId: string,
+    @Req() req: AuthedRequest,
+    @Query('subject') subject?: string,
+  ) {
+    return this.assetService.revokeShare(shareId, subjectId(req, subject));
   }
 
   @Delete(':id')

@@ -5,6 +5,7 @@
  * 下方同步展示辖区内最近登记的招商意向，便于即时确认落库。
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Form, Input, Button, Alert, Modal, message as antdMessage } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
@@ -43,6 +44,7 @@ const fmt = (v?: string | Date | null) => (v ? new Date(v).toLocaleString('zh-CN
 
 export const AgentInvest = ({ variant = 'agent' }: { variant?: 'agent' | 'admin' }) => {
   const isAdmin = variant === 'admin';
+  const navigate = useNavigate();
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [recent, setRecent] = useState<any[]>([]);
@@ -161,8 +163,26 @@ export const AgentInvest = ({ variant = 'agent' }: { variant?: 'agent' | 'admin'
     <>
       <PageHead
         title={isAdmin ? t('pages.sec.investAdmin', '招商申请 · 全平台') : t('sec.recruit', '招商意向')}
-        sub={isAdmin ? t('pages.desc.investAdminSub', '全平台招商意向登记 · 请指定归属区域路径，提交后纳入对应辖区台账') : t('pages.desc.agentInvestSub', '辖区内拓客登记 · 提交后归属本代理商，区域由系统按辖区自动锁定')}
+        sub={
+          <>
+            {isAdmin
+              ? t('pages.desc.investAdminSub', '全平台招商意向登记 · 请指定归属区域路径，提交后纳入对应辖区台账')
+              : t('pages.desc.agentInvestSub', '辖区内拓客登记 · 提交后归属本代理商，区域由系统按辖区自动锁定')}
+            <br />
+            {t('flow.mirror.stubHint', '该业务页保留原生操作；进度、待办与流转留痕统一在流转中心查看。')}
+          </>
+        }
         chip={isAdmin ? '总台 · 全盘治理' : '代理商 · 招商申请'}
+        extra={
+          // 决策 E：招商散页保留登记能力，另给流转中心入口（深链落到「待我处理 + 招商拓展」）
+          <Button
+            type="link"
+            style={{ padding: 0 }}
+            onClick={() => navigate('/admin/flow-tickets?view=handled&kind=BUSINESS_DEVELOPMENT')}
+          >
+            {t('flow.goCenter', '去流转中心')} →
+          </Button>
+        }
       />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 420px) 1fr', gap: 16, alignItems: 'start' }}>
         <Panel title={t('pages.lbl.registerRecruit', '登记招商意向')}>

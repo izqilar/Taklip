@@ -16,3 +16,5 @@ export type { FlowTicketListProps, TicketRowView } from './FlowTicketList';
 export { FlowTicketDetail } from './FlowTicketDetail';
 export type { FlowTicketDetailProps, FlowTicketDetailView } from './FlowTicketDetail';
 export { TONE_COLOR, NEUTRAL, toneColor } from './theme';
+export { statusLabel, actionLabel, kindLabel, todoLabel, roleLabel, titleLabel } from './labels';
+export type { FlowTranslate } from './labels';

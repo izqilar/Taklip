@@ -13,7 +13,7 @@
  *   ⑤ 通知投递在**事务外**，失败只写 notifyStatus，绝不回头毒化已提交的状态变更。
  *
  * 领域双写（§17.2）：由调用方通过 `domainSync` 回调在同一事务内执行，
- * 保证「工单态」与「领域真相」同时可见 —— 任一失败则整体回滚，<｜hy_place▁holder▁no▁813｜>出现半同步窗口。
+ * 保证「工单态」与「领域真相」同时可见 —— 任一失败则整体回滚，不会出现半同步窗口。
  */
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
@@ -35,17 +35,19 @@ import type {
   FlowAttachmentCategory,
   FlowKind,
   FlowStatus,
+  FlowTitleParams,
   Role,
 } from '@h5design/flow-core';
+import { sanitizeTitleParams } from '@h5design/flow-core';
 import { authorizeSeats, currentSigner, validateSignOrder, type SeatParticipant } from './seats';
 import { buildIdempotencyKey } from './idempotency';
 import { pickFlowSnapshot } from './snapshot';
-import { mergeFlowScope } from './flow-scope';
+import { mergeFlowScope, viewPredicate } from './flow-scope';
 import { flowConfig } from './flow.config';
 import { FlowAssetService } from './flow-asset.service';
 import { FlowMetricsService } from './flow-metrics.service';
 import { resolveCounterpartRole } from './region-guard';
-import { retryFlowCode, isUniqueViolation, DEFAULT_CODE_MAX_ATTEMPTS } from './flow-code';
+import { retryFlowCode, isUniqueViolation, DEFAULT_CODE_MAX_ATTEMPTS, buildFlowCode } from './flow-code';
 import * as E from './flow-errors';
 
 /** 每次转移可携带的附件项 */
@@ -120,6 +122,13 @@ export interface FlowTransitionOutcome {
 export interface CreateTicketInput {
   kind: FlowKind;
   title: string;
+  /**
+   * 系统生成标题的 i18n 模板键（可选）。仅供镜像单等「标题骨架由平台决定」的场景使用；
+   * 用户自填的业务标题（模板名、作品名）不得设置，否则会被翻译成错误语义。
+   */
+  titleKey?: string | null;
+  /** 模板插值参数（业务数据原值，见 @h5design/flow-core 的 FLOW_TITLE_PARAM_NAMES） */
+  titleParams?: FlowTitleParams | null;
   summary?: string | null;
   actor: JwtUser;
   regionPath?: string | null;
@@ -131,6 +140,8 @@ export interface CreateTicketInput {
   participants?: Array<{ userId: string; role: Role; seat: 'INITIATOR' | 'COUNTERPART' | 'OBSERVER'; signOrder?: number | null }>;
   attachments?: FlowAttachmentInput[];
   idempotencyKey?: string | null;
+  /** 复用外部事务（领域双写场景：调用方负责提交；撞单号不重试，概率 ~1e-9） */
+  tx?: Prisma.TransactionClient;
 }
 
 const MAX_REASON_LENGTH = flowConfig.maxReasonLength;
@@ -180,132 +191,149 @@ export class FlowPipelineService {
     const counterpartRole = (input.counterpartRole ?? counterpart.counterpartRole) ?? null;
     const riskFlags: string[] = [...counterpart.riskFlags];
 
-    return retryFlowCode(
-      (code, attempt) =>
-        this.prisma.$transaction(async (tx) => {
-          const ticket = await tx.flowTicket.create({
-            data: {
-              code,
-              kind: input.kind,
-              status: 'DRAFT',
-              defVersion: def.defVersion,
-              version: 1,
-              title: input.title,
-              summary: input.summary ?? null,
-              initiatorId: input.actor.id,
-              initiatorRole: input.actor.role,
-              counterpartRole,
-              handlerId: input.counterpartId ?? null,
-              regionPath,
-              priority: input.priority ?? 0,
-              bizDomain: input.bizDomain ?? null,
-              bizId: input.bizId ?? null,
-              riskFlags,
-            },
-          });
+    /** 建单事务体：生成单号 + 建工单 + 落参与方 + CREATE 留痕，全部在 tx 内 */
+    const createIn = async (
+      tx: Prisma.TransactionClient,
+      code: string,
+      attempt: number,
+    ): Promise<FlowTransitionOutcome> => {
+      const ticket = await tx.flowTicket.create({
+        data: {
+          code,
+          kind: input.kind,
+          status: 'DRAFT',
+          defVersion: def.defVersion,
+          version: 1,
+          title: input.title,
+          // 标题多语言：仅接受 flow.* 命名空间下的模板键，防止业务标题被误当模板翻译
+          titleKey: input.titleKey && input.titleKey.startsWith('flow.') ? input.titleKey : null,
+          // Json? 列省略即不写，避免 null 在 Prisma 侧需要区分 DbNull / JsonNull
+          ...(sanitizeTitleParams(input.titleParams)
+            ? { titleParams: sanitizeTitleParams(input.titleParams) as Prisma.InputJsonValue }
+            : {}),
+          summary: input.summary ?? null,
+          initiatorId: input.actor.id,
+          initiatorRole: input.actor.role,
+          counterpartRole,
+          handlerId: input.counterpartId ?? null,
+          regionPath,
+          priority: input.priority ?? 0,
+          bizDomain: input.bizDomain ?? null,
+          bizId: input.bizId ?? null,
+          riskFlags,
+        },
+      });
 
-          const participants: Prisma.FlowParticipantCreateManyInput[] = [
-            { ticketId: ticket.id, userId: input.actor.id, role: input.actor.role, seat: 'INITIATOR' },
-            ...(input.counterpartId
-              ? [
-                  {
-                    ticketId: ticket.id,
-                    userId: input.counterpartId,
-                    role: (input.participants?.find((p) => p.userId === input.counterpartId)?.role ??
-                      counterpartRole) as Role,
-                    seat: 'COUNTERPART' as const,
-                    signOrder: null,
-                  },
-                ]
-              : []),
-            ...(input.participants ?? [])
-              .filter((p) => p.userId !== input.actor.id && p.userId !== input.counterpartId)
-              .map((p) => ({
+      const participants: Prisma.FlowParticipantCreateManyInput[] = [
+        { ticketId: ticket.id, userId: input.actor.id, role: input.actor.role, seat: 'INITIATOR' },
+        ...(input.counterpartId
+          ? [
+              {
                 ticketId: ticket.id,
-                userId: p.userId,
-                role: p.role,
-                seat: p.seat,
-                signOrder: p.signOrder ?? null,
-              })),
-          ];
-          if (participants.length) await tx.flowParticipant.createMany({ data: participants });
-
-          const attachments = input.attachments ?? [];
-          if (attachments.length > flowConfig.maxAttachmentsPerTransition) {
-            throw E.badRequest(
-              'FLOW_ATTACHMENT_REQUIRED',
-              `单次附件不得超过 ${flowConfig.maxAttachmentsPerTransition} 个`,
-            );
-          }
-          // §14.1：CREATE 允许携带预上传附件，必须与单据同事务绑定，避免留下孤儿 Asset
-          if (attachments.length) {
-            await this.assets.assertBindable(tx, input.actor, attachments);
-            await tx.flowAttachment.createMany({
-              data: attachments.map((a) => ({
-                ticketId: ticket.id,
-                transitionId: null,
-                assetId: a.assetId,
-                ownerId: input.actor.id,
-                ownerRole: input.actor.role,
-                category: a.category,
-                label: a.label ?? null,
-              })),
-            });
-            await tx.asset.updateMany({
-              where: { id: { in: attachments.map((a) => a.assetId) } },
-              data: { status: 'ready', origin: 'flow' },
-            });
-          }
-
-          const key = buildIdempotencyKey('CREATE', {
+                userId: input.counterpartId,
+                role: (input.participants?.find((p) => p.userId === input.counterpartId)?.role ??
+                  counterpartRole) as Role,
+                seat: 'COUNTERPART' as const,
+                signOrder: null,
+              },
+            ]
+          : []),
+        ...(input.participants ?? [])
+          .filter((p) => p.userId !== input.actor.id && p.userId !== input.counterpartId)
+          .map((p) => ({
             ticketId: ticket.id,
-            reviewRound: 0,
-            signCursor: 0,
-            actorId: input.actor.id,
-            status: 'DRAFT',
-          }, input.idempotencyKey);
+            userId: p.userId,
+            role: p.role,
+            seat: p.seat,
+            signOrder: p.signOrder ?? null,
+          })),
+      ];
+      if (participants.length) await tx.flowParticipant.createMany({ data: participants });
 
-          const snap = pickFlowSnapshot(ticket as unknown as Record<string, unknown>, {
-            riskFlags,
-          });
-          const tr = await tx.flowTransition.create({
-            data: {
-              ticketId: ticket.id,
-              seq: 1,
-              fromStatus: 'DRAFT',
-              toStatus: 'DRAFT',
-              action: 'CREATE',
-              actorId: input.actor.id,
-              actorRole: input.actor.role,
-              actorRegionPath: input.actor.regionPath ?? null,
-              reason: null,
-              reasonCode: null,
-              attachmentIds: input.attachments?.map((a) => a.assetId) ?? [],
-              snapshot: snap,
-              idempotencyKey: key,
-              notifyStatus: 'PENDING',
-            },
-          });
-          this.logger.log(`建单 a=${attempt} ticket=${ticket.id} code=${code} kind=${input.kind}`);
+      const attachments = input.attachments ?? [];
+      if (attachments.length > flowConfig.maxAttachmentsPerTransition) {
+        throw E.badRequest(
+          'FLOW_ATTACHMENT_REQUIRED',
+          `单次附件不得超过 ${flowConfig.maxAttachmentsPerTransition} 个`,
+        );
+      }
+      // §14.1：CREATE 允许携带预上传附件，必须与单据同事务绑定，避免留下孤儿 Asset
+      if (attachments.length) {
+        await this.assets.assertBindable(tx, input.actor, attachments);
+        await tx.flowAttachment.createMany({
+          data: attachments.map((a) => ({
+            ticketId: ticket.id,
+            transitionId: null,
+            assetId: a.assetId,
+            ownerId: input.actor.id,
+            ownerRole: input.actor.role,
+            category: a.category,
+            label: a.label ?? null,
+          })),
+        });
+        await tx.asset.updateMany({
+          where: { id: { in: attachments.map((a) => a.assetId) } },
+          data: { status: 'ready', origin: 'flow' },
+        });
+      }
 
-          return {
-            duplicated: false,
-            action: 'CREATE' as FlowAction,
-            fromStatus: 'DRAFT' as FlowStatus,
-            toStatus: 'DRAFT' as FlowStatus,
-            ticket: {
-              id: ticket.id,
-              code: ticket.code,
-              kind: ticket.kind,
-              status: ticket.status,
-              version: ticket.version,
-              reviewRound: 0,
-              signCursor: 0,
-              availableActions: availableActions(def, ticket.status),
-            },
-            transition: { id: tr.id, seq: tr.seq, createdAt: tr.createdAt.toISOString() },
-          };
-        }),
+      const key = buildIdempotencyKey('CREATE', {
+        ticketId: ticket.id,
+        reviewRound: 0,
+        signCursor: 0,
+        actorId: input.actor.id,
+        status: 'DRAFT',
+      }, input.idempotencyKey);
+
+      const snap = pickFlowSnapshot(ticket as unknown as Record<string, unknown>, {
+        riskFlags,
+      });
+      const tr = await tx.flowTransition.create({
+        data: {
+          ticketId: ticket.id,
+          seq: 1,
+          fromStatus: 'DRAFT',
+          toStatus: 'DRAFT',
+          action: 'CREATE',
+          actorId: input.actor.id,
+          actorRole: input.actor.role,
+          actorRegionPath: input.actor.regionPath ?? null,
+          reason: null,
+          reasonCode: null,
+          attachmentIds: input.attachments?.map((a) => a.assetId) ?? [],
+          snapshot: snap,
+          idempotencyKey: key,
+          notifyStatus: 'PENDING',
+        },
+      });
+      this.logger.log(`建单 a=${attempt} ticket=${ticket.id} code=${code} kind=${input.kind}`);
+
+      return {
+        duplicated: false,
+        action: 'CREATE' as FlowAction,
+        fromStatus: 'DRAFT' as FlowStatus,
+        toStatus: 'DRAFT' as FlowStatus,
+        ticket: {
+          id: ticket.id,
+          code: ticket.code,
+          kind: ticket.kind,
+          status: ticket.status,
+          version: ticket.version,
+          reviewRound: 0,
+          signCursor: 0,
+          availableActions: this.actionsOf(def, ticket.status),
+        },
+        transition: { id: tr.id, seq: tr.seq, createdAt: tr.createdAt.toISOString() },
+      };
+    };
+
+    // 外部事务（领域双写场景）：调用方拥有事务，不重试（撞号概率 ~1e-9，且重试需重启 tx）
+    if (input.tx) {
+      return createIn(input.tx, buildFlowCode(), 0);
+    }
+
+    return retryFlowCode(
+      (code, attempt) => this.prisma.$transaction(async (tx) => createIn(tx, code, attempt)),
       DEFAULT_CODE_MAX_ATTEMPTS,
       () => this.logger.error(`单号生成耗尽 attempts=${DEFAULT_CODE_MAX_ATTEMPTS}`),
     ).catch((e) => {
@@ -333,6 +361,13 @@ export class FlowPipelineService {
       // §5.5：在途工单一律按创建时钉住的 defVersion 解析定义，运行期改定义不得污染在途单
       const def = getFlowDef(before.kind, before.defVersion);
       if (!def.enabled) throw E.badRequest('FLOW_INVALID_ACTION', `业务类型 ${before.kind} 暂未启用编排`);
+      // §相位4 镜像工单禁人工流转：mirrorOnly 工单的真相在领域侧，人工 transition 会造成
+      // 投影与领域真相永久漂移且无回写修复路径（并可能误触资金闸门，如提现）。
+      // 该守卫置于引擎层，覆盖 controller 与任何其它 transition 调用方；镜像服务自身走 createTicket +
+      // 直写 flowTicket/flowTransition，不经此路径，不受影响。
+      if (def.mirrorOnly) {
+        throw E.roleForbidden(`业务类型 ${def.label} 为镜像工单，仅由领域管线驱动，禁止人工流转`);
+      }
 
       /* ── ② 幂等短路（刻意排在守卫**之前**） ──
        * 理由：幂等要吸收的正是「同一请求被重放」。若先做动作可用性守卫，
@@ -653,7 +688,7 @@ export class FlowPipelineService {
             version: after.version,
             reviewRound: after.reviewRound,
             signCursor: after.signCursor,
-            availableActions: availableActions(def, after.status),
+            availableActions: this.actionsOf(def, after.status),
           },
           transition: { id: tr.id, seq: tr.seq, createdAt: tr.createdAt.toISOString() },
           ...(domainSync ? { domainSync } : {}),
@@ -710,15 +745,20 @@ export class FlowPipelineService {
 
   /* ══════════════ 查询辅助 ══════════════ */
 
-  /** 列表（带资源级作用域，§10.1） */
+  /** 列表（带资源级作用域 + 三视图谓词，§10.1 / §14.3 view） */
   async listTickets(
     actor: JwtUser,
     where: Prisma.FlowTicketWhereInput = {},
     take = flowConfig.defaultPageSize,
     orderBy: Prisma.FlowTicketOrderByWithRelationInput = { updatedAt: 'desc' },
+    view: 'initiated' | 'handled' | 'watch' = 'initiated',
   ) {
+    const scope = mergeFlowScope(actor, where);
+    const viewWhere = viewPredicate(actor, view);
+    // 三视图与资源作用域必须同时生效：先按 view 收窄口径，再叠加可见性作用域
+    const finalWhere: Prisma.FlowTicketWhereInput = { AND: [scope, viewWhere] };
     return this.prisma.flowTicket.findMany({
-      where: mergeFlowScope(actor, where),
+      where: finalWhere,
       orderBy,
       take: Math.min(Math.max(take, 1), flowConfig.maxPageSize),
     });
@@ -759,10 +799,27 @@ export class FlowPipelineService {
     });
     if (!ticket) throw E.ticketNotFound();
     const def = getFlowDef(ticket.kind, ticket.defVersion);
-    return { ...ticket, availableActions: availableActions(def, ticket.status) };
+    // mirrorOnly 一并下发：前端据此渲染「领域投影 · 只读，请到领域页操作」的说明，
+    // 而不是仅仅因为没有按钮就让用户以为功能坏了（bizDomain 已在全字段返回中）。
+    return {
+      ...ticket,
+      mirrorOnly: !!def.mirrorOnly,
+      availableActions: this.actionsOf(def, ticket.status),
+    };
   }
 
   /* ══════════════ 私有辅助 ══════════════ */
+
+  /**
+   * 可用动作的唯一出口：镜像工单（mirrorOnly）恒为空。
+   *
+   * 理由与 transition 的 mirrorOnly 守卫同源——镜像单由领域管线驱动，人工流转会造成
+   * 投影与领域真相永久漂移且无回写修复路径；既然不允许操作，就不该把按钮渲染出来。
+   */
+  private actionsOf(def: ReturnType<typeof getFlowDef>, status: FlowStatus) {
+    return def.mirrorOnly ? [] : availableActions(def, status);
+  }
+
 
   private toSeatParticipants(
     rows: Array<{ userId: string; role: string; seat: string; signOrder: number | null }>,
@@ -806,7 +863,7 @@ export class FlowPipelineService {
         version: ticket.version,
         reviewRound: ticket.reviewRound,
         signCursor: ticket.signCursor,
-        availableActions: availableActions(def, ticket.status),
+        availableActions: this.actionsOf(def, ticket.status),
       },
       transition: { id: p.transitionId, seq: p.seq, createdAt: p.createdAt.toISOString() },
     };

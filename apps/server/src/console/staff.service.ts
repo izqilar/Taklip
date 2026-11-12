@@ -17,6 +17,9 @@ import {
   validDataScope,
   type OrgType,
 } from '@h5design/core';
+import { TeamJoinPipelineService } from '../qualification/team-join-pipeline.service';
+import { joinAppCode } from '../qualification/join-app-code';
+import type { ActorRole } from '@h5design/qualification';
 
 /**
  * 组织内员工（OrgStaff）服务 —— 一表承载 服务商 / 代理商 / 总台 三层。
@@ -109,6 +112,7 @@ export class StaffService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly teamJoinPipeline: TeamJoinPipelineService,
   ) {}
 
   /** 列表（分页） */
@@ -518,9 +522,16 @@ export class StaffService {
     }
     if (!created) throw new BadRequestException('工号生成冲突，请稍后重试');
 
-    await this.prisma.teamJoinApplication.update({
-      where: { id: app.id },
+    // 收编统一管线（U5）：经 TeamJoinPipelineService.transition 完成状态更新 + 流转留痕 + 幂等键，
+    // 与资格申请 / 降级管线同构，杜绝裸 update({status})；并发双审由条件更新 + 唯一索引兜底。
+    await this.teamJoinPipeline.transition({
+      applicationId: app.id,
+      action: 'JOIN_ACCEPT',
+      actor: { id: actor.id, role: actor.role as ActorRole, name: actor.realName ?? null },
+      expectStatus: ['PENDING'],
+      toStatus: 'APPROVED',
       data: { status: 'APPROVED', reviewerId: actor.id, reviewedAt: new Date(), staffId: created.id },
+      idempotencyKey: `JOIN_ACCEPT:${app.id}`,
     });
 
     await this.audit.log({
@@ -563,10 +574,18 @@ export class StaffService {
     if (!app) throw new NotFoundException('申请不存在或无权操作');
     if (app.status !== 'PENDING') throw new BadRequestException('该申请已处理，无法重复操作');
 
-    const updated = await this.prisma.teamJoinApplication.update({
-      where: { id: app.id },
+    // 收编统一管线（U5）：拒绝同样经管线，保证留痕与幂等一致
+    await this.teamJoinPipeline.transition({
+      applicationId: app.id,
+      action: 'JOIN_REJECT',
+      actor: { id: actor.id, role: actor.role as ActorRole, name: actor.realName ?? null },
+      reason: note,
+      expectStatus: ['PENDING'],
+      toStatus: 'REJECTED',
       data: { status: 'REJECTED', reviewerId: actor.id, reviewedAt: new Date(), reviewNote: note },
+      idempotencyKey: `JOIN_REJECT:${app.id}`,
     });
+    const updated = await this.prisma.teamJoinApplication.findUnique({ where: { id: app.id } });
 
     await this.audit.log({
       actor,
@@ -606,9 +625,3 @@ export class StaffService {
   }
 }
 
-/** 加入申请业务编号 JA-YYYYMMDD-XXXX（沿用控制台编号风格，仅展示用） */
-function joinAppCode(createdAt: Date, id: string): string {
-  const d = new Date(createdAt);
-  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  return `JA-${ymd}-${(id || '').slice(-4).toUpperCase()}`;
-}

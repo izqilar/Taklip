@@ -1,5 +1,5 @@
 /**
- * 流转工单中心（管理总台 ADMIN）—— 多层角色交互流转状态机的运营端页面（任务 T31，文档 §19）。
+ * 流转中心（运营端统一收件箱）—— 多层角色交互流转状态机的 ADMIN / AGENT / SP / USER 四视角共用页面（任务 T31，文档 §19）。
  *
  * 数据：GET /api/flow/tickets（列表，读侧自带 ADMIN=ALL 作用域）；GET /api/flow/tickets/:id（详情）。
  * 操作：POST /api/flow/tickets/:id/transition —— 唯一写入口（FlowPipelineService.transition），
@@ -8,19 +8,86 @@
  * 可视化组件：@h5design/flow-ui（FlowTicketList / FlowTicketDetail，内联样式零 Tailwind 依赖），
  * 状态与动作术语同源于 @h5design/flow-core；文案走 i18n `flow.*` 键，缺键回落组件内中文兜底。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Input, Modal, message as antdMessage } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { API_URL, authHeaders } from '../utility';
+import { getAccessInfo } from '../providers/accessControlProvider';
+import { withSubject } from '../providers/dataProvider';
+import { useLayer } from '../providers/layerContext';
+import type { LayerKey } from '../config/permGroups';
 import { t } from '../i18n/t';
-import { FlowTicketDetail, FlowTicketList } from '@h5design/flow-ui';
+import { FlowTicketDetail, FlowTicketList, kindLabel } from '@h5design/flow-ui';
 import type { FlowAction } from '@h5design/flow-core';
+
+type ViewKey = 'initiated' | 'handled' | 'watch';
+const VIEWS: ViewKey[] = ['initiated', 'handled', 'watch'];
+const asView = (v: string | null): ViewKey | null => (v && (VIEWS as string[]).includes(v) ? (v as ViewKey) : null);
+
+/** 工单列表每页条数（客户端分页，对齐设计稿：列表卡片内可见有限条数 + 底部分页条） */
+const PAGE_SIZE = 5;
+
+/**
+ * 裸打开（无 ?view= 深链）时的默认视图：受理方层看「待我处理」，申请人层看「我发起的」。
+ * 依据**当前视角层**而非登录角色 —— 四个视角共用 /admin/flow-tickets 路由，
+ * ADMIN 视察用户视角时登录角色仍是 ADMIN，按角色判定会误落到 handled 空集。
+ * 菜单深链已带 view 的仍以深链为准。
+ */
+const defaultViewForLayer = (layer: LayerKey): ViewKey =>
+  layer === 'console' || layer === 'agent' ? 'handled' : 'initiated';
+
+/**
+ * 领域投影单的「前往处理」落点（散页降级 R1：流转中心只读看进度，操作回领域页）。
+ *
+ * 为什么按角色分支：同一个 bizDomain 在不同层级端有各自的路由（提现：总台终审 / 代理商一审 /
+ * 服务商自有），服务端不该知道前端路由，因此由前端结合当前角色解析。
+ * 未命中映射时不给按钮 —— 宁可少一个入口，也不要跳到 404。
+ */
+const DOMAIN_ENTRY: Record<
+  string,
+  { route: string; labelKey: string; labelFallback: string } | { byRole: Record<string, string>; labelKey: string; labelFallback: string }
+> = {
+  qualification: {
+    route: '/admin/qualifications',
+    labelKey: 'flow.mirror.goto.qualification',
+    labelFallback: '前往入驻审批',
+  },
+  team_join: {
+    // 按「被加入组织」类型分路由：服务商 → /sp/team，代理商 → /agent/team。
+    // 不能用固定 /agent/team —— 服务商（如阿迪力）点「前往团队加入审核 →」会错落到代理商团队页，
+    // 导致其「申请员工消息队列」看不到对应申请（JA-20261105-9DM7 不显示）。
+    byRole: { SERVICE_PROVIDER: '/sp/team', AGENT: '/agent/team' },
+    labelKey: 'flow.mirror.goto.teamJoin',
+    labelFallback: '前往团队加入审核',
+  },
+  recruit_lead: {
+    route: '/agent/invest',
+    labelKey: 'flow.mirror.goto.recruit',
+    labelFallback: '前往招商申请',
+  },
+  cashout: {
+    byRole: { ADMIN: '/admin/withdrawals', AGENT: '/agent/withdraw-review', SERVICE_PROVIDER: '/sp/withdraw' },
+    labelKey: 'flow.mirror.goto.cashout',
+    labelFallback: '前往提现审核',
+  },
+};
+
+function resolveDomainEntry(bizDomain: string | null | undefined, role: string | undefined) {
+  const entry = bizDomain ? DOMAIN_ENTRY[bizDomain] : undefined;
+  if (!entry) return null;
+  const route = 'route' in entry ? entry.route : entry.byRole[role ?? ''] ?? '';
+  if (!route) return null;
+  return { route, labelKey: entry.labelKey, labelFallback: entry.labelFallback };
+}
 
 interface TicketRow {
   id: string;
   code: string;
   title: string;
+  titleKey?: string | null;
+  titleParams?: Record<string, string> | null;
   kind: string;
   status: string;
   updatedAt: string;
@@ -42,10 +109,17 @@ interface TicketDetail extends TicketRow {
   availableActions: FlowAction[];
   transitions: TransitionRow[];
   participants?: Array<{ userId: string; role: string; seat: string }>;
+  /** 镜像单（领域投影）：恒无可用动作，操作回领域页 */
+  mirrorOnly?: boolean;
+  bizDomain?: string | null;
 }
 
 async function flowApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  // 视察窗口：ADMIN 带 subject 时 flow/* 的 GET 必须按被视察者角色/辖区读，
+  // 否则服务端按 ADMIN 自身作用域返回，列表页（尤其 handled 视图）与详情口径不一致。
+  // 写操作（transition）不注入 subject —— 那仍是当前登录者的真实动作。
+  const url = withSubject(path, init?.method ?? 'GET');
+  const res = await fetch(`${API_URL}${url}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(init?.headers ?? {}) },
   });
@@ -64,30 +138,122 @@ async function flowApi<T>(path: string, init?: RequestInit): Promise<T> {
 /** 需要填写原因的动作（与服务端 §9.3 约束一致：REJECT / REQUEST_SUPPLEMENT / CLOSE 必填） */
 const REASON_REQUIRED: FlowAction[] = ['REJECT', 'REQUEST_SUPPLEMENT', 'CLOSE'];
 
+/** 分页按钮：禁用态灰显、不可点击，与 i18n 文案解耦（纯展示组件） */
+function PagerButton({
+  disabled,
+  onClick,
+  children,
+}: {
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      style={{
+        border: '1px solid #e5e6eb',
+        background: disabled ? '#f2f3f5' : '#fff',
+        color: disabled ? '#bbb' : '#4a4a52',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        padding: '4px 12px',
+        borderRadius: 8,
+        fontSize: 13,
+        lineHeight: 1.4,
+        transition: 'background 0.15s, border-color 0.15s',
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 export const FlowTicketsPage = () => {
+  const navigate = useNavigate();
+  const { view: activeLayer } = useLayer();
+  // 深链支持：/admin/flow-tickets?view=handled&kind=WITHDRAWAL_REVIEW
+  // （提现 / 招商等散页的「去流转中心 →」入口用它落到本业务、本视图，避免用户再手动筛）
+  const [params, setParams] = useSearchParams();
   const [rows, setRows] = useState<TicketRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<TicketDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  // 当前登录者角色：仅用于把镜像单的「前往处理」落到正确层级端（提现三层各有一条路由）
+  const [role, setRole] = useState<string | undefined>(undefined);
+  // 三视图（§14.3）：我发起的 / 待我处理 / 我参与。handled 视图含辖内无 handler 的镜像单（决策 12）
+  const [view, setView] = useState<ViewKey>(() => asView(params.get('view')) ?? defaultViewForLayer(activeLayer));
+  // 业务类型筛选（?kind=）：仅前端过滤，不改服务端作用域
+  const [kindFilter, setKindFilter] = useState<string>(() => params.get('kind') ?? '');
+  // 工单列表客户端分页页码（列表已在本地按 view 全量拉取 + 本地类型筛选，分页直接对 filtered 切片）
+  const [page, setPage] = useState(1);
+  // 检索：searchInput 为输入框受控值，searchTerm 为已提交的检索词（点「检索」或回车后生效）
+  const [searchInput, setSearchInput] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  // 分页跳转输入框受控值（用户输入目标页码、回车跳转）
+  const [jumpValue, setJumpValue] = useState('1');
 
-  const loadList = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await flowApi<{ items: TicketRow[] }>('/api/flow/tickets?take=100');
-      setRows(data.items ?? []);
-      setSelectedId((cur) => cur ?? data.items?.[0]?.id ?? null);
-    } catch (e: any) {
-      antdMessage.error(t('flow.loadFailed', '工单加载失败') + (e?.message ? ` (${e.message})` : ''));
-    } finally {
-      setLoading(false);
-    }
+  /** 视图 / 筛选变化同步回 URL（保证刷新与分享后落点一致） */
+  const syncQuery = useCallback(
+    (next: { view?: ViewKey; kind?: string | null }) => {
+      const q = new URLSearchParams(params);
+      if (next.view) q.set('view', next.view);
+      if (next.kind !== undefined) {
+        if (next.kind) q.set('kind', next.kind);
+        else q.delete('kind');
+      }
+      setParams(q, { replace: true });
+    },
+    [params, setParams],
+  );
+
+  /** 流语文案适配器：把 fallback 与插值参数一并交给 i18next（titleKey 渲染需要插值） */
+  const flowT = useCallback(
+    (key: string, fallback: string, extra?: Record<string, string>) =>
+      t(key, { ...(extra ?? {}), defaultValue: fallback }),
+    [],
+  );
+
+  useEffect(() => {
+    void getAccessInfo().then((info) => setRole(info?.role));
   }, []);
+
+  /** 切换视图 / 类型筛选 / 检索词时回到第一页，避免停留在已不存在的页码上 */
+  useEffect(() => {
+    setPage(1);
+  }, [view, kindFilter, searchTerm]);
+
+  const loadList = useCallback(
+    async (v: ViewKey) => {
+      setLoading(true);
+      try {
+        // ⚠️ 分页参数名是 `size` 不是 `take`：parseListQuery 只读 `size`，`take` 会被静默忽略并按
+        //    defaultPageSize(=20) 截断。maxPageSize=100，故取上限 100。
+        // 检索词通过 ?q= 透传到服务端（服务端按单号/标题/ID + 发起人用户名/手机/昵称解析）。
+        const qs = new URLSearchParams({ size: '100', view: v });
+        if (searchTerm) qs.set('q', searchTerm);
+        const data = await flowApi<{ items: TicketRow[] }>(`/flow/tickets?${qs.toString()}`);
+        setRows(data.items ?? []);
+        setSelectedId((cur) => cur ?? data.items?.[0]?.id ?? null);
+      } catch (e: any) {
+        antdMessage.error(t('flow.loadFailed', '工单加载失败') + (e?.message ? ` (${e.message})` : ''));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [searchTerm],
+  );
+
+  useEffect(() => {
+    void loadList(view);
+  }, [loadList, view]);
 
   const loadDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
     try {
-      const data = await flowApi<TicketDetail>(`/api/flow/tickets/${id}`);
+      const data = await flowApi<TicketDetail>(`/flow/tickets/${id}`);
       setDetail(data);
     } catch (e: any) {
       antdMessage.error(t('flow.loadFailed', '工单加载失败') + (e?.message ? ` (${e.message})` : ''));
@@ -96,10 +262,6 @@ export const FlowTicketsPage = () => {
       setDetailLoading(false);
     }
   }, []);
-
-  useEffect(() => {
-    void loadList();
-  }, [loadList]);
 
   useEffect(() => {
     if (selectedId) void loadDetail(selectedId);
@@ -112,13 +274,13 @@ export const FlowTicketsPage = () => {
       if (!selectedId) return;
       const submit = async (reason?: string) => {
         try {
-          await flowApi(`/api/flow/tickets/${selectedId}/transition`, {
+          await flowApi(`/flow/tickets/${selectedId}/transition`, {
             method: 'POST',
             body: JSON.stringify({ action, ...(reason ? { reason } : {}) }),
           });
           antdMessage.success(t('flow.actionOk', '操作成功'));
           await loadDetail(selectedId);
-          await loadList();
+          await loadList(view);
         } catch (e: any) {
           antdMessage.error(t('flow.actionFailed', '操作失败') + (e?.message ? ` (${e.message})` : ''));
         }
@@ -151,21 +313,91 @@ export const FlowTicketsPage = () => {
         void submit();
       }
     },
-    [selectedId, loadDetail, loadList],
+    [selectedId, loadDetail, loadList, view],
+  );
+
+  /** 深链类型筛选：仅作用于展示，服务端作用域（ALL/REGION/SELF）不变 */
+  const filtered = useMemo(
+    () => (kindFilter ? rows.filter((r) => r.kind === kindFilter) : rows),
+    [rows, kindFilter],
+  );
+
+  /**
+   * 选中项校准：类型筛选后若当前选中单不在过滤结果里，详情就会显示「列表里看不到的单」。
+   * 深链（?kind=）落地时列表来自全类型查询，必现此问题 —— 这里自愈到过滤后的第一条。
+   */
+  useEffect(() => {
+    if (!filtered.length) return;
+    if (!selectedId || !filtered.some((r) => r.id === selectedId)) {
+      setSelectedId(filtered[0].id);
+    }
+  }, [filtered, selectedId]);
+
+  /** 客户端分页：列表已在本地按 view 全量拉取（size=100），类型筛选也在本地完成，
+   *  故分页直接对 filtered 切片，无需额外请求。「共 x 条」即当前视图/筛选后的总数。 */
+  const pager = useMemo(() => {
+    const total = filtered.length;
+    const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const current = Math.min(Math.max(1, page), pageCount);
+    return { total, pageCount, current };
+  }, [filtered.length, page]);
+
+  /** 当前页码变化（上/下一页、重置、跳转后）同步到跳转输入框，避免输入框滞后 */
+  useEffect(() => {
+    setJumpValue(String(pager.current));
+  }, [pager.current]);
+
+  /** 提交检索词（点「检索」或回车）：写入 searchTerm 触发列表重新拉取，并回到第一页 */
+  const commitSearch = useCallback(() => {
+    setSearchTerm(searchInput.trim());
+    setPage(1);
+  }, [searchInput]);
+
+  /** 分页跳转输入：用户输入目标页码、回车后跳转到对应页（clamp 到 [1, pageCount]） */
+  const goToPage = useCallback(() => {
+    const n = parseInt(jumpValue, 10);
+    if (Number.isFinite(n) && n >= 1) {
+      setPage(Math.min(n, pager.pageCount));
+    } else {
+      setJumpValue(String(pager.current));
+    }
+  }, [jumpValue, pager.pageCount, pager.current]);
+
+  const pageItems = useMemo(
+    () => filtered.slice((pager.current - 1) * PAGE_SIZE, pager.current * PAGE_SIZE),
+    [filtered, pager.current],
   );
 
   const listView = useMemo(
     () =>
-      rows.map((r) => ({
+      pageItems.map((r) => ({
         id: r.id,
         code: r.code,
         title: r.title,
+        titleKey: r.titleKey ?? null,
+        titleParams: r.titleParams ?? null,
         kind: r.kind as never,
         status: r.status as never,
         updatedAt: r.updatedAt,
       })),
-    [rows],
+    [pageItems],
   );
+
+  /** 镜像单只读说明：没有按钮不等于坏了，必须显式告知操作在哪里完成 */
+  const readonlyHint = useMemo(() => {
+    if (!detail?.mirrorOnly) return null;
+    // 团队加入镜像单：跳转落点按「被加入组织」类型（COUNTERPART 席位角色）判定，
+    // 而非当前登录者角色 —— 服务商/代理商切错团队页会导致「跳转后队列看不到对应申请」
+    // （如 Matao → 阿迪力 服务商的 JA-20261105-9DM7 在 /agent/team 不显示）。
+    const counterpart = detail.participants?.find((p) => p.seat === 'COUNTERPART');
+    const routeRole = counterpart?.role ?? role;
+    const entry = resolveDomainEntry(detail.bizDomain, routeRole);
+    return {
+      note: t('flow.mirror.readonly', '该工单由业务侧自动生成，此处仅查看进度与留痕，操作请在原业务页完成。'),
+      actionLabel: entry ? `${t(entry.labelKey, entry.labelFallback)} →` : undefined,
+      onOpen: entry ? () => navigate(entry.route) : undefined,
+    };
+  }, [detail, role, navigate, t]);
 
   const detailView = useMemo(() => {
     if (!detail) return null;
@@ -175,6 +407,8 @@ export const FlowTicketsPage = () => {
       id: detail.id,
       code: detail.code,
       title: detail.title,
+      titleKey: detail.titleKey ?? null,
+      titleParams: detail.titleParams ?? null,
       kind: detail.kind,
       status: detail.status as never,
       summary: detail.summary,
@@ -198,23 +432,171 @@ export const FlowTicketsPage = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <PageHead
-        title={t('flow.adminTitle', '流转工单')}
+        title={t('flow.adminTitle', '流转中心')}
         sub={t('flow.adminSub', '多层角色交互流转 · 编排留痕与统一入口')}
       />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ display: 'inline-flex', gap: 4, padding: 4, borderRadius: 8, background: '#f2f3f5' }}>
+        {(
+          [
+            ['initiated', t('flow.viewInitiated', '我发起的')],
+            ['handled', t('flow.viewHandled', '待我处理')],
+            ['watch', t('flow.viewWatch', '我参与')],
+          ] as const
+        ).map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => {
+              setView(v);
+              syncQuery({ view: v, kind: kindFilter || null });
+            }}
+            style={{
+              border: 'none',
+              cursor: 'pointer',
+              padding: '5px 14px',
+              borderRadius: 6,
+              fontSize: 13,
+              fontWeight: view === v ? 600 : 400,
+              background: view === v ? '#fff' : 'transparent',
+              color: view === v ? '#1f2329' : '#6b7280',
+              boxShadow: view === v ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+            }}
+          >
+            {label}
+          </button>
+        ))}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <Input
+            allowClear
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onPressEnter={commitSearch}
+            placeholder={t('flow.searchPlaceholder', '检索单号 / 用户名 / 手机号 / ID / 昵称')}
+            style={{ width: 300, minWidth: 300, flex: '0 0 auto' }}
+          />
+          <button
+            type="button"
+            onClick={commitSearch}
+            style={{
+              border: '1px solid #2f6bff',
+              background: '#2f6bff',
+              color: '#fff',
+              cursor: 'pointer',
+              padding: '5px 16px',
+              borderRadius: 8,
+              fontSize: 13,
+            }}
+          >
+            {t('flow.searchBtn', '检索')}
+          </button>
+        </div>
+      </div>
+      {kindFilter && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#4a4a52' }}>
+          <span>
+            {t('flow.filterKind', '类型筛选')}：
+            <strong>{kindLabel(kindFilter, flowT)}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setKindFilter('');
+              syncQuery({ kind: null });
+            }}
+            style={{
+              border: '1px solid #e5e6eb',
+              background: '#fff',
+              cursor: 'pointer',
+              padding: '2px 10px',
+              borderRadius: 999,
+              fontSize: 12,
+              color: '#4a4a52',
+            }}
+          >
+            {t('flow.filterClear', '清除筛选')}
+          </button>
+        </div>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 380px) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
-        <Panel title={t('flow.listTitle', '工单列表')} hint={loading ? t('status.loading', '加载中…') : `${rows.length}`}>
+        <Panel
+          title={t('flow.listTitle', '工单列表')}
+          hint={loading ? t('status.loading', '加载中…') : `${filtered.length}`}
+          bodyStyle={{ padding: '6px 16px 0' }}
+        >
           <FlowTicketList
             items={listView}
-            t={(key, fallback) => t(key, fallback)}
+            t={flowT}
             onSelect={setSelectedId}
             selectedId={selectedId ?? undefined}
           />
+          {pager.total > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: 8,
+                marginLeft: -16,
+                marginRight: -16,
+                padding: '10px 16px',
+                borderTop: '1px solid #e5e6eb',
+                background: '#f6f7f9',
+                fontSize: 13,
+                color: '#6b7280',
+              }}
+            >
+              <span>
+                {t('flow.totalCount', { n: pager.total, defaultValue: `共 ${pager.total} 条` })}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <PagerButton
+                  disabled={pager.current <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  {t('flow.prevPage', '上一页')}
+                </PagerButton>
+                <input
+                  value={jumpValue}
+                  onChange={(e) => setJumpValue(e.target.value.replace(/[^\d]/g, ''))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') goToPage();
+                  }}
+                  onBlur={goToPage}
+                  title={t('flow.pageJumpTitle', '输入页码后回车跳转')}
+                  inputMode="numeric"
+                  style={{
+                    width: 44,
+                    textAlign: 'center',
+                    color: '#1f2329',
+                    border: '1px solid #e5e6eb',
+                    borderRadius: 6,
+                    padding: '3px 4px',
+                    fontSize: 13,
+                    outline: 'none',
+                  }}
+                />
+                <PagerButton
+                  disabled={pager.current >= pager.pageCount}
+                  onClick={() => setPage((p) => Math.min(pager.pageCount, p + 1))}
+                >
+                  {t('flow.nextPage', '下一页')}
+                </PagerButton>
+              </div>
+            </div>
+          )}
         </Panel>
         <Panel title={t('flow.detailTitle', '工单详情')}>
           {detailLoading && !detailView ? (
             <div style={{ padding: 24, color: '#999', fontSize: 13 }}>{t('status.loading', '加载中…')}</div>
           ) : detailView ? (
-            <FlowTicketDetail ticket={detailView} t={(key, fallback) => t(key, fallback)} onAction={onAction} />
+            <FlowTicketDetail
+              ticket={detailView}
+              t={flowT}
+              onAction={onAction}
+              readonlyHint={readonlyHint}
+            />
           ) : (
             <div style={{ padding: 24, color: '#999', fontSize: 13 }}>{t('flow.emptyDetail', '左侧选择工单查看详情')}</div>
           )}

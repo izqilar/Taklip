@@ -29,7 +29,7 @@ export interface FlowStatusMeta {
 export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   DRAFT: {
     label: '草稿',
-    i18nKey: 'flow.status.draft',
+    i18nKey: 'flow.status.DRAFT',
     tone: 'neutral',
     responsibleSeat: 'INITIATOR',
     todoKey: null,
@@ -38,7 +38,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   PENDING: {
     label: '待受理',
-    i18nKey: 'flow.status.pending',
+    i18nKey: 'flow.status.PENDING',
     tone: 'info',
     responsibleSeat: 'COUNTERPART',
     todoKey: 'TODO_REVIEW',
@@ -47,7 +47,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   IN_REVIEW: {
     label: '处理中',
-    i18nKey: 'flow.status.in_review',
+    i18nKey: 'flow.status.IN_REVIEW',
     tone: 'info',
     responsibleSeat: 'COUNTERPART',
     todoKey: 'TODO_REVIEW',
@@ -56,7 +56,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   SUPPLEMENT_REQUIRED: {
     label: '待补充',
-    i18nKey: 'flow.status.supplement_required',
+    i18nKey: 'flow.status.SUPPLEMENT_REQUIRED',
     tone: 'warning',
     responsibleSeat: 'INITIATOR',
     todoKey: 'TODO_SUPPLEMENT',
@@ -65,7 +65,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   SUPPLEMENTING: {
     label: '补充中',
-    i18nKey: 'flow.status.supplementing',
+    i18nKey: 'flow.status.SUPPLEMENTING',
     tone: 'warning',
     responsibleSeat: 'COUNTERPART',
     todoKey: 'TODO_SUPPLEMENT',
@@ -74,7 +74,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   APPROVED: {
     label: '已通过',
-    i18nKey: 'flow.status.approved',
+    i18nKey: 'flow.status.APPROVED',
     tone: 'success',
     responsibleSeat: 'COUNTERPART',
     todoKey: 'TODO_NEXT',
@@ -83,7 +83,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   REJECTED: {
     label: '已驳回',
-    i18nKey: 'flow.status.rejected',
+    i18nKey: 'flow.status.REJECTED',
     tone: 'danger',
     responsibleSeat: null,
     todoKey: null,
@@ -92,7 +92,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   SIGNING: {
     label: '签署中',
-    i18nKey: 'flow.status.signing',
+    i18nKey: 'flow.status.SIGNING',
     tone: 'info',
     responsibleSeat: 'SIGNATORY',
     todoKey: 'TODO_SIGN',
@@ -101,7 +101,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   SIGNED: {
     label: '已签署',
-    i18nKey: 'flow.status.signed',
+    i18nKey: 'flow.status.SIGNED',
     tone: 'success',
     responsibleSeat: null,
     todoKey: 'TODO_COMPLETE',
@@ -110,7 +110,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   COMPLETED: {
     label: '已完成',
-    i18nKey: 'flow.status.completed',
+    i18nKey: 'flow.status.COMPLETED',
     tone: 'success',
     responsibleSeat: null,
     todoKey: null,
@@ -119,7 +119,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   WITHDRAWN: {
     label: '已撤回',
-    i18nKey: 'flow.status.withdrawn',
+    i18nKey: 'flow.status.WITHDRAWN',
     tone: 'neutral',
     responsibleSeat: 'INITIATOR',
     todoKey: null,
@@ -128,7 +128,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   VOIDED: {
     label: '已作废',
-    i18nKey: 'flow.status.voided',
+    i18nKey: 'flow.status.VOIDED',
     tone: 'neutral',
     responsibleSeat: null,
     todoKey: null,
@@ -137,7 +137,7 @@ export const STATUS_META: Record<FlowStatus, FlowStatusMeta> = {
   },
   CLOSED: {
     label: '已关闭',
-    i18nKey: 'flow.status.closed',
+    i18nKey: 'flow.status.CLOSED',
     tone: 'neutral',
     responsibleSeat: null,
     todoKey: null,

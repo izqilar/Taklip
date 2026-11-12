@@ -181,7 +181,34 @@ exports.Prisma.UserScalarFieldEnum = {
   gender: 'gender',
   contactAddress: 'contactAddress',
   birthday: 'birthday',
-  formalizedAt: 'formalizedAt'
+  formalizedAt: 'formalizedAt',
+  memberState: 'memberState',
+  memberStateUpdatedAt: 'memberStateUpdatedAt',
+  stateVersion: 'stateVersion',
+  registrationRole: 'registrationRole',
+  nation: 'nation',
+  idCardBirthDate: 'idCardBirthDate',
+  idCardAddress: 'idCardAddress',
+  idCardExpire: 'idCardExpire',
+  idCardLongTerm: 'idCardLongTerm',
+  identityMaterialVerified: 'identityMaterialVerified',
+  identityMaterialVerifiedAt: 'identityMaterialVerifiedAt',
+  identityMaterialCheckStatus: 'identityMaterialCheckStatus',
+  identityMaterialCheckMessage: 'identityMaterialCheckMessage'
+};
+
+exports.Prisma.IdentityMaterialCheckScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  frontKey: 'frontKey',
+  backKey: 'backKey',
+  result: 'result',
+  confidence: 'confidence',
+  simulated: 'simulated',
+  frontFields: 'frontFields',
+  backFields: 'backFields',
+  message: 'message',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.ProjectScalarFieldEnum = {
@@ -280,6 +307,23 @@ exports.Prisma.AssetScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.AssetShareScalarFieldEnum = {
+  id: 'id',
+  assetId: 'assetId',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  ownerId: 'ownerId',
+  sharedAt: 'sharedAt',
+  revokedAt: 'revokedAt'
+};
+
+exports.Prisma.AssetShareHideScalarFieldEnum = {
+  id: 'id',
+  shareId: 'shareId',
+  userId: 'userId',
+  hiddenAt: 'hiddenAt'
+};
+
 exports.Prisma.WorkImageRefScalarFieldEnum = {
   id: 'id',
   workId: 'workId',
@@ -328,7 +372,8 @@ exports.Prisma.WithdrawalScalarFieldEnum = {
   agentReviewedById: 'agentReviewedById',
   agentReviewedAt: 'agentReviewedAt',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  flowTicketId: 'flowTicketId'
 };
 
 exports.Prisma.TemplateAppealScalarFieldEnum = {
@@ -436,6 +481,7 @@ exports.Prisma.QualificationApplicationScalarFieldEnum = {
   settleError: 'settleError',
   settledAt: 'settledAt',
   stageEnteredAt: 'stageEnteredAt',
+  flowTicketId: 'flowTicketId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   applicantRoleAtSubmission: 'applicantRoleAtSubmission',
@@ -478,7 +524,8 @@ exports.Prisma.RecruitLeadScalarFieldEnum = {
   stage: 'stage',
   ownerAgentId: 'ownerAgentId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  flowTicketId: 'flowTicketId'
 };
 
 exports.Prisma.WalletLogScalarFieldEnum = {
@@ -608,7 +655,23 @@ exports.Prisma.TeamJoinApplicationScalarFieldEnum = {
   staffId: 'staffId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
-  applicantRoleAtSubmission: 'applicantRoleAtSubmission'
+  applicantRoleAtSubmission: 'applicantRoleAtSubmission',
+  flowTicketId: 'flowTicketId'
+};
+
+exports.Prisma.TeamJoinTransitionScalarFieldEnum = {
+  id: 'id',
+  applicationId: 'applicationId',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  action: 'action',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  actorName: 'actorName',
+  reason: 'reason',
+  snapshot: 'snapshot',
+  idempotencyKey: 'idempotencyKey',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.RoleDowngradeApplicationScalarFieldEnum = {
@@ -1053,6 +1116,8 @@ exports.Prisma.FlowTicketScalarFieldEnum = {
   defVersion: 'defVersion',
   version: 'version',
   title: 'title',
+  titleKey: 'titleKey',
+  titleParams: 'titleParams',
   summary: 'summary',
   initiatorId: 'initiatorId',
   initiatorRole: 'initiatorRole',
@@ -1153,12 +1218,12 @@ exports.Prisma.SortOrder = {
   desc: 'desc'
 };
 
-exports.Prisma.JsonNullValueInput = {
+exports.Prisma.NullableJsonNullValueInput = {
+  DbNull: Prisma.DbNull,
   JsonNull: Prisma.JsonNull
 };
 
-exports.Prisma.NullableJsonNullValueInput = {
-  DbNull: Prisma.DbNull,
+exports.Prisma.JsonNullValueInput = {
   JsonNull: Prisma.JsonNull
 };
 
@@ -1269,7 +1334,9 @@ exports.FlowKind = exports.$Enums.FlowKind = {
   ROLE_UPGRADE: 'ROLE_UPGRADE',
   CONTRACT_SIGNING: 'CONTRACT_SIGNING',
   AGREEMENT_SUPPLEMENT: 'AGREEMENT_SUPPLEMENT',
-  QUALIFICATION_UPLOAD: 'QUALIFICATION_UPLOAD'
+  QUALIFICATION_UPLOAD: 'QUALIFICATION_UPLOAD',
+  TEAM_JOIN: 'TEAM_JOIN',
+  WITHDRAWAL_REVIEW: 'WITHDRAWAL_REVIEW'
 };
 
 exports.FlowStatus = exports.$Enums.FlowStatus = {
@@ -1327,12 +1394,15 @@ exports.FlowSeat = exports.$Enums.FlowSeat = {
 exports.Prisma.ModelName = {
   Region: 'Region',
   User: 'User',
+  IdentityMaterialCheck: 'IdentityMaterialCheck',
   Project: 'Project',
   Template: 'Template',
   RedlineWord: 'RedlineWord',
   Font: 'Font',
   ProjectVersion: 'ProjectVersion',
   Asset: 'Asset',
+  AssetShare: 'AssetShare',
+  AssetShareHide: 'AssetShareHide',
   WorkImageRef: 'WorkImageRef',
   TemplateOrder: 'TemplateOrder',
   ProviderWallet: 'ProviderWallet',
@@ -1355,6 +1425,7 @@ exports.Prisma.ModelName = {
   ProviderContract: 'ProviderContract',
   OrgStaff: 'OrgStaff',
   TeamJoinApplication: 'TeamJoinApplication',
+  TeamJoinTransition: 'TeamJoinTransition',
   RoleDowngradeApplication: 'RoleDowngradeApplication',
   RoleDowngradeTransition: 'RoleDowngradeTransition',
   RoleDowngradeStageCheck: 'RoleDowngradeStageCheck',

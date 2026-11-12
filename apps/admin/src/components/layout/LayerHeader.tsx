@@ -79,9 +79,13 @@ export const LayerHeader = ({
     navigate(LAYER_HOME[v]);
   };
 
-  /** 当前页标题：由路由反查资源 meta.label */
+  /**
+   * 当前页标题：由路由反查资源 meta.label。
+   * ⚠️ `r.list` 可能携带 query（`admin/flow-tickets?view=handled`），而 pathname 不含 query，
+   * 故比较前需裁掉 `?` 之后的内容，否则带 query 的菜单项反查不到、页标题回落成「工作台」。
+   */
   const current = resources.find(
-    (r) => r.list && location.pathname === (r.list as string),
+    (r) => r.list && location.pathname === String(r.list).split('?')[0],
   );
   const pageTitle = current
     ? t(`menu.${(current.name as string).replace(/\//g, '.')}`, (current.meta as ResourceMeta).label)

@@ -12,6 +12,8 @@ export interface PanelProps {
   style?: CSSProperties;
   bodyStyle?: CSSProperties;
   className?: string;
+  /** 标题区底色（如「状态 / 当前阶段要求 / 流转记录」分区色），不传则跟随主题 */
+  titleBg?: string;
 }
 
 /**
@@ -26,6 +28,7 @@ export const Panel = ({
   style,
   bodyStyle,
   className,
+  titleBg,
 }: PanelProps) => (
   <section
     className={className}
@@ -49,6 +52,7 @@ export const Panel = ({
           fontWeight: 650,
           fontSize: 14.5,
           color: T.ink1,
+          ...(titleBg ? { background: titleBg } : null),
         }}
       >
         {title}

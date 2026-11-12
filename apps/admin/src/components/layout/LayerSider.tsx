@@ -36,10 +36,16 @@ const readFold = (view: string): Record<string, boolean> => {
 /**
  * 判断菜单项是否命中当前路由（含子路由前缀）。
  * 抽成模块级纯函数，便于分组自动展开复用。
+ *
+ * ⚠️ `list` 允许携带 query（如 `admin/flow-tickets?view=handled` —— 让 AGENT/ADMIN 默认落到收件箱视图），
+ * 但 `location.pathname` 不含 query，故比较前必须先裁掉 `?` 及其后内容，否则带 query 的菜单项永远不命中、
+ * 表现为「点进去侧栏不高亮、所在分组也可能被折叠吞掉」。
  */
+const pathOf = (r: MenuNode): string => String(r.list ?? '').split('?')[0];
+
 const isActivePath = (r: MenuNode, pathname: string) => {
-  const p = r.list as string;
-  return pathname === p || (p != null && pathname.startsWith(`${p}/`));
+  const p = pathOf(r);
+  return !!p && (pathname === p || pathname.startsWith(`${p}/`));
 };
 
 /**

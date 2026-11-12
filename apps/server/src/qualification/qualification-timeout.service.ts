@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDes
 import { PrismaService } from '../prisma/prisma.service';
 import { QualificationPipelineService } from './qualification-pipeline.service';
 import { QualificationOperationalConfigService } from './qualification-operational-config.service';
+import { QualificationMetricsService, type ScanErrorClass } from './qualification-metrics.service';
 import { SLA_STAGES } from '@h5design/qualification';
 import type { ActorRole, PipelineStage } from '@h5design/qualification';
 
@@ -47,6 +48,7 @@ export class QualificationTimeoutService implements OnModuleInit, OnModuleDestro
     private readonly prisma: PrismaService,
     private readonly pipeline: QualificationPipelineService,
     private readonly ops: QualificationOperationalConfigService,
+    private readonly metrics: QualificationMetricsService,
   ) {}
 
   async onModuleInit() {
@@ -84,6 +86,40 @@ export class QualificationTimeoutService implements OnModuleInit, OnModuleDestro
   }
 
   /**
+   * U7：把单次扫描结果转换为可观测指标。
+   * 分类口径：
+   *   - scanned / escalated / skipped / error 计数（error = 本轮捕获的异常条数）；
+   *   - 每条异常再按来源归类（db / transition / notify / unknown），便于定位是数据库、流转守卫还是通知投递故障；
+   *   - 记录扫描耗时（sum/count/max）以观察性能回归。
+   * 全部为进程内累加（重启归零），不引入外部依赖，亦不做任何 IO。
+   */
+  private recordMetrics(result: ScanResult): void {
+    this.metrics.incScan('scanned', result.scanned);
+    this.metrics.incScan('escalated', result.escalated);
+    this.metrics.incScan('skipped', result.skipped);
+    this.metrics.incScan('error', result.errors.length);
+    for (const err of result.errors) {
+      this.metrics.incScanError(this.classifyError(err.message));
+    }
+    this.metrics.observeScanDuration(result.durationMs);
+  }
+
+  /** 异常来源归类（U7）：用于指标维度 `scan_error_total{class}`，辅助快速定位故障域 */
+  private classifyError(message: string): ScanErrorClass {
+    const m = (message ?? '').toLowerCase();
+    if (m.includes('constraint') || m.includes('p2002') || m.includes('deadlock') || m.includes('connection') || m.includes('timeout')) {
+      return 'db';
+    }
+    if (m.includes('状态') || m.includes('刷新') || m.includes('transition') || m.includes('幂等')) {
+      return 'transition';
+    }
+    if (m.includes('通知') || m.includes('notify') || m.includes('message') || m.includes('提醒')) {
+      return 'notify';
+    }
+    return 'unknown';
+  }
+
+  /**
    * 单轮扫描：按 `status IN (非终态)` 分页取数，用 `stageEnteredAt` 计算停留时长。
    * 不把全表加载进内存计算（现状 precheck / agentReviewQuality 的 `findMany` 无分页即是反面例子）。
    */
@@ -113,13 +149,21 @@ export class QualificationTimeoutService implements OnModuleInit, OnModuleDestro
       const result: ScanResult = { scanned: 0, escalated: 0, skipped: 0, durationMs: 0, errors: [] };
       const now = new Date();
       const bucket = dayBucket(now);
-      let page = 0;
+      // U6 修复：改用基于 id 的 keyset 游标分页（替代 offset 分页）。
+      // 原因：offset 分页在扫描期间若记录状态中途变化（如 transition 重置 stageEnteredAt、
+      // 或并发审批使记录移出/插入待处理集），会导致游标位置漂移——要么漏扫、要么重复扫。
+      // id 是不可变唯一键，以 `id > cursor` 推进可保证每一行在一个扫描周期内被访问且仅访问一次，
+      // 无论其 status / stageEnteredAt 在扫描途中如何变化都不漏扫。
+      let cursor: string | null = null;
+      let iter = 0;
       for (;;) {
         const rows = await this.prisma.qualificationApplication.findMany({
-          where: { status: { in: ['FIRST_PENDING', 'FIRST_PASSED', 'FINAL_PENDING'] } },
+          where: {
+            status: { in: ['FIRST_PENDING', 'FIRST_PASSED', 'FINAL_PENDING'] },
+            ...(cursor ? { id: { gt: cursor } } : {}),
+          },
           select: { id: true, status: true, stageEnteredAt: true, regionPath: true, kind: true, userId: true },
-          orderBy: { stageEnteredAt: 'asc' },
-          skip: page * live.scanPageSize,
+          orderBy: { id: 'asc' },
           take: live.scanPageSize,
         });
         if (!rows.length) break;
@@ -165,13 +209,17 @@ export class QualificationTimeoutService implements OnModuleInit, OnModuleDestro
         }
 
         if (rows.length < live.scanPageSize) break;
-        page += 1;
-        // 防御：页数上限，避免数据量异常时长时间占用
-        if (page > 200) break;
+        cursor = rows[rows.length - 1].id;
+        // 防御：迭代上限（每页 scanPageSize 条，1000 次即覆盖 1000×页大小 行），避免极端长尾下长时间占用
+        if (++iter > 1000) break;
       }
       result.durationMs = Date.now() - t0;
+
+      // U7 修复：把扫描结果落为可观测指标，确保异常发生时能正确生成并上报（原实现无任何指标）。
+      this.recordMetrics(result);
+
       this.logger.log(
-        `超时扫描完成：扫描 ${result.scanned} 条，升级 ${result.escalated} 条，跳过 ${result.skipped} 条，耗时 ${result.durationMs}ms`,
+        `超时扫描完成：扫描 ${result.scanned} 条，升级 ${result.escalated} 条，跳过 ${result.skipped} 条，异常 ${result.errors.length} 条，耗时 ${result.durationMs}ms`,
       );
       if (result.errors.length) {
         this.logger.warn(`超时扫描存在 ${result.errors.length} 条异常：${JSON.stringify(result.errors.slice(0, 5))}`);

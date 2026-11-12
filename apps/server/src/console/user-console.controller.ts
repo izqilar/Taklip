@@ -11,6 +11,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -23,10 +24,49 @@ import { QualificationSettleService } from '../qualification/qualification-settl
 import { QualificationTimeoutService } from '../qualification/qualification-timeout.service';
 import { qualificationConfig as qualificationCfg } from '../qualification/qualification.config';
 import { QualificationDowngradeService } from '../qualification/qualification-downgrade.service';
+import { TeamJoinPipelineService } from '../qualification/team-join-pipeline.service';
+import { joinAppCode } from '../qualification/join-app-code';
 import { composeResultNotice, legacyDecision, statusMeta } from '@h5design/qualification';
 import type { ActorRole, TransitionAction, TransitionRecord, DowngradeReason } from '@h5design/qualification';
+import { AuditService } from '../audit/audit.service';
+import { isValidIdCard } from '../auth/auth.service';
 
 type ReqUser = Express.Request & { user: JwtUser };
+
+/**
+ * 「业务申请表单 / 主体资质材料」→「账户详情 / 身份认证资料」输入契约。
+ *
+ * 单一数据源铁律：这两个板块是**同一份 User 表资料的两个视图**，字段名与 User 模型一一对应；
+ * 前端只提交本对象，服务端在同事务内写入 User 表，QualificationApplication 的材料列
+ * 仅作为「提交时刻的审计快照」由服务端派生，**禁止前端再传一份副本、禁止另建资料表**。
+ */
+interface IdentityMaterialInput {
+  realName?: string;
+  gender?: string;
+  nation?: string;
+  idCard?: string;
+  idCardAddress?: string;
+  idCardExpire?: string;
+  idCardLongTerm?: boolean;
+  idCardFront?: string;
+  idCardBack?: string;
+}
+
+/** 由「身份认证资料」派生的申请单材料快照（供审核链 / 唯一性预检使用，不暴露给用户编辑） */
+interface MaterialSnapshot {
+  applicantName: string;
+  phone: string;
+  certType: string;
+  certNo: string;
+  certExpire: string;
+  certLongTerm: boolean;
+  issuer: string;
+  idCardFront: string;
+  idCardBack: string;
+  gender: string;
+  nation: string;
+  idCardAddress: string;
+}
 
 /** 用户视角监督镜像的默认演示用户（种子数据 phone）。无 userId 时回落到此用户。 */
 const DEMO_USER_PHONE = '13900001001';
@@ -111,6 +151,8 @@ export class UserConsoleController {
     private readonly qualificationSettle: QualificationSettleService,
     private readonly qualificationTimeout: QualificationTimeoutService,
     private readonly downgrade: QualificationDowngradeService,
+    private readonly teamJoinPipeline: TeamJoinPipelineService,
+    private readonly audit: AuditService,
   ) {}
 
   /** 把监督目标落在当前操作者可见范围内（AGENT 限辖区） */
@@ -135,6 +177,19 @@ export class UserConsoleController {
         idCard: true,
         idCardFront: true,
         idCardBack: true,
+        // 「完善个人资料」页回显：缺了 gender / contactAddress 会在刷新后把已保存
+        // 的通讯地址与性别显示为空，再次保存还会以空串覆盖 DB（静默数据丢失）。
+        gender: true,
+        contactAddress: true,
+        regionId: true,
+        bio: true,
+        // 账户详情「身份认证资料」六字段回显：缺了会在刷新后被空串覆盖（静默数据丢失）
+        nation: true,
+        idCardBirthDate: true,
+        idCardAddress: true,
+        // 「主体资质材料」与「身份认证资料」共用同表字段：缺了会导致表单回显为空、保存时空串覆盖 DB
+        idCardExpire: true,
+        idCardLongTerm: true,
         realNameStatus: true,
         realNameVerifiedAt: true,
         lastLoginAt: true,
@@ -228,7 +283,9 @@ export class UserConsoleController {
     @Query('pageSize') pageSize?: string,
   ) {
     const rp = user_role_regionPrefix(req.user);
-    const where: any = {};
+    // 回收站（isZombie）账号不参与视察检索：其详情接口本就返回 404，
+    // 让检索结果与「可打开」集合一致，避免超管选中后落到空态。
+    const where: any = { isZombie: false };
     if (rp) where.regionPath = { startsWith: rp };
     // 视察窗口按当前视角限定对象类型：服务商视角只出服务商、用户视角只出用户……
     if (role) where.role = role;
@@ -345,6 +402,10 @@ export class UserConsoleController {
       // 资料卡：原型 ucard 展示姓名 / 手机 / 城市 / 注册时间 / 会员等级
       profile: {
         id: target.id,
+        // 平台角色：web 端「资格申请」的申请人角色标签 / 运营端视察身份卡同源取此字段。
+        // 历史缺陷：本接口此前不返回 role，运营端服务商视角回落成「普通用户」，
+        // 与 web 端（取登录态 role）显示不一致。
+        role: target.role ?? 'USER',
         nickname: target.nickname ?? null,
         realName: target.realName ?? null,
         phone: target.phone ?? null,
@@ -353,12 +414,22 @@ export class UserConsoleController {
         status: target.status ?? 'ACTIVE',
         vipLevel: target.vipLevel ?? 0,
         regionPath: target.regionPath ?? null,
+        regionId: target.regionId ?? null,
         regionName: target.region?.name ?? null,
+        // 「完善个人资料」页回显（与保存字段一一对应，避免刷新后再保存被空串覆盖）
+        bio: target.bio ?? null,
+        gender: target.gender ?? null,
+        contactAddress: target.contactAddress ?? null,
         createdAt: target.createdAt,
         // —— 身份认证资料（账户详情新增区块）——
         idCard: target.idCard ?? null,
         idCardFront: target.idCardFront ?? null,
         idCardBack: target.idCardBack ?? null,
+        nation: target.nation ?? null,
+        idCardBirthDate: target.idCardBirthDate ?? null,
+        idCardAddress: target.idCardAddress ?? null,
+        idCardExpire: target.idCardExpire ?? null,
+        idCardLongTerm: target.idCardLongTerm ?? false,
         realNameStatus: target.realNameStatus ?? 'UNVERIFIED',
         realNameVerifiedAt: target.realNameVerifiedAt ?? null,
         // —— 贡献等级（代理商/服务商经营分级）——
@@ -1260,6 +1331,78 @@ export class UserConsoleController {
     return this.qualificationTimeout.remind(id, this.toActor(req.user), body?.note);
   }
 
+  /**
+   * 「主体资质材料」⊕「身份认证资料」单一数据源同步（create / resubmit 共用）。
+   *
+   * ① 有效值优先级：前端 identity > 旧 body 兼容字段 > User 表已存资料（资料不全时自动兜底）；
+   * ② 身份证号服务端二次验真；
+   * ③ 返回「User 表写入补丁」+「申请单材料快照」，由调用方在**同一事务**内写入；
+   * ④ 证件三件套（号 / 人像面 / 国徽面）任一值变化 → 撤销材料合法性校验结论（与账户详情同口径）。
+   *
+   * ⚠️ 申请单材料列只是提交时刻的只读审计快照（审核留痕 / 证件唯一性预检），
+   * 真正的数据源恒为 User 表；详情展示由 `QualificationPipelineService.assemble` 从 User 表投影覆盖。
+   */
+  private buildIdentitySync(
+    target: Record<string, any>,
+    identity: IdentityMaterialInput | undefined,
+    legacy: {
+      applicantName?: string;
+      phone?: string;
+      certType?: string;
+      certNo?: string;
+      certExpire?: string;
+      certLongTerm?: boolean;
+      issuer?: string;
+    },
+  ): { snapshot: MaterialSnapshot; patch: Record<string, unknown> | null } {
+    const s = (v: unknown) => String(v ?? '').trim();
+    const snapshot: MaterialSnapshot = {
+      applicantName: s(identity?.realName ?? legacy.applicantName ?? target.realName),
+      phone: s(legacy.phone ?? target.phone),
+      certType: s(legacy.certType) || 'ID_CARD',
+      certNo: s(identity?.idCard ?? legacy.certNo ?? target.idCard),
+      certExpire: s(identity?.idCardExpire ?? legacy.certExpire ?? target.idCardExpire),
+      certLongTerm: identity?.idCardLongTerm ?? legacy.certLongTerm ?? target.idCardLongTerm ?? false,
+      issuer: s(legacy.issuer),
+      idCardFront: s(identity?.idCardFront ?? target.idCardFront),
+      idCardBack: s(identity?.idCardBack ?? target.idCardBack),
+      gender: s(identity?.gender ?? target.gender),
+      nation: s(identity?.nation ?? target.nation),
+      idCardAddress: s(identity?.idCardAddress ?? target.idCardAddress),
+    };
+    // 前端未提交 identity（JOIN 隧道 / 旧入口 / 注册即入驻）→ 只走兼容路径，不写 User 表
+    if (!identity) return { snapshot, patch: null };
+    if (snapshot.certNo && !isValidIdCard(snapshot.certNo)) {
+      throw new BadRequestException('身份证号校验失败：应为 18 位，末位可为 X，校验位不正确');
+    }
+    const patch: Record<string, unknown> = {
+      realName: snapshot.applicantName || null,
+      gender: snapshot.gender || null,
+      nation: snapshot.nation || null,
+      idCard: snapshot.certNo || null,
+      idCardAddress: snapshot.idCardAddress || null,
+      idCardExpire: snapshot.certLongTerm ? '' : snapshot.certExpire || null,
+      idCardLongTerm: !!snapshot.certLongTerm,
+      idCardFront: snapshot.idCardFront || null,
+      idCardBack: snapshot.idCardBack || null,
+    };
+    const materialChanged =
+      snapshot.certNo !== s(target.idCard) ||
+      snapshot.idCardFront !== s(target.idCardFront) ||
+      snapshot.idCardBack !== s(target.idCardBack);
+    if (materialChanged) {
+      patch.identityMaterialVerified = false;
+      patch.identityMaterialVerifiedAt = null;
+      patch.identityMaterialCheckStatus = 'NONE';
+      patch.identityMaterialCheckMessage = null;
+      if (snapshot.certNo !== s(target.idCard)) {
+        patch.realNameStatus = 'PENDING';
+        patch.realNameVerifiedAt = null;
+      }
+    }
+    return { snapshot, patch };
+  }
+
   @Post('qualifications')
   @Roles('ADMIN', 'AGENT', 'SERVICE_PROVIDER', 'USER')
   @UseGuards(RolesGuard)
@@ -1283,12 +1426,14 @@ export class UserConsoleController {
       certLongTerm?: boolean;
       issuer?: string;
       attachments?: string[];
+      /** 「主体资质材料」=「身份认证资料」同一份 User 表资料；前端只传本对象，不再传材料副本 */
+      identity?: IdentityMaterialInput;
       // 驳回 / 撤回后重提：指向上一份申请，保留历史与溯源（重提生成**新申请**，不就地复活旧单）
       resubmitOfId?: string;
     },
   ) {
     const id = await this.resolveUserId(body.userId, req.user);
-    await this.resolveTarget(id, req.user);
+    const target = await this.resolveTarget(id, req.user);
     // 冻结闸门：降级冻结期禁止发起新资格申请（退场清算期间阻断新业务）
     await this.downgrade.assertNotSuspended(id);
     const kind = body.kind === 'agent' ? 'agent' : 'provider';
@@ -1320,18 +1465,20 @@ export class UserConsoleController {
       }
     }
 
+    // —— 单一数据源：身份资料恒以 User 表为准（前端仅提交 identity，不再传材料副本）——
+    const { snapshot: mat, patch: identityPatch } = this.buildIdentitySync(target, body.identity, body);
     // —— 材料完整性（分级）—— MATERIALS_REQUIRED=true 时强制；否则「填了就须填全」，
-    // 现状（Apply.tsx 尚未收集材料）下保持兼容，仅打 MATERIAL_MISSING 风险旗标。
+    // 旧入口（未提交 identity 且未带材料字段）保持兼容，仅打 MATERIAL_MISSING 风险旗标。
     const attachments = (body.attachments ?? []).filter((x: any) => !!String(x ?? '').trim());
-    const certNo = (body.certNo ?? '').toString().trim();
-    const applicantName = (body.applicantName ?? '').toString().trim();
-    const certType = (body.certType ?? '').toString().trim();
-    const certExpire = (body.certExpire ?? '').toString().trim();
-    const certLongTerm = !!body.certLongTerm;
-    const hasAnyMaterial = !!applicantName || !!certNo || attachments.length > 0;
+    const certNo = mat.certNo;
+    const applicantName = mat.applicantName;
+    const certType = mat.certType;
+    const certExpire = mat.certExpire;
+    const certLongTerm = mat.certLongTerm;
+    const hasAnyMaterial = !!body.identity || !!body.applicantName || !!body.certNo || attachments.length > 0;
     const missing: string[] = [];
     if (!applicantName) missing.push('申请人姓名');
-    if (!(body.phone ?? '').toString().trim()) missing.push('联系手机');
+    if (!mat.phone) missing.push('联系手机');
     if (!certType) missing.push('证件类型');
     if (!certNo) missing.push('证件号码');
     if (!certLongTerm && !certExpire) missing.push('证件有效期');
@@ -1395,6 +1542,11 @@ export class UserConsoleController {
       if (prev.kind !== kind) throw new BadRequestException('重新提交的入驻层次须与原申请一致');
     }
 
+    // 身份资料只写 User 表（单一数据源）。必须放在「在途单去重短路」之前：
+    // 命中去重时接口直接返回已有申请，但用户在表单里填写 / 修改的身份资料仍须同步回
+    // 「身份认证资料」，否则会出现「填了却没保存」的静默丢失。
+    if (identityPatch) await this.prisma.user.update({ where: { id }, data: identityPatch as never });
+
     // —— I1 单一活跃申请：在途单去重复用（幂等：重复点击/网络重试不会建第二单）——
     const dup = await this.prisma.qualificationApplication.findFirst({
       where: { userId: id, kind, status: { in: ['FIRST_PENDING', 'FIRST_PASSED', 'FINAL_PENDING'] } },
@@ -1443,6 +1595,8 @@ export class UserConsoleController {
 
     // 「创建申请单 + 落流转记录 + 落阶段校验」在同一事务内（不变量 I2）
     const created = await this.prisma.$transaction(async (tx) => {
+      // 申请单材料列 = 由 User 表派生的「提交时刻只读审计快照」，供审核留痕 / 证件唯一性预检，
+      // 不是用户填写副本；前端不再传 applicantName / certNo 等字段。
       const app = await tx.qualificationApplication.create({
         data: {
           userId: id,
@@ -1452,14 +1606,13 @@ export class UserConsoleController {
           serviceScopes: body.serviceScopes ?? [],
           regionPath: body.regionPath,
           regionLabel: body.regionLabel ?? null,
-          // M3：材料随申请一并落库（可选）
           applicantName: applicantName || null,
-          phone: (body.phone ?? '').toString().trim() || null,
+          phone: mat.phone || null,
           certType: certType || null,
           certNo: certNo || null,
-          certExpire: certExpire || null,
+          certExpire: certLongTerm ? '' : certExpire || null,
           certLongTerm,
-          issuer: (body.issuer ?? '').toString().trim() || null,
+          issuer: mat.issuer || null,
           attachments,
           materialSubmittedAt: materialComplete ? new Date() : null,
           riskFlags,
@@ -1525,10 +1678,12 @@ export class UserConsoleController {
       certLongTerm?: boolean;
       issuer?: string;
       attachments?: string[];
+      /** 「主体资质材料」=「身份认证资料」同一份 User 表资料（与 create 同契约） */
+      identity?: IdentityMaterialInput;
     },
   ) {
     const uid = await this.resolveUserId(body.userId, req.user);
-    await this.resolveTarget(uid, req.user);
+    const target = await this.resolveTarget(uid, req.user);
     const app = await this.prisma.qualificationApplication.findUnique({ where: { id } });
     if (!app) throw new NotFoundException('申请不存在');
     // 归属校验：仅本人（或 ADMIN 代位）可编辑自己的申请
@@ -1540,19 +1695,29 @@ export class UserConsoleController {
     }
 
     const kind = app.kind; // 层次必须与原单一致，禁止跨 provider/agent 改层次
+    // 单一数据源：身份资料取 User 表（identity > 旧 body > 原单快照 > User 表已存值）
+    const { snapshot: identitySnap, patch: identityPatch } = this.buildIdentitySync(target, body.identity, {
+      applicantName: body.applicantName ?? app.applicantName ?? undefined,
+      phone: body.phone ?? app.phone ?? undefined,
+      certType: body.certType ?? app.certType ?? undefined,
+      certNo: body.certNo ?? app.certNo ?? undefined,
+      certExpire: body.certExpire ?? app.certExpire ?? undefined,
+      certLongTerm: body.certLongTerm ?? app.certLongTerm ?? undefined,
+      issuer: body.issuer ?? app.issuer ?? undefined,
+    });
     // 合并：传入字段优先，未传字段沿用库内已有值（支持「仅补充资料」的局部更新）
     const merged = {
       reason: (body.reason ?? app.reason ?? '').toString().trim(),
       serviceScopes: body.serviceScopes ?? app.serviceScopes ?? [],
       regionPath: body.regionPath ?? app.regionPath ?? null,
       regionLabel: body.regionLabel ?? app.regionLabel ?? null,
-      applicantName: (body.applicantName ?? app.applicantName ?? '').toString().trim(),
-      phone: (body.phone ?? app.phone ?? '').toString().trim(),
-      certType: (body.certType ?? app.certType ?? '').toString().trim(),
-      certNo: (body.certNo ?? app.certNo ?? '').toString().trim(),
-      certExpire: (body.certExpire ?? app.certExpire ?? '').toString().trim(),
-      certLongTerm: body.certLongTerm ?? app.certLongTerm ?? false,
-      issuer: (body.issuer ?? app.issuer ?? '').toString().trim(),
+      applicantName: identitySnap.applicantName,
+      phone: identitySnap.phone,
+      certType: identitySnap.certType,
+      certNo: identitySnap.certNo,
+      certExpire: identitySnap.certExpire,
+      certLongTerm: identitySnap.certLongTerm,
+      issuer: identitySnap.issuer,
       attachments: (body.attachments ?? app.attachments ?? []).filter((x: any) => !!String(x ?? '').trim()),
     };
 
@@ -1573,6 +1738,8 @@ export class UserConsoleController {
       throw new BadRequestException(`资料不完整，请补充：${mat.missing.join('、')}`);
     }
 
+    // 身份资料只写 User 表（单一数据源）：账户详情「身份认证资料」与表单始终同值
+    if (identityPatch) await this.prisma.user.update({ where: { id: uid }, data: identityPatch as never });
     // 同事务：更新内容 + RESUBMIT 流转回 FIRST_PENDING（不新建申请）
     const actor = this.toActor(req.user);
     await this.qualificationPipeline.transition({
@@ -1799,8 +1966,10 @@ export class UserConsoleController {
   ) {
     const id = await this.resolveUserId(body.userId, req.user);
     const target = await this.resolveTarget(id, req.user);
-    if (target.role !== 'USER') {
-      throw new BadRequestException('当前身份不支持加入团队（仅普通用户可申请）');
+    // 允许普通用户与已认证服务商 / 代理商发起「加入团队」申请（如服务商加入代理商团队）。
+    // ADMIN 为平台运营角色，不以个人身份加入团队，故仍拒绝。
+    if (target.role === 'ADMIN') {
+      throw new BadRequestException('当前身份不支持加入团队');
     }
 
     const orgType = body.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER';
@@ -1845,6 +2014,18 @@ export class UserConsoleController {
         reason,
       },
     });
+
+    // U5 收编统一管线：写入 INIT→PENDING 流转留痕（与资格申请 SUBMIT 同口径）。
+    // 留痕失败不应阻断建单（建单本身成功），仅告警——留痕为可追溯性增强，非关键路径。
+    try {
+      await this.teamJoinPipeline.submit(created.id, {
+        id,
+        role: target.role as ActorRole,
+        name: target.realName || target.nickname || (target.phone ? maskPhone(target.phone) : null),
+      });
+    } catch (e) {
+      console.warn(`JOIN_SUBMIT 留痕失败 app=${created.id}：${(e as Error)?.message ?? e}`);
+    }
     return this.decorateJoin(created);
   }
 
@@ -1864,13 +2045,11 @@ export class UserConsoleController {
       select: { id: true, nickname: true, realName: true, phone: true },
     });
     const map = new Map(orgs.map((o) => [o.id, o]));
-    return items.map((it, i) => {
+    return items.map((it) => {
       const o = map.get(it.orgId);
-      const d = new Date(it.createdAt);
-      const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
       return {
         ...it,
-        code: `JA-${ymd}-${(it.id || '').slice(-4).toUpperCase()}`,
+        code: joinAppCode(it.createdAt, it.id),
         orgName: o ? o.realName || o.nickname || `${(o.phone ?? '').slice(0, 3)}****${(o.phone ?? '').slice(-4)}` : '未知团队',
       };
     });
@@ -1928,14 +2107,18 @@ export class UserConsoleController {
       toStatus: 'WITHDRAWN',
       idempotencyKey: `WITHDRAW:${id}:c${reviewCycle}`,
     });
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: uid,
-        action: 'QUALIFICATION_WITHDRAWN',
-        targetType: 'QUALIFICATION_APPLICATION',
-        targetId: id,
-        after: { status: 'WITHDRAWN' },
-      },
+    // 与 JOIN 隧道同口径的落库核实：管线幂等短路命中时仍可能未改状态，
+    // 不核实就回 ok 会让「提示已撤回但状态未变」静默通过（JOIN 隧道曾因此漏修）。
+    const afterWithdraw = await this.prisma.qualificationApplication.findUnique({ where: { id } });
+    if (afterWithdraw?.status !== 'WITHDRAWN') {
+      throw new ConflictException('撤回未生效，请刷新后重试');
+    }
+    await this.audit.log({
+      actor: req.user,
+      action: 'QUALIFICATION_WITHDRAWN',
+      targetType: 'QUALIFICATION_APPLICATION',
+      targetId: id,
+      after: { status: 'WITHDRAWN' },
     });
     // 撤回后消解一审待办（该单已终止，待办不应留在代理商收件箱）
     await this.prisma.message
@@ -1981,78 +2164,31 @@ export class UserConsoleController {
 
   /**
    * JOIN 隧道流转留痕装配 —— 复用 `TransitionRecord` 结构（非另建状态机）。
-   * 数据来源全部是该申请单自身的审计字段，不含推导或猜测。
+   * 收编统一管线（U5）后，数据来源改为 `teamJoinTransition` 真实流转记录
+   * （create 后 submit / staff.accept / staff.reject / 用户 withdraw / 用户 resubmit 各写一条），
+   * 与资格申请 `QualificationTransition` 同源，前端 `TransitionTimeline` 直接渲染，无需手工装配。
    */
-  private async buildJoinTimeline(it: any, orgName: string): Promise<TransitionRecord[]> {
-    const [applicant, reviewer] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: it.userId },
-        select: { realName: true, nickname: true, phone: true },
-      }),
-      it.reviewerId
-        ? this.prisma.user.findUnique({
-            where: { id: it.reviewerId },
-            select: { realName: true, nickname: true, phone: true },
-          })
-        : Promise.resolve(null),
-    ]);
-    const displayName = (u: { realName?: string | null; nickname?: string | null; phone?: string | null } | null) =>
-      u ? u.realName || u.nickname || (u.phone ? `${u.phone.slice(0, 3)}****${u.phone.slice(-4)}` : null) : null;
-    const applicantName = displayName(applicant);
-    const reviewerName = displayName(reviewer) ?? orgName;
-
-    const rows: TransitionRecord[] = [
-      {
-        id: `${it.id}-submit`,
-        applicationId: it.id,
-        fromStatus: '',
-        toStatus: 'PENDING',
-        action: 'SUBMIT' as TransitionAction,
-        actorId: it.userId,
-        actorRole: 'USER' as ActorRole,
-        actorName: applicantName,
-        reason: null,
-        snapshot: null,
-        createdAt: new Date(it.createdAt).toISOString(),
-      },
-    ];
-
-    // 团队已作出裁定（接收 / 拒绝）
-    if (it.reviewedAt && ['APPROVED', 'REJECTED'].includes(it.status)) {
-      rows.push({
-        id: `${it.id}-review`,
-        applicationId: it.id,
-        fromStatus: 'PENDING',
-        toStatus: it.status,
-        action: (it.status === 'APPROVED' ? 'FIRST_REVIEW_PASS' : 'FIRST_REVIEW_REJECT') as TransitionAction,
-        actorId: it.reviewerId ?? it.orgId,
-        // 受理方 = 目标团队所属层次（服务商 / 代理商），与 SETTLE 的 AGENT 一审同属「上层」
-        actorRole: (it.orgType === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER') as ActorRole,
-        actorName: reviewerName,
-        reason: it.reviewNote ?? null,
-        snapshot: null,
-        createdAt: new Date(it.reviewedAt).toISOString(),
-      });
-    }
-
-    // 申请人主动撤回（无独立撤回时间字段，用 updatedAt 作为撤回发生时刻）
-    if (it.status === 'WITHDRAWN') {
-      rows.push({
-        id: `${it.id}-withdraw`,
-        applicationId: it.id,
-        fromStatus: 'PENDING',
-        toStatus: 'WITHDRAWN',
-        action: 'WITHDRAW' as TransitionAction,
-        actorId: it.userId,
-        actorRole: 'USER' as ActorRole,
-        actorName: applicantName,
-        reason: null,
-        snapshot: null,
-        createdAt: new Date(it.updatedAt).toISOString(),
-      });
-    }
-
-    return rows;
+  private async buildJoinTimeline(it: any, _orgName: string): Promise<TransitionRecord[]> {
+    const rows = await this.prisma.teamJoinTransition.findMany({
+      where: { applicationId: it.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((tr) => ({
+      id: tr.id,
+      applicationId: tr.applicationId,
+      fromStatus: tr.fromStatus,
+      toStatus: tr.toStatus,
+      action: tr.action,
+      actorId: tr.actorId,
+      actorRole: tr.actorRole as ActorRole,
+      actorName: tr.actorName ?? null,
+      reason: tr.reason ?? null,
+      // 申请说明 / 特长自述：随「提交 / 重新提交」流转展示（JOIN_SUBMIT / JOIN_RESUBMIT）
+      applyContent:
+        tr.action === 'JOIN_SUBMIT' || tr.action === 'JOIN_RESUBMIT' ? (it.reason ?? null) : null,
+      snapshot: (tr.snapshot as Record<string, unknown> | null) ?? null,
+      createdAt: tr.createdAt.toISOString(),
+    }));
   }
 
   /**
@@ -2120,29 +2256,49 @@ export class UserConsoleController {
     });
     if (dup) return { ...(await this.decorateJoin(dup)), duplicated: true };
 
-    const updated = await this.prisma.teamJoinApplication.update({
-      where: { id },
-      data: {
-        orgType,
-        orgId,
-        regionPath: body?.regionPath !== undefined ? body.regionPath ?? null : cur.regionPath,
-        regionLabel: body?.regionLabel !== undefined ? body.regionLabel ?? null : cur.regionLabel,
-        reason,
-        status: 'PENDING',
-        // 新一轮提交：清空上一轮的审批意见与审批人，避免旧意见在新一轮误导上层与申请人
-        reviewNote: null,
-        reviewerId: null,
-        reviewedAt: null,
-      },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: uid,
-        action: 'JOIN_APPLICATION_RESUBMIT',
-        targetType: 'TEAM_JOIN_APPLICATION',
-        targetId: id,
-        after: { status: 'PENDING', from: cur.status },
-      },
+    // U5 收编统一管线：重提经 TeamJoinPipelineService.transition（条件更新 + 留痕 + 幂等键）。
+    // 幂等键带轮次 c{n}：每轮重提独立计数，避免与历史轮次撞键被误判为重复提交。
+    const regionPath = body?.regionPath !== undefined ? body.regionPath ?? null : cur.regionPath;
+    const regionLabel = body?.regionLabel !== undefined ? body.regionLabel ?? null : cur.regionLabel;
+    const cycle = await this.teamJoinPipeline.countTransitions(id, 'JOIN_RESUBMIT');
+    const actor = this.toActor(req.user);
+    try {
+      await this.teamJoinPipeline.transition({
+        applicationId: id,
+        action: 'JOIN_RESUBMIT',
+        actor,
+        expectStatus: ['WITHDRAWN', 'REJECTED'],
+        toStatus: 'PENDING',
+        data: {
+          orgType,
+          orgId,
+          regionPath,
+          regionLabel,
+          reason,
+          status: 'PENDING',
+          // 新一轮提交：清空上一轮的审批意见与审批人，避免旧意见在新一轮误导上层与申请人
+          reviewNote: null,
+          reviewerId: null,
+          reviewedAt: null,
+        },
+        idempotencyKey: `JOIN_RESUBMIT:${id}:c${cycle}`,
+      });
+    } catch (e) {
+      // 并发双审 / 重复点击导致状态已不在 WITHDRAWN|REJECTED（已被改）→ 视为已重提成功，返回当前态
+      if (e instanceof ConflictException) {
+        const cur2 = await this.prisma.teamJoinApplication.findFirst({ where: { id, userId: uid } });
+        if (cur2) return { ...(await this.decorateJoin(cur2)), duplicated: false };
+      }
+      throw e;
+    }
+    const updated = await this.prisma.teamJoinApplication.findFirst({ where: { id, userId: uid } });
+    if (!updated) throw new NotFoundException('申请不存在或无权操作');
+    await this.audit.log({
+      actor: req.user,
+      action: 'JOIN_APPLICATION_RESUBMIT',
+      targetType: 'TEAM_JOIN_APPLICATION',
+      targetId: id,
+      after: { status: 'PENDING', from: cur.status },
     });
     return { ...(await this.decorateJoin(updated)), duplicated: false };
   }
@@ -2177,8 +2333,29 @@ export class UserConsoleController {
     const cur = await this.prisma.teamJoinApplication.findFirst({ where: { id, userId: uid } });
     if (!cur) throw new NotFoundException('申请不存在或无权操作');
     if (cur.status !== 'PENDING') throw new BadRequestException('已处理的申请不可撤回');
-    await this.prisma.teamJoinApplication.update({ where: { id }, data: { status: 'WITHDRAWN' } });
-    return { ok: true };
+    // 幂等键随「重提」轮次自增 —— 与 SETTLE 隧道 `WITHDRAW:${id}:c${reviewCycle}` 同口径。
+    // 缺陷修复：原固定键 `JOIN_WITHDRAW:${id}` 在「撤回 → 编辑并重新提交(沿用原单号) → 再次撤回」
+    // 时会命中上一轮留痕，transition() 幂等短路直接返回、跳过条件更新，
+    // 导致接口返回 ok:true 但记录仍停在 PENDING「已提交」（静默失败）。
+    // 历史固定键遗留数据与带轮次的新键不冲突，存量单无需清洗即可正常撤回。
+    const cycle = await this.teamJoinPipeline.countTransitions(id, 'JOIN_RESUBMIT');
+    // U5 收编统一管线：撤回经 TeamJoinPipelineService.transition（条件更新 + 留痕 + 幂等键），
+    // 与资格申请 WITHDRAW 同口径；并发撤回由唯一索引 + 条件更新兜底，幂等键防重复留痕。
+    const outcome = await this.teamJoinPipeline.transition({
+      applicationId: id,
+      action: 'JOIN_WITHDRAW',
+      actor: this.toActor(req.user),
+      expectStatus: ['PENDING'],
+      toStatus: 'WITHDRAWN',
+      idempotencyKey: `JOIN_WITHDRAW:${id}:c${cycle}`,
+    });
+    // 后置落库校验：幂等短路 / 并发竞态都可能让管线「成功返回」却未真正改状态，
+    // 必须核实结果再回 ok，避免再次出现「提示已撤回、状态仍为已提交」而用户无从察觉。
+    const after = await this.prisma.teamJoinApplication.findUnique({ where: { id } });
+    if (after?.status !== 'WITHDRAWN') {
+      throw new ConflictException('撤回未生效，请刷新后重试');
+    }
+    return { ok: true, transitionId: outcome.transitionId, duplicated: outcome.duplicated, status: 'WITHDRAWN' };
   }
 
   /**

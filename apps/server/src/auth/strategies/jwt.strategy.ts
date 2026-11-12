@@ -26,6 +26,12 @@ interface UserRow {
   agentId: string | null;
   regionPath: string | null;
   status: import('../../../prisma/prisma-client').UserStatus;
+  memberState: number;
+  memberStateUpdatedAt: Date | null;
+  stateVersion: number;
+  registrationRole: import('../../../prisma/prisma-client').Role | null;
+  identityMaterialVerified: boolean;
+  identityMaterialCheckStatus: string | null;
   realName: string | null;
   bio: string | null;
   email: string | null;
@@ -59,6 +65,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         agentId: true,
         regionPath: true,
         status: true,
+        // —— 注册管线：每次请求重读会员状态 / 身份材料状态，供统一策略层消费 ——
+        memberState: true,
+        memberStateUpdatedAt: true,
+        stateVersion: true,
+        registrationRole: true,
+        identityMaterialVerified: true,
+        identityMaterialCheckStatus: true,
         realName: true,
         bio: true,
         email: true,
@@ -93,6 +106,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       agentId: user.agentId,
       regionPath: user.regionPath,
       status: user.status,
+      memberState: user.memberState,
+      memberStateUpdatedAt: user.memberStateUpdatedAt,
+      stateVersion: user.stateVersion,
+      registrationRole: user.registrationRole,
+      identityMaterialVerified: user.identityMaterialVerified,
+      identityMaterialCheckStatus: user.identityMaterialCheckStatus,
       realName: user.realName,
       bio: user.bio,
       email: user.email,

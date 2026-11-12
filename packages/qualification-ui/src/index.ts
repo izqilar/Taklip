@@ -7,17 +7,23 @@
  *  - 数据全部来自服务端 `assemble()` 下发的 `progress / stages / transitions / stageChecks`，
  *    组件零请求、零业务逻辑，纯渲染。
  *
- * 三个组件：
+ * 四个组件：
  *  - UpgradeProgressTracker  五步链路进度条（百分比 + 状态 + SLA 超时）
- *  - TransitionTimeline      流转留痕时间线
+ *  - TransitionTimeline      流转留痕时间线（仅动作 / 操作人 / 时间 / 意见）
  *  - StageRequirementsPanel  阶段要求 + 运行时实测结果
+ *  - ApplyContentPanel       「申请内容」板块（按业务申请表单字段动态生成）
+ *  - CertPhotoBox            证件影像框（16:10 + hover 预览 / 替换 / 删除；主体资质材料与身份认证资料共用）
  */
+export { CertPhotoBox, CERT_PHOTO_RATIO, CERT_PHOTO_MAX_WIDTH } from './CertPhotoBox';
+export type { CertPhotoBoxProps } from './CertPhotoBox';
 export { UpgradeProgressTracker } from './UpgradeProgressTracker';
 export type { UpgradeProgressTrackerProps } from './UpgradeProgressTracker';
 export { TransitionTimeline } from './TransitionTimeline';
 export type { TransitionTimelineProps } from './TransitionTimeline';
 export { StageRequirementsPanel } from './StageRequirementsPanel';
 export type { StageRequirementsPanelProps } from './StageRequirementsPanel';
+export { ApplyContentPanel } from './ApplyContentPanel';
+export type { ApplyContentPanelProps } from './ApplyContentPanel';
 export {
   BRAND,
   stepStateColor,

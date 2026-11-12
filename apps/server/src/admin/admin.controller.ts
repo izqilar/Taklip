@@ -38,6 +38,8 @@ import {
   ListPlaceholdersQueryDto,
   CreatePlaceholderDto,
   UpdatePlaceholderDto,
+  AdminUpdateUserProfileDto,
+  AdminResetPasswordDto,
 } from './dto/admin.dto';
 import { CreateStaffDto, UpdateStaffDto } from '../console/dto/staff.dto';
 import { QualificationPipelineService } from '../qualification/qualification-pipeline.service';
@@ -49,6 +51,7 @@ import {
 } from '../qualification/qualification.config';
 import { setSettleFaultAppId } from '../qualification/qualification-settle.service';
 import { QualificationDowngradeService } from '../qualification/qualification-downgrade.service';
+import { QualificationMetricsService } from '../qualification/qualification-metrics.service';
 import type { ActorRole, DowngradeReason } from '@h5design/qualification';
 
 type AdminRequest = Express.Request & {
@@ -73,6 +76,7 @@ export class AdminController {
     private readonly qualificationTimeout: QualificationTimeoutService,
     private readonly qualificationOps: QualificationOperationalConfigService,
     private readonly downgrade: QualificationDowngradeService,
+    private readonly qualificationMetrics: QualificationMetricsService,
   ) {}
 
   /** 手动触发全量贡献等级重算（ADMIN 守卫） */
@@ -192,6 +196,34 @@ export class AdminController {
     return this.adminService.getUserById(id, req.dataScope ?? {}, req.user.role);
   }
 
+  /**
+   * 代管编辑账号档案（ADMIN 专用；运营端四视角「账户详情」的全部可编辑内容项）。
+   * 与 `PATCH /api/auth/me` 的区别：本接口以「超级管理员身份」写他人档案，必须带编辑理由并留审计。
+   * AGENT 等次级监督角色一律 403（数据作用域 ≠ 编辑权）。
+   */
+  @Patch('users/:id/profile')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  updateUserProfile(
+    @Req() req: AdminRequest,
+    @Param('id') id: string,
+    @Body() dto: AdminUpdateUserProfileDto,
+  ) {
+    return this.adminService.updateUserProfile(req.user, id, dto);
+  }
+
+  /** 重置他人登录密码（ADMIN 专用；账户详情「登录密码」脱敏项的代管入口，审计留痕不含密码） */
+  @Post('users/:id/reset-password')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  resetUserPassword(
+    @Req() req: AdminRequest,
+    @Param('id') id: string,
+    @Body() dto: AdminResetPasswordDto,
+  ) {
+    return this.adminService.adminResetPassword(req.user, id, dto);
+  }
+
   /** 启用/禁用账号（ADMIN 专用） */
   @Post('users/:id/status')
   @Roles('ADMIN')
@@ -276,6 +308,30 @@ export class AdminController {
       }),
     );
     return { items: data, total: data.length };
+  }
+
+  /**
+   * 手动触发一次超时扫描（U6 验证 / 运维排障用）。
+   * 与定时扫描共用同一 scanOnce，返回本轮扫描结果与累计指标快照。
+   */
+  @Post('qualifications/scan')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async triggerQualificationScan() {
+    const result = await this.qualificationTimeout.scanOnce();
+    return { result, metrics: this.qualificationMetrics.getSnapshot() };
+  }
+
+  /**
+   * 资格/升级管线指标快照（U7）。
+   * 返回累计扫描计数（scanned/escalated/skipped/error）、异常分类计数与扫描耗时，
+   * 供运维即时查看异常是否被正确观测与上报（进程重启归零）。
+   */
+  @Get('qualifications/scan-metrics')
+  @Roles('ADMIN')
+  @UseGuards(RolesGuard)
+  async qualificationScanMetrics() {
+    return this.qualificationMetrics.getSnapshot();
   }
 
   /**

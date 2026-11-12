@@ -15,7 +15,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useCan } from '@refinedev/core';
+import { useCan, useGo } from '@refinedev/core';
 import { Button, Modal, Select, message } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
@@ -80,8 +80,12 @@ function useJoinQueue(resource: string) {
       });
       const items = r?.data?.items ?? [];
       setRows(Array.isArray(items) ? items : []);
-    } catch {
+    } catch (e: any) {
+      // 禁止把 403/500 静默伪装成「0 条」：这正是「申请已生成但队列空白」难以定位的根因之一。
+      // 保留空态避免脏数据渲染，同时把真实错误显式暴露给使用者与控制台。
       setRows([]);
+      console.error('[teamManage] 申请员工消息队列加载失败', e);
+      message.error(e?.message || t('team.queueLoadFailed', '申请员工消息队列加载失败'));
     } finally {
       setLoading(false);
     }
@@ -166,6 +170,7 @@ function RejectModal({
 }
 
 export const TeamManagePage = () => {
+  const go = useGo();
   const { org, layer, resource } = useLayerContext();
   const { rows, loading, reload } = useJoinQueue(resource);
 
@@ -286,8 +291,24 @@ export const TeamManagePage = () => {
     <>
       <PageHead
         title={t('team.manageTitle', '团队管理')}
-        sub={t('team.manageSub', '申请员工消息队列 · 成员来源：web 端「入驻申请」加入隧道')}
+        sub={
+          <>
+            {t('team.manageSub', '申请员工消息队列 · 成员来源：web 端「入驻申请」加入隧道')}
+            <br />
+            {t('flow.mirror.stubHint', '该业务页保留原生操作；进度、待办与流转留痕统一在流转中心查看。')}
+          </>
+        }
         chip={layer === 'agent' ? '代理商 · 工作台' : '服务商 · 工作台'}
+        extra={
+          <Button
+            type="link"
+            style={{ padding: 0 }}
+            // 深链落到「待我处理 + 团队加入」，避免用户进入后再手动筛选（散页降级 R1）
+            onClick={() => go({ to: '/admin/flow-tickets?view=handled&kind=TEAM_JOIN' })}
+          >
+            {t('flow.goCenter', '去流转中心')} →
+          </Button>
+        }
       />
 
       <div

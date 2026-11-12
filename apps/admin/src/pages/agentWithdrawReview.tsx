@@ -5,6 +5,7 @@
  * （status 仍 pending）；资金放行（status pending→paid）与驳回退款仅总台 ADMIN 终审执行。
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Modal, message as antdMessage, Descriptions, Drawer, Button, Input } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
@@ -56,6 +57,7 @@ const fmt = (v?: string | Date | null) => (v ? new Date(v).toLocaleString('zh-CN
 const PAGE_SIZE = 15;
 
 export const AgentWithdrawReview = () => {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -213,8 +215,24 @@ export const AgentWithdrawReview = () => {
     <>
       <PageHead
         title={t('sec.agentWithdraw', '提现初审')}
-        sub={t('pages.desc.agentWithdrawSub', '辖区服务商提现 · 代理一审标记（不触碰资金）· 放行/驳回由总台终审')}
+        sub={
+          <>
+            {t('pages.desc.agentWithdrawSub', '辖区服务商提现 · 代理一审标记（不触碰资金）· 放行/驳回由总台终审')}
+            <br />
+            {t('flow.mirror.stubHint', '该业务页保留原生操作；进度、待办与流转留痕统一在流转中心查看。')}
+          </>
+        }
         chip="代理商 · 提现初审"
+        extra={
+          // 决策 E：散页保留原生操作，另给流转中心统一收件箱入口（深链落到「待我处理 + 提现审核」）
+          <Button
+            type="link"
+            style={{ padding: 0 }}
+            onClick={() => navigate('/admin/flow-tickets?view=handled&kind=WITHDRAWAL_REVIEW')}
+          >
+            {t('flow.goCenter', '去流转中心')} →
+          </Button>
+        }
       />
       <div
         style={{

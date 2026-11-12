@@ -19,7 +19,7 @@ export default function Register() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [nickname, setNickname] = useState('');
-  // 账户类型：普通用户 / 入驻服务商 / 入驻代理商（仅为引导语义，注册后端仍是 USER）
+  // 账户类型：用户 / 服务商 / 代理商（作为 role 落库；三种角色注册后统一为预备会员）
   const [intent, setIntent] = useState<'user' | 'provider' | 'agent'>('user');
   const [realName, setRealName] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -38,19 +38,17 @@ export default function Register() {
         setLocalError(t('errors:register.realNameRequired'));
         return;
       }
+      const role =
+        intent === 'provider' ? 'SERVICE_PROVIDER' : intent === 'agent' ? 'AGENT' : 'USER';
       const ok = await register(phone, password, nickname || undefined, {
         intent,
+        role,
         ...(settle ? { realName: realName.trim() } : {}),
       });
       if (!ok) return;
-      // 选了入驻类型 → 直接进入资料填写（此时已是登录态，资质走受保护的入驻接口）
-      if (settle) {
-        navigate(`/onboarding?intent=${intent}`, { replace: true });
-        return;
-      }
-      // 统一登录入口：落点由服务端 ROLE_HOME 决定（单一真值），与 Login 一致
-      const home = useAuthStore.getState().user?.home;
-      navigate(home?.path ?? '/user/works', { replace: true });
+      // 三种角色注册成功后统一置为「预备会员」，一律跳「账户详情」；
+      // 完善资料在该页点击「编辑」后完成，服务端响应同时回带 guide=/user/account。
+      navigate('/user/account', { replace: true });
     },
     [phone, password, confirmPassword, nickname, realName, intent, settle, register, navigate, t],
   );
@@ -72,7 +70,7 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 账户类型：注册只建 USER；成为服务商/代理商须走「提交资格申请 → 代理一审 → 总台终审」 */}
+          {/* 账户类型：作为 role 落库；三种角色注册后均为预备会员，统一跳完善个人资料页 */}
           <div>
             <label className="mb-1 block text-sm text-gray-600">{t('errors:register.accountType')}</label>
             <div className="grid grid-cols-3 gap-2">
@@ -142,7 +140,7 @@ export default function Register() {
               onChange={(e) => { setPassword(e.target.value); clearError(); setLocalError(null); }}
               placeholder="******"
               required
-              minLength={6}
+              minLength={8}
               className="w-full rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
             />
           </div>
@@ -153,7 +151,7 @@ export default function Register() {
               value={confirmPassword}
               onChange={(e) => { setConfirmPassword(e.target.value); clearError(); setLocalError(null); }}
               required
-              minLength={6}
+              minLength={8}
               className="w-full rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
             />
           </div>

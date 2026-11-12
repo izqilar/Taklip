@@ -18,11 +18,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
-import { statusMeta, DOWNGRADE_REASON_LABELS, ROLE_LEVEL, isValidDowngradeTarget } from '@h5design/qualification';
+import { statusMeta, DOWNGRADE_REASON_LABELS, ROLE_LEVEL, isValidDowngradeTarget, joinStatusMeta, regionShortLabel, joinParts, roleLabelMeta, buildApplyContentFields } from '@h5design/qualification';
 import {
   UpgradeProgressTracker,
   TransitionTimeline,
   StageRequirementsPanel,
+  ApplyContentPanel,
   responsibleLabel,
 } from '@h5design/qualification-ui';
 import {
@@ -49,6 +50,8 @@ interface MyApplication {
   reviewNote?: string | null;
   /** 提交时身份快照（升级前以 USER 发起的申请，升级后仍可见，便于区分历史归属） */
   roleSnapshot?: string | null;
+  /** 区域完整行政链（主体名称第 3 段取末级短名） */
+  regionLabel?: string | null;
   /** 原始记录（重提时回填材料用） */
   raw?: any;
 }
@@ -61,16 +64,19 @@ interface MyApplication {
  */
 function StatusChain({
   t,
+  kind,
   status,
   createdAt,
   reviewedAt,
 }: {
   t: any;
+  kind: 'JOIN' | 'SETTLE';
   status: string;
   createdAt: string;
   reviewedAt?: string | null;
 }) {
-  const meta = statusMeta(status);
+  // JOIN / SETTLE 状态语义不同（JOIN 无五步阶段机），元信息各取自共享内核，禁止本地推断
+  const meta = kind === 'JOIN' ? joinStatusMeta(status) : statusMeta(status);
   const DOT: Record<string, string> = {
     DONE: 'border-[#14676b] bg-[#14676b] text-white',
     ACTIVE: 'border-[#D24830] bg-[#D24830] text-white',
@@ -96,7 +102,7 @@ function StatusChain({
       ? [
           {
             key: 'result',
-            label: statusText(t, status),
+            label: applyStatusLabel(t, kind, status),
             state: resultState,
             at: reviewedAt ?? null,
           },
@@ -161,34 +167,63 @@ function StatusChain({
  */
 const EDITABLE_STATUSES = ['REJECTED', 'WITHDRAWN'];
 
-/** 申请 / 入驻状态 → 徽章色（与运营端 StatusBadge tone 同口径） */
-const statusTone = (s?: string): 'warn' | 'ok' | 'bad' | 'mut' => {
-  if (!s) return 'mut';
-  // tone 口径同样取自共享内核，避免两端对同一状态配色不一致
-  switch (statusMeta(s).tone) {
-    case 'ok':
-      return 'ok';
-    case 'bad':
-      return 'bad';
-    case 'muted':
-      return 'mut';
-    default:
-      return 'warn';
-  }
+/**
+ * 双隧道状态 → 徽章色调 + 文案。
+ *
+ * 口径**唯一**取自共享内核：JOIN 隧道 `joinStatusMeta`、入驻/资格升级 `statusMeta`
+ * （运营端 `components/user/applyDetail.tsx` 的 applyStatusView 是同一实现的镜像，
+ * 两端由此不会再出现「一端显示待接收、另一端直出 PENDING」）。
+ */
+const toneOf = (tone: string): 'warn' | 'ok' | 'bad' | 'mut' =>
+  tone === 'ok' ? 'ok' : tone === 'bad' ? 'bad' : tone === 'muted' ? 'mut' : 'warn';
+
+const applyStatusMetaOf = (kind: 'JOIN' | 'SETTLE', status?: string) =>
+  kind === 'JOIN' ? joinStatusMeta(status ?? '') : statusMeta(status ?? '');
+
+const applyStatusLabel = (t: any, kind: 'JOIN' | 'SETTLE', status?: string): string => {
+  if (!status) return '—';
+  const meta = applyStatusMetaOf(kind, status);
+  if (!meta.i18nKey) return meta.label;
+  return t(meta.i18nKey, { defaultValue: meta.label });
+};
+
+const applyStatusOf = (t: any, kind: 'JOIN' | 'SETTLE', status?: string) => ({
+  tone: toneOf(applyStatusMetaOf(kind, status).tone),
+  label: applyStatusLabel(t, kind, status),
+});
+
+/**
+ * 「我的申请」主体名称（第 3 列）：
+ *  · JOIN（加入团队）：团队名 · 角色层 · 区域短名（如「马俊 · 代理商 · 昌吉」）
+ *  · SETTLE（入驻升级）：成为 + 角色层 · 区域短名（如「成为代理商 · 昌吉」）
+ * 区域取完整行政链的末级短名（内核 regionShortLabel），与运营端同一口径。
+ */
+const applySubjectName = (m: MyApplication, t: any): string => {
+  const layer = t(`userCenter.apply.layer.${m.layer === 'AGENT' ? 'agent' : 'provider'}`, {
+    defaultValue: m.layer === 'AGENT' ? '代理商' : '服务商',
+  });
+  const region = regionShortLabel(m.regionLabel);
+  return m.kind === 'JOIN'
+    ? joinParts(m.orgName, layer, region)
+    : joinParts(`${t('userCenter.apply.become', { defaultValue: '成为' })}${layer}`, region);
 };
 
 /**
- * 状态文案 —— 单一真源来自共享内核 `@h5design/qualification` 的 `STATUS_META`。
- * 历史缺陷：申请端 / 审批端各自维护状态文案 map（共 4 份），
- * 新增状态或改术语时必然漏改，导致「同一状态两种叫法」。
- * 现在只做 key → 文案解析，术语以共享内核为准。
+ * 「申请内容」板块字段 —— 按「业务申请表单」字段动态派生（共享真源，运营端 RowDetail 同款）。
+ * 值优先取详情响应（申请单落库值），列表行模型仅作兜底；空字段由共享真源统一占位，
+ * 保证加入 / 入驻 × 服务商 / 代理商四条链路的板块布局一致、不重复、不错位。
  */
-const statusText = (t: any, s?: string): string => {
-  if (!s) return '—';
-  const meta = statusMeta(s);
-  if (meta.raw !== s) return s; // 未知状态原样展示
-  return t(meta.i18nKey, { defaultValue: meta.label });
-};
+const applyContentFieldsOf = (m: MyApplication, detail: any, t: any) =>
+  buildApplyContentFields({
+    kind: m.kind,
+    layer: m.layer,
+    orgName: detail?.orgName ?? m.orgName ?? null,
+    regionLabel: detail?.regionLabel ?? m.regionLabel ?? null,
+    reason: detail?.reason ?? m.raw?.reason ?? null,
+    serviceScopes: detail?.serviceScopes ?? m.raw?.serviceScopes ?? null,
+    tr: (k, fb) => t(`userCenter.apply.${k}`, { defaultValue: fb }),
+    scopeLabel: (v) => t(`common:userCenter.svc.${v.toLowerCase()}`, { defaultValue: v }),
+  });
 
 export default function Apply() {
   const { t } = useTranslation();
@@ -222,6 +257,16 @@ export default function Apply() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<any | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  /** 申请人展示（字段化表格第 1 列）：当前登录用户即「我的申请」的申请人 */
+  const applicantName = (user as any)?.nickname || t('userCenter.accountFallback', { defaultValue: '用户' });
+  /**
+   * 角色文案统一走内核角色表（roleLabelMeta）：
+   * 历史缺陷 —— 此处只把 USER 映射为「普通用户」，服务商账号在表格里直出 `SERVICE_PROVIDER`。
+   */
+  const roleMeta = roleLabelMeta((user as any)?.role);
+  const roleText = t(`userCenter.apply.${roleMeta.key}`, { defaultValue: roleMeta.label });
+  const applicantRoleLabel = roleText;
 
   /* ── 初始化 ── */
   useEffect(() => {
@@ -262,17 +307,19 @@ export default function Apply() {
         status: j.status,
         createdAt: j.createdAt,
         reviewNote: j.reviewNote,
+        regionLabel: j.regionLabel ?? null,
         raw: j,
       })),
       ...(quals ?? []).map((q) => ({
         id: q.id,
-        code: cleanCode(q.id),
+        code: q.code ?? cleanCode(q.id),
         kind: 'SETTLE' as const,
         orgName: q.kind === 'agent' ? t('userCenter.apply.layer.agent') : t('userCenter.apply.layer.provider'),
         layer: (q.kind === 'agent' ? 'AGENT' : 'PROVIDER') as OrgLayer,
         status: q.status,
         createdAt: q.createdAt,
         reviewNote: q.reviewNote,
+        regionLabel: q.regionLabel ?? null,
         roleSnapshot: (q as any).applicantRoleAtSubmission ?? null,
         raw: q,
       })),
@@ -504,9 +551,7 @@ export default function Apply() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[15px] font-semibold text-[#2a2118]">{user?.nickname || t('userCenter.accountFallback')}</span>
               <StatusBadge tone="accent">{cleanCode((user as any)?.id ?? '')}</StatusBadge>
-              <StatusBadge tone={(user as any)?.role === 'USER' ? 'mut' : 'ok'}>
-                {(user as any)?.role === 'USER' ? t('userCenter.apply.identityUser') : (user as any)?.role}
-              </StatusBadge>
+              <StatusBadge tone={(user as any)?.role === 'USER' ? 'mut' : 'ok'}>{roleText}</StatusBadge>
             </div>
             <div className="mt-1 text-[12.5px] text-[#6e5f4a]">{maskPhone((user as any)?.phone)}</div>
             {teams.length > 0 && (
@@ -531,100 +576,122 @@ export default function Apply() {
           ) : mine.length === 0 ? (
             <EmptyState text={t('common:userCenter.empty')} />
           ) : (
-            <ul className="space-y-2">
+            <div className="overflow-hidden rounded-[10px] border border-[#eef0f3]">
+              <div className="grid grid-cols-[13fr_10fr_9fr_19fr_11fr_16fr_22fr] items-center gap-x-3 border-b border-[#eef0f3] bg-[#f2f3f5] px-3 py-2.5 text-[12.5px] font-semibold text-[#1f2329]">
+                <div>{t('userCenter.apply.col.code', { defaultValue: '单号' })}</div>
+                <div>{t('userCenter.apply.col.applicant', { defaultValue: '申请人' })}</div>
+                <div>{t('userCenter.apply.col.type', { defaultValue: '申请类型' })}</div>
+                <div>{t('userCenter.apply.col.subject', { defaultValue: '主体名称' })}</div>
+                <div>{t('userCenter.apply.col.status', { defaultValue: '业务状态' })}</div>
+                <div>{t('userCenter.apply.col.createdAt', { defaultValue: '申请时间' })}</div>
+                <div className="text-right">{t('userCenter.apply.col.action', { defaultValue: '操作' })}</div>
+              </div>
+              <ul className="divide-y divide-[#eef0f3]">
               {mine.map((m) => (
-                <li key={m.id} className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] px-3 py-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[12.5px] text-[#4c4236]">{m.code}</span>
-                    <StatusBadge tone={m.kind === 'JOIN' ? 'accent' : 'warn'}>
-                      {m.kind === 'JOIN' ? t('userCenter.apply.mode.join') : t('userCenter.apply.mode.settle')}
-                    </StatusBadge>
-                    <span className="text-[13px] text-[#2a2118]">
-                      {m.orgName} · {t(`userCenter.apply.layer.${m.layer === 'AGENT' ? 'agent' : 'provider'}`)}
-                    </span>
+                <li key={m.id} className="bg-white">
+                  <div className="grid grid-cols-[13fr_10fr_9fr_19fr_11fr_16fr_22fr] items-center gap-x-3 px-3 py-[13px] text-[13px]">
+                    {/* 单号（业务申请单号，双端同源；列宽有限时用 title 保留全号） */}
+                    <div
+                      className="min-w-0 truncate font-mono text-[12px] text-[#4e5969]"
+                      title={m.code}
+                    >
+                      {m.code}
+                    </div>
+                    {/* 列宽有限：长姓名会被省略号截断，故用 title 保留全名（运营端同款处理） */}
+                    <div
+                      className="min-w-0 truncate text-[13px] text-[#2a2118]"
+                      title={`${applicantName} · ${applicantRoleLabel}`}
+                    >
+                      {applicantName}
+                      <span className="ml-1.5 text-[12px] text-[#86909c]">· {applicantRoleLabel}</span>
+                    </div>
+                    <div>
+                      <StatusBadge tone={m.kind === 'JOIN' ? 'accent' : 'warn'}>
+                        {m.kind === 'JOIN' ? t('userCenter.apply.mode.join') : t('userCenter.apply.mode.settle')}
+                      </StatusBadge>
+                    </div>
+                    <div className="min-w-0 truncate text-[13px] text-[#2a2118]" title={applySubjectName(m, t)}>
+                      {applySubjectName(m, t)}
+                    </div>
                     {/* 提交时身份快照：升级前以 USER 发起的申请，升级后仍以原身份归属展示，
                         直观区分「这份申请是我当初以什么身份提交的」（账户中心聚合视图口径）。 */}
-                    {m.roleSnapshot && m.roleSnapshot !== (user as any)?.role && (
-                      <StatusBadge tone="mut">
-                        {t('userCenter.apply.submitRole', { defaultValue: '提交身份' })}：
-                        {m.roleSnapshot === 'USER'
-                          ? t('userCenter.apply.identityUser', { defaultValue: '普通用户' })
-                          : m.roleSnapshot}
+                    <div>
+                      <StatusBadge tone={applyStatusOf(t, m.kind, m.status).tone}>
+                        {applyStatusOf(t, m.kind, m.status).label}
                       </StatusBadge>
-                    )}
-                    <StatusBadge tone={statusTone(m.status)}>{statusText(t, m.status)}</StatusBadge>
-                    <span className="ml-auto text-[12px] text-[#6e5f4a]">
+                    </div>
+                    <div className="whitespace-nowrap text-[12px] text-[#6e5f4a]">
                       {new Date(m.createdAt).toLocaleString('zh-CN', { hour12: false })}
-                    </span>
-                    {/*
-                      撤回按钮：SETTLE 仅在 FIRST_PENDING（待上层处理）可撤 —— 与服务端的
-                      两级守卫（状态 + 本轮未被上层审理）同口径；已被上层处理的单不再提供撤回入口。
-                      JOIN 隧道仍按原状态（PENDING）判定。
-                    */}
-                    {(m.kind === 'JOIN' ? m.status === 'PENDING' : m.status === 'FIRST_PENDING') && (
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {(() => {
+                        const canWithdraw =
+                          m.kind === 'JOIN' ? m.status === 'PENDING' : m.status === 'FIRST_PENDING';
+                        return (
+                          <button
+                            type="button"
+                            disabled={!canWithdraw}
+                            onClick={() => canWithdraw && withdraw(m.id, m.kind)}
+                            title={
+                              canWithdraw
+                                ? t('userCenter.apply.withdrawTip', {
+                                    defaultValue: '撤回后本单不再进入上层审批，可编辑后沿用原单号重提',
+                                  })
+                                : t('userCenter.apply.withdrawDisabled', { defaultValue: '当前状态不可撤回' })
+                            }
+                            className={
+                              canWithdraw
+                                ? 'rounded-[7px] border border-[#e5e6eb] px-2.5 py-[2px] leading-5 text-[12.5px] text-[#4e5969] transition hover:border-[#D24830]/40 hover:text-[#D24830]'
+                                : 'cursor-not-allowed rounded-[7px] border border-[#eef0f3] px-2.5 py-[2px] leading-5 text-[12.5px] text-[#c0c4cc]'
+                            }
+                          >
+                            {t('userCenter.apply.withdraw')}
+                          </button>
+                        );
+                      })()}
+                      {(() => {
+                        const canEditResubmit = EDITABLE_STATUSES.includes(m.status);
+                        const tip = canEditResubmit
+                          ? m.status === 'WITHDRAWN'
+                            ? t('userCenter.apply.editResubmitTipWithdrawn', {
+                                defaultValue: '已撤回：修改内容后重新提交，沿用原单号与审批流',
+                              })
+                            : t('userCenter.apply.editResubmitTip', {
+                                defaultValue: '依据驳回意见修改原申请内容并重新提交',
+                              })
+                          : t('userCenter.apply.editResubmitDisabled', {
+                              defaultValue: '仅被驳回 / 已撤回的申请可编辑并重新提交',
+                            });
+                        return (
+                          <button
+                            type="button"
+                            disabled={!canEditResubmit}
+                            onClick={() => canEditResubmit && editResubmit(m)}
+                            title={tip}
+                            className={
+                              canEditResubmit
+                                ? 'rounded-[7px] border border-[#D24830]/40 px-2.5 py-[2px] leading-5 text-[12.5px] text-[#D24830] transition hover:bg-[rgba(210,72,48,0.08)]'
+                                : 'cursor-not-allowed rounded-[7px] border border-[#eef0f3] px-2.5 py-[2px] leading-5 text-[12.5px] text-[#c0c4cc]'
+                            }
+                          >
+                            {t('userCenter.apply.editResubmit', { defaultValue: '编辑并重新提交' })}
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
-                        onClick={() => withdraw(m.id, m.kind)}
-                        className="rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1 text-[12.5px] text-[#4c4236] transition hover:border-[#D24830]/40 hover:text-[#D24830]"
+                        onClick={() => loadDetail(m.id, m.kind)}
+                        className={`rounded-[7px] border px-2.5 py-[2px] leading-5 text-[12.5px] transition hover:border-[#D24830]/40 hover:text-[#D24830] ${
+                          detailId === m.id
+                            ? 'border-[#D24830]/40 text-[#D24830]'
+                            : 'border-[#e5e6eb] text-[#4e5969]'
+                        }`}
                       >
-                        {t('userCenter.apply.withdraw')}
+                        {detailId === m.id
+                          ? t('userCenter.apply.progressCollapse', { defaultValue: '收起进度' })
+                          : t('userCenter.apply.progressView', { defaultValue: '查看进度' })}
                       </button>
-                    )}
-                    {/*
-                      编辑入口（JOIN / SETTLE 双隧道同口径）：
-                      仅「已驳回 / 已撤回」可点；审核中、审批中、已通过、已接收一律置灰。
-                      ⚠️ 此前本按钮外层有 `m.kind === 'SETTLE'` 门禁，JOIN 隧道的已撤回记录
-                      连置灰按钮都不渲染（表现为「无编辑入口」），现已统一。
-                    */}
-                    {(() => {
-                      const canEditResubmit = EDITABLE_STATUSES.includes(m.status);
-                      const tip = canEditResubmit
-                        ? m.status === 'WITHDRAWN'
-                          ? t('userCenter.apply.editResubmitTipWithdrawn', {
-                              defaultValue: '已撤回：修改内容后重新提交，沿用原单号与审批流',
-                            })
-                          : t('userCenter.apply.editResubmitTip', {
-                              defaultValue: '依据驳回意见修改原申请内容并重新提交',
-                            })
-                        : t('userCenter.apply.editResubmitDisabled', {
-                            defaultValue: '仅被驳回 / 已撤回的申请可编辑并重新提交',
-                          });
-                      return (
-                        <button
-                          type="button"
-                          disabled={!canEditResubmit}
-                          onClick={() => canEditResubmit && editResubmit(m)}
-                          title={tip}
-                          className={
-                            canEditResubmit
-                              ? 'rounded-lg border border-[#D24830]/40 px-3 py-1 text-[12.5px] text-[#D24830] transition hover:bg-[rgba(210,72,48,0.08)]'
-                              : 'cursor-not-allowed rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1 text-[12.5px] text-[#9a8e7c] opacity-60'
-                          }
-                        >
-                          {canEditResubmit
-                            ? t('userCenter.apply.edit', { defaultValue: '编辑' })
-                            : t('userCenter.apply.editResubmit', { defaultValue: '编辑并重新提交' })}
-                        </button>
-                      );
-                    })()}
-                    {/*
-                      查看进度：每条业务记录都提供（JOIN / SETTLE 双隧道），
-                      点击后按钮变「收起进度」，并在本行下方展开状态机（状态 / 当前阶段要求 / 流转记录）。
-                      ⚠️ 此前该按钮仅对 SETTLE 渲染，JOIN 记录没有进度入口。
-                    */}
-                    <button
-                      type="button"
-                      onClick={() => loadDetail(m.id, m.kind)}
-                      className={`rounded-lg border px-3 py-1 text-[12.5px] transition hover:border-[#D24830]/40 hover:text-[#D24830] ${
-                        detailId === m.id
-                          ? 'border-[#D24830]/40 text-[#D24830]'
-                          : 'border-[rgba(74,60,42,0.16)] text-[#4c4236]'
-                      }`}
-                    >
-                      {detailId === m.id
-                        ? t('userCenter.apply.progressCollapse', { defaultValue: '收起进度' })
-                        : t('userCenter.apply.progressView', { defaultValue: '查看进度' })}
-                    </button>
+                    </div>
                   </div>
                   {m.reviewNote && (
                     <div className="mt-1.5 rounded-md bg-[rgba(192,43,51,0.06)] px-2.5 py-1.5 text-[12.5px] text-[#8f1d24]">
@@ -632,17 +699,22 @@ export default function Apply() {
                     </div>
                   )}
                   {detailId === m.id && (
-                    <div className="mt-2 space-y-2.5">
+                    <div className="border-t border-[rgba(74,60,42,0.08)] px-3 py-3">
                       {detailLoading ? (
                         <div className="py-3 text-center text-[12.5px] text-[#6e5f4a]">
                           {t('common:userCenter.loading')}
                         </div>
-                      ) : detail ? (
-                        <>
-                          {/* ① 状态：状态流转链路（高亮当前节点）。
+    ) : detail ? (
+      <div className="space-y-1.5">
+        {/* ⓪ 申请内容：位于「状态」板块上方，字段按「业务申请表单」填写内容动态生成 */}
+        <ApplyContentPanel
+          title={t('userCenter.apply.contentTitle', { defaultValue: '申请内容' })}
+          fields={applyContentFieldsOf(m, detail, t)}
+        />
+        {/* ① 状态：状态流转链路（高亮当前节点）。
                               有 progress 用原五步链路组件；无（如 JOIN 隧道）回落到状态链，
                               节点文案取自共享内核 statusMeta，不另建状态机。 */}
-                          <Panel title={t('userCenter.apply.progressStatusTitle', { defaultValue: '状态' })}>
+                          <Panel title={t('userCenter.apply.progressStatusTitle', { defaultValue: '状态' })} titleBg="#d4f5ff">
                             <div className="px-3 py-2.5">
                               {detail.progress ? (
                                 <div className="-mx-1 overflow-x-auto px-1 pb-1">
@@ -651,6 +723,7 @@ export default function Apply() {
                               ) : (
                                 <StatusChain
                                   t={t}
+                                  kind={m.kind}
                                   status={detail.status ?? m.status}
                                   createdAt={detail.createdAt ?? m.createdAt}
                                   reviewedAt={detail.reviewedAt ?? null}
@@ -664,6 +737,7 @@ export default function Apply() {
                             title={t('userCenter.apply.progressStageReq', {
                               defaultValue: '当前阶段要求',
                             })}
+                            titleBg="#fff3dc"
                           >
                             <div className="px-3 py-2.5">
                               {detail.progress ? (
@@ -712,6 +786,7 @@ export default function Apply() {
                           {/* ③ 流转记录：操作人 / 时间 / 动作 / 意见 */}
                           <Panel
                             title={t('userCenter.apply.progressTimeline', { defaultValue: '流转记录' })}
+                            titleBg="#ffedfb"
                           >
                             <div className="px-3 py-2.5">
                               {(detail.transitions ?? []).length ? (
@@ -756,7 +831,7 @@ export default function Apply() {
                               </div>
                             </Panel>
                           )}
-                        </>
+                        </div>
                       ) : (
                         <div className="py-3 text-center text-[12.5px] text-[#8f1d24]">
                           {t('userCenter.apply.progressLoadFailed', { defaultValue: '进度加载失败' })}
@@ -767,6 +842,7 @@ export default function Apply() {
                 </li>
               ))}
             </ul>
+          </div>
           )}
         </div>
       </Panel>

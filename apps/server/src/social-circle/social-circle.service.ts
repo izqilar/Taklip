@@ -1736,7 +1736,7 @@ export class SocialCircleService {
    *  - 手机号：完整 11 位走精确（最快路径），否则按数字片段包含（≥3 位，避免 1~2 位噪声）；
    *  - ID：≥3 位的片段包含（覆盖 cuid 与 dev_provider_001 这类非 cuid 种子 ID）。
    */
-  async searchUsers(_user: JwtUser, q: string, role: 'SERVICE_PROVIDER' | 'USER'): Promise<UserSearchView[]> {
+  async searchUsers(_user: JwtUser, q: string, role: 'SERVICE_PROVIDER' | 'USER' | 'AGENT'): Promise<UserSearchView[]> {
     const term = (q ?? '').trim();
     if (!term) return [];
     const where: Record<string, unknown> = { role, isZombie: false, status: 'ACTIVE' };

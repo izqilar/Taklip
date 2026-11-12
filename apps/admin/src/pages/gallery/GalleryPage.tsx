@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { UploadOutlined } from '@ant-design/icons';
 import { Spin, Empty, Progress } from 'antd';
 import { t } from '../../i18n/t';
@@ -9,6 +10,8 @@ import {
   useInspectSubject,
   tierLabel,
 } from '../../gallery/galleryShared';
+import { AssetShareModal } from '../../gallery/AssetShareModal';
+import { AssetShareTraceModal } from '../../gallery/AssetShareTraceModal';
 import type { GalleryLayer } from '../../gallery/galleryShared';
 
 /**
@@ -20,6 +23,10 @@ import type { GalleryLayer } from '../../gallery/galleryShared';
  */
 export function GalleryPage({ layer }: { layer?: GalleryLayer }) {
   const subject = useInspectSubject();
+  /** 分享弹窗目标图 id（null = 关闭）；不传 layer 即总台自身图库 */
+  const [shareId, setShareId] = useState<string | null>(null);
+  /** 溯源弹窗目标图（他人分享给我的图点击「共享图片」标签）；null = 关闭 */
+  const [traceAsset, setTraceAsset] = useState<{ id: string; name?: string } | null>(null);
   const {
     list,
     quota,
@@ -35,6 +42,7 @@ export function GalleryPage({ layer }: { layer?: GalleryLayer }) {
     fetchUrl,
     upload,
     confirmRemove,
+    reload,
   } = useGalleryData(subject, layer);
 
   return (
@@ -131,6 +139,8 @@ export function GalleryPage({ layer }: { layer?: GalleryLayer }) {
               onDelete={() => confirmRemove(a)}
               onCrop={() => setCropId(a.id)}
               onSelect={() => setPreviewId(a.id)}
+              onShare={() => setShareId(a.id)}
+              onTrace={a.shared ? () => setTraceAsset({ id: a.id, name: a.name }) : undefined}
             />
           ))}
         </div>
@@ -146,6 +156,21 @@ export function GalleryPage({ layer }: { layer?: GalleryLayer }) {
         onDone={() => {
           setCropId(null);
         }}
+      />
+      <AssetShareModal
+        open={!!shareId}
+        assetId={shareId ?? ''}
+        assetName={list.find((x) => x.id === shareId)?.name}
+        subject={subject}
+        onClose={() => setShareId(null)}
+        onShared={() => reload?.()}
+      />
+      <AssetShareTraceModal
+        open={!!traceAsset}
+        assetId={traceAsset?.id ?? ''}
+        assetName={traceAsset?.name}
+        subject={subject}
+        onClose={() => setTraceAsset(null)}
       />
     </div>
   );

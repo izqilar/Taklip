@@ -13,6 +13,10 @@
 #   $env:SKIP_CORE_BUILD=1; .\startup.ps1 skip building @h5design/core (it is dist-built; rebuild after core edits)
 #   $env:SKIP_WATCHDOG=1;  .\startup.ps1 launch bare node (no auto-restart) instead of the :3000 watchdog
 #   $env:NO_WAIT=1;        .\startup.ps1 launch services and return immediately (no readiness poll / Enter pause)
+#   $env:SKIP_EDITOR_CSS=1;.\startup.ps1 skip rebuilding the shared editor CSS
+#   $env:SKIP_JSON_LINT=1; .\startup.ps1 skip the locale JSON pre-flight check
+#   $env:SKIP_TRANSCRIPT=1;.\startup.ps1 disable Start-Transcript (isolate the PS 5.1
+#                          console/transcript hook if native launches still misbehave)
 #
 # The web (vite / 5173), admin (vite / 5174) and server (node dist/main) are launched
 # as DETACHED processes, so closing this window / reaping the task will NOT stop them.
@@ -37,7 +41,12 @@ $env:COMPOSE_HTTP_TIMEOUT = 60
 # closes too fast to read. The trap also pauses on an uncaught error so the user
 # can actually see WHAT failed instead of a blank flash.
 $transcriptPath = Join-Path $PSScriptRoot 'startup.log'
-try { Start-Transcript -Path $transcriptPath -Append -ErrorAction Stop } catch { }
+$SKIP_TRANSCRIPT = if ($env:SKIP_TRANSCRIPT) { $env:SKIP_TRANSCRIPT } else { '0' }
+if ($SKIP_TRANSCRIPT -ne '1') {
+    try { Start-Transcript -Path $transcriptPath -Append -ErrorAction Stop } catch { }
+} else {
+    Write-Host '[WARN] transcript disabled (SKIP_TRANSCRIPT=1); startup.log will not be written' -ForegroundColor Yellow
+}
 trap {
     Err "UNCAUGHT ERROR: $_"
     if ($_.ScriptStackTrace) { Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray }
@@ -56,6 +65,8 @@ $SKIP_GENERATE  = if ($env:SKIP_GENERATE)  { $env:SKIP_GENERATE }  else { '0' }
 $SKIP_CORE_BUILD = if ($env:SKIP_CORE_BUILD) { $env:SKIP_CORE_BUILD } else { '0' }
 $SKIP_WATCHDOG   = if ($env:SKIP_WATCHDOG)   { $env:SKIP_WATCHDOG }   else { '0' }
 $NO_WAIT         = if ($env:NO_WAIT)         { $env:NO_WAIT }         else { '0' }
+$SKIP_EDITOR_CSS = if ($env:SKIP_EDITOR_CSS) { $env:SKIP_EDITOR_CSS } else { '0' }
+$SKIP_JSON_LINT  = if ($env:SKIP_JSON_LINT)  { $env:SKIP_JSON_LINT }  else { '0' }
 
 # ---------- output helpers ----------
 function Log($msg){ Write-Host '==> ' -ForegroundColor Blue -NoNewline; Write-Host $msg }
@@ -63,47 +74,151 @@ function Ok ($msg){ Write-Host '[OK] ' -ForegroundColor Green -NoNewline; Write-
 function Err($msg){ Write-Host '[ERR] ' -ForegroundColor Red -NoNewline; Write-Host $msg }
 function Warn($msg){ Write-Host '[WARN] ' -ForegroundColor Yellow -NoNewline; Write-Host $msg }
 
-# run-capture: like Run() but also returns combined output so callers can inspect
-# it (e.g. to detect a Prisma P3005 and self-heal). Never throws on its own.
-# The command is run via `cmd /c "cmd > file 2>&1"` so cmd.exe OWNS the redirection.
-# This is deliberate: under $ErrorActionPreference='Stop', PowerShell 5.1 turns ANY
-# native stderr write into a *terminating* error (e.g. Prisma's harmless
-# "Update available ..." banner printed to stderr broke `migrate deploy` on the first
-# run). Routing through cmd.exe keeps that stderr inside cmd's redirected stream, so
-# PowerShell never sees it as an error, while we still capture the full output (P3005
-# detection keeps working) and $LASTEXITCODE reflects the inner command's real exit.
+# ---------- external command engine: raw .NET Process, NEVER PowerShell native ----------
+# ROOT CAUSE (startup.log 2026-11-06 08:44, fifth consecutive failure):
+#   "Program "cmd.exe" cannot run: Index was outside the bounds of the array"
+#   CategoryInfo ResourceUnavailable / ParentContainsErrorRecordException
+#   FullyQualifiedErrorId NativeCommandFailed  (startup.ps1:187 "cmd /c "$Command"")
+# The failing executable CHANGED between runs:
+#   runs 1-3 : node.exe  (inside the npm pnpm.ps1 shim)
+#   run  4   : pnpm.exe  (absolute path, no shim involved)
+#   run  5   : cmd.exe   (Run's own "cmd /c")
+# So this is NOT pnpm, NOT the npm shim, NOT a path / permission / syntax /
+# dependency problem: node / pnpm / docker prechecks all pass seconds earlier.
+# It is Windows PowerShell 5.1's OWN native-command startup / console-output path
+# on this host. Commands whose output PowerShell CAPTURES (node -v, pnpm -v,
+# docker -v) always worked; ones streaming to the console did not.
+# Two mechanisms in this script have NEVER failed here and both bypass that path:
+#   (1) the raw System.Diagnostics.Process used for `docker compose up -d`
+#   (2) Start-Process used to launch the detached services
+# => ALL external commands now go through Invoke-External(): a raw .NET Process
+# launching cmd.exe, with cmd itself owning stdout / stderr redirection into temp
+# files. No child output ever touches the PowerShell console (that also keeps
+# harmless stderr notices, e.g. Prisma's update banner, from becoming terminating
+# errors under $ErrorActionPreference='Stop'). Output is echoed with Write-Host,
+# which is a cmdlet. Exit code comes from Process.ExitCode, not $LASTEXITCODE.
+function Read-LogFile($path) {
+    try { return [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) } catch { return '' }
+}
+
+function Invoke-External($Command, [switch]$Quiet) {
+    $stamp   = "startup_$(Get-Date -Format yyyyMMddHHmmssffff)_$([System.IO.Path]::GetRandomFileName())"
+    $outFile = Join-Path $env:TEMP "$stamp.out"
+    $errFile = Join-Path $env:TEMP "$stamp.err"
+    $comspec = $env:ComSpec
+    if (-not $comspec -or -not (Test-Path $comspec)) { $comspec = Join-Path $env:SystemRoot 'System32\cmd.exe' }
+    # /s makes cmd strip ONLY the outermost quotes, so nested quotes inside
+    # $Command (e.g. node "C:\path with spaces\x.js") survive unchanged.
+    $inner   = "$Command > `"$outFile`" 2> `"$errFile`""
+    $argLine = '/d /s /c "' + $inner + '"'
+    try {
+        # Three independent launch engines, tried in order. Engine 1 is clean and
+        # completely outside PowerShell's native-command processor; engines 2 and 3
+        # are independent safety nets in case this host breaks that path too.
+        $engine = ''; $exit = -1; $echoed = $false
+        $p = $null
+        try {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName         = $comspec
+            $psi.Arguments        = $argLine
+            $psi.WorkingDirectory = $PSScriptRoot
+            $psi.UseShellExecute  = $false
+            $psi.CreateNoWindow   = $true
+            $p = New-Object System.Diagnostics.Process
+            $p.StartInfo = $psi
+            $null = $p.Start()
+            $engine = 'dotnet'
+        } catch {
+            Warn "engine 1 (raw .NET Process) failed: $($_.Exception.Message) - trying engine 2"
+        }
+        if ($engine -eq '') {
+            try {
+                $sp = Start-Process -FilePath $comspec -ArgumentList $argLine -WorkingDirectory $PSScriptRoot -Wait -PassThru -WindowStyle Hidden
+                $exit = $sp.ExitCode
+                $engine = 'start-process'
+            } catch {
+                Warn "engine 2 (Start-Process) failed: $($_.Exception.Message) - trying engine 3"
+            }
+        }
+        if ($engine -eq '') {
+            # Engine 3: PowerShell-native cmd, but cmd OWNS the redirection, so the
+            # child writes NOTHING to the PowerShell console. This uses the exact
+            # `cmd /c "cmd > file 2>&1"` form that Run-Capture used successfully on
+            # this host for migrations (combined stdout+stderr, no nested 2> quote).
+            cmd /c "$Command > `"$outFile`" 2>&1"
+            $exit = $LASTEXITCODE
+            $engine = 'cmd-native'
+        }
+        if ($engine -eq 'dotnet') {
+            $seenOut = 0; $seenErr = 0
+            if ($Quiet) {
+                $p.WaitForExit()
+            } else {
+                # Tail the redirect files so the user still sees live progress.
+                while (-not $p.WaitForExit(500)) {
+                    $o = Read-LogFile $outFile
+                    if ($o.Length -gt $seenOut) { Write-Host $o.Substring($seenOut) -NoNewline; $seenOut = $o.Length }
+                    $e = Read-LogFile $errFile
+                    if ($e.Length -gt $seenErr) { Write-Host $e.Substring($seenErr) -NoNewline; $seenErr = $e.Length }
+                }
+                $echoed = $true
+            }
+            $exit = $p.ExitCode
+        }
+        $out = Read-LogFile $outFile
+        $err = Read-LogFile $errFile
+        if (-not $Quiet) {
+            if ($echoed) {
+                if ($out.Length -gt $seenOut) { Write-Host $out.Substring($seenOut) -NoNewline }
+                if ($err.Length -gt $seenErr) { Write-Host $err.Substring($seenErr) -NoNewline }
+            } else {
+                if ($out) { Write-Host $out -NoNewline }
+                if ($err) { Write-Host $err -NoNewline }
+            }
+        }
+        return @{ ExitCode = $exit; Output = $out; Error = $err; Engine = $engine }
+    } finally {
+        Remove-Item $outFile, $errFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Resolve the real pnpm.exe once for the version precheck / log line.
+function Resolve-PnpmExe {
+    $ps1 = Get-Command pnpm.ps1 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($ps1 -and $ps1.Source) {
+        $exe = Join-Path (Split-Path $ps1.Source -Parent) 'node_modules\pnpm\pnpm.exe'
+        if (Test-Path $exe) { return $exe }
+    }
+    $c = Get-Command pnpm.cmd -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c -and $c.Source -and (Test-Path $c.Source)) { return $c.Source }
+    return $null
+}
+$PNPM_EXE = Resolve-PnpmExe
+
+# run-capture: same engine as Run(), but returns stdout+stderr as text so callers
+# can inspect it (e.g. detect a Prisma P3005 and self-heal). Never throws on its own.
+# Because cmd.exe owns the redirection, harmless native stderr (Prisma's
+# "Update available ..." banner) stays inside the captured text instead of being
+# promoted to a terminating error by PowerShell 5.1 under $ErrorActionPreference=Stop.
 function Run-Capture($Command, $TimeoutSec=300){
     if ($DRY_RUN -eq '1') {
         Write-Host "    [dry-run] $Command" -ForegroundColor DarkGray
         return @{ ExitCode = 0; Output = '' }
     }
-    # Same transient native-launch flake guard as Run(). cmd.exe owns the redirection
-    # ("> file 2>&1") so Prisma's stderr banner never becomes a fatal error; if the inner
-    # launch itself flakes, cmd.exe returns non-zero and the flake text lands in the
-    # captured output, so we detect + retry it. A genuine command failure (no flake text)
-    # is returned as-is after the first attempt.
     $maxAttempts = 3
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
-        $tmp = Join-Path $env:TEMP ("migrate_$(Get-Date -Format yyyyMMddHHmmssffff).log")
-        $code = 0; $text = ''
-        try {
-            cmd /c "$Command > `"$tmp`" 2>&1"
-            $code = $LASTEXITCODE
-            $text = Get-Content $tmp -Raw -ErrorAction SilentlyContinue
-        } catch {
-            # cmd.exe launch itself failed (rare) - treat as a launch flake for retry
-            $code = -1
-            $text = $_.Exception.Message
-        } finally {
-            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
-        }
-        $isLaunchFlake = ($code -ne 0) -and ($text -match 'Index was outside the bounds|failed to run|NativeCommandFailed')
+        try   { $r = Invoke-External $Command -Quiet }
+        catch { $r = @{ ExitCode = -1; Output = ''; Error = $_.Exception.Message } }
+        $text = [string]$r.Output + [string]$r.Error
+        # A launch flake (bad host native-start path) is retryable; a real command
+        # failure (no flake text) is returned as-is after the first attempt.
+        $isLaunchFlake = ($r.ExitCode -ne 0) -and ($text -match 'Index was outside the bounds|failed to run|NativeCommandFailed')
         if ($isLaunchFlake -and $attempt -lt $maxAttempts) {
-            Warn "transient native-launch failure in captured command (attempt $attempt/$maxAttempts): $Command - retrying..."
+            Warn "transient launch failure in captured command (attempt $attempt/$maxAttempts): $Command - retrying..."
             Start-Sleep -Seconds 2
             continue
         }
-        return @{ ExitCode = $code; Output = $text }
+        return @{ ExitCode = $r.ExitCode; Output = $text }
     }
 }
 
@@ -117,36 +232,41 @@ function Test-Interactive {
     return $true
 }
 
-# run: print when DRY_RUN, else execute synchronously. We use Invoke-Expression so native
-# commands (pnpm / node / docker) run in-process with output streamed live to this console and
-# $LASTEXITCODE set correctly. NOTE: Start-Process cannot be used here - launching cmd.exe from
-# PowerShell is blocked by the execution policy in this environment, and a powershell.exe child
-# process does not propagate $LASTEXITCODE reliably (it surfaced as a bogus "exit )" failure).
-# The launcher "hang" was caused by Read-Host in a non-interactive terminal and is already fixed
-# via Test-Interactive / NO_WAIT; command timeout is intentionally not enforced for the same
-# policy reason (a genuinely hung command still surfaces as a failed step with a non-zero exit).
+# run: print when DRY_RUN, else execute synchronously. PowerShell cmdlets /
+# functions (e.g. Copy-Item) stay in-process; EVERY external command goes through
+# Invoke-External() (see the ROOT CAUSE note above) - PowerShell 5.1's own native
+# launch path is broken on this host. Invoke-External echoes output from the
+# redirected files and reports the real exit code via Process.ExitCode.
 function Run($Command, $TimeoutSec=600){
     if ($DRY_RUN -eq '1') {
         Write-Host "    [dry-run] $Command" -ForegroundColor DarkGray
         return
     }
-    # Native commands can fail to *launch* intermittently in this environment. Concrete
-    # case: `pnpm install` resolves to the global pnpm.ps1 wrapper, which shells out to
-    # node.exe; that launch sometimes dies with a NativeCommandFailed error
-    # (localized: "node.exe failed to run / index outside the bounds of the array").
-    # That is a transient process-creation flake, NOT a real command failure - the exact
-    # same command succeeds on re-run (seen repeatedly in startup.log). So we retry the
-    # LAUNCH a few times. A command that actually runs and exits non-zero is NOT a launch
-    # flake and still throws immediately (no wasted retries on genuine build errors).
+    $first = ($Command.TrimStart() -split '\s+')[0].Trim('"')
+    $cmdInfo = Get-Command $first -ErrorAction SilentlyContinue | Select-Object -First 1
+    $psOnly = $cmdInfo -and (@('Cmdlet','Function','Alias') -contains $cmdInfo.CommandType)
+    # Never let a profile alias/function redirect pnpm back into the broken path.
+    if ($Command -match '^pnpm(\s|$)') { $psOnly = $false }
+    if ($psOnly) {
+        try {
+            Invoke-Expression $Command
+            if (-not $?) { throw "command failed: $Command" }
+        } catch { throw }
+        return
+    }
+    # SECONDARY guard: if even the .NET engine fails to launch, retry a few times.
+    # A command that actually ran and exited non-zero is NOT a launch flake and
+    # throws immediately (no wasted retries on genuine build errors).
     $maxAttempts = 3
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
         try {
-            Invoke-Expression $Command
-            if ($LASTEXITCODE -ne 0) { throw "command failed (exit $LASTEXITCODE): $Command" }
+            $r = Invoke-External $Command
+            if ($r.ExitCode -ne 0) { throw "command failed (exit $($r.ExitCode)): $Command" }
             return
         } catch {
-            $isLaunchFlake = ($_.FullyQualifiedErrorId -eq 'NativeCommandFailed') -or
-                             ($_ -match 'Index was outside the bounds|failed to run')
+            $isLaunchFlake = ($_.FullyQualifiedErrorId -like 'NativeCommandFailed*') -or
+                             ($_.Exception.GetType().Name -eq 'ApplicationFailedException') -or
+                             ($_.Exception.Message -match 'Index was outside the bounds|failed to run')
             if ($attempt -lt $maxAttempts -and $isLaunchFlake) {
                 Warn "transient native-launch failure (attempt $attempt/$maxAttempts): $Command - retrying..."
                 Start-Sleep -Seconds 2
@@ -182,7 +302,8 @@ Write-Host '============================================='
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Err 'node not found, please install Node.js >= 18'; exit 1
 }
-$nodeVer = (node -v).TrimStart('v')
+$nodeVer = (Invoke-External 'node -v' -Quiet).Output.Trim().TrimStart('v')
+if (-not $nodeVer) { Err 'could not read node version'; exit 1 }
 $nodeMajor = [int]($nodeVer.Split('.')[0])
 if ($nodeMajor -lt 18) { Err "node too old (v$nodeVer), need >= 18"; exit 1 }
 Log "node: v$nodeVer"
@@ -196,20 +317,25 @@ if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
     Run 'corepack enable'
     Run 'corepack prepare pnpm@10.28.2 --activate'
     $env:PATH = [System.Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [System.Environment]::GetEnvironmentVariable('PATH', 'User')
+    $PNPM_EXE = Resolve-PnpmExe
 }
-$pnpmVer = (& { pnpm -v 2>$null } )
+if ($PNPM_EXE) {
+    $pnpmVer = (Invoke-External "`"$PNPM_EXE`" -v" -Quiet).Output.Trim()
+    Log "pnpm launcher: $PNPM_EXE (resolved exe)"
+} else {
+    Warn 'stable pnpm exe not found; pnpm will be resolved by cmd.exe'
+    $pnpmVer = (Invoke-External 'pnpm -v' -Quiet).Output.Trim()
+}
 Log "pnpm: $pnpmVer"
 
 # ---------- precheck: docker ----------
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Err 'docker not found, dev needs PostgreSQL + Redis'; exit 1
 }
-Log "docker: $(docker -v)"
+Log "docker: $((Invoke-External 'docker -v' -Quiet).Output.Trim())"
 
 # docker compose v2 plugin / v1 binary
-$v2 = $false
-$null = docker compose version 2>$null
-if ($LASTEXITCODE -eq 0) { $v2 = $true }
+$v2 = ((Invoke-External 'docker compose version' -Quiet).ExitCode -eq 0)
 $DCStr   = if ($v2) { 'docker compose' } else { 'docker-compose' }
 
 # ---------- cd to repo root (script dir) ----------
@@ -254,13 +380,13 @@ if ($SKIP_DOCKER -ne '1') {
     Ok 'containers started'
     if ($DRY_RUN -ne '1') {
         for ($i = 1; $i -le 30; $i++) {
-            Invoke-Expression "$DCStr exec -T postgres pg_isready -U h5design -d h5design_platform" 2>$null
-            if ($LASTEXITCODE -eq 0) { Ok 'PostgreSQL ready'; break }
+            $pg = Invoke-External "$DCStr exec -T postgres pg_isready -U h5design -d h5design_platform" -Quiet
+            if ($pg.ExitCode -eq 0) { Ok 'PostgreSQL ready'; break }
             if ($i -eq 30) { Err "wait PostgreSQL timeout, check $DCStr logs"; exit 1 }
             Start-Sleep -Seconds 2
         }
-        Invoke-Expression "$DCStr exec -T redis redis-cli ping" 2>$null
-        if ($LASTEXITCODE -eq 0) { Ok 'Redis ready' }
+        $rd = Invoke-External "$DCStr exec -T redis redis-cli ping" -Quiet
+        if ($rd.ExitCode -eq 0) { Ok 'Redis ready' }
     }
 } else {
     Log 'skip docker (SKIP_DOCKER=1), assume PG/Redis running'
@@ -273,8 +399,12 @@ if ($SKIP_DOCKER -ne '1') {
 # free before regenerate. Putting this AFTER the generate (the old order) is exactly
 # what produced the EPERM seen in a prior run.
 function Get-ListenerPid($port) {
-    $line = netstat -ano 2>$null | Select-String ":$port " | Select-String 'LISTENING' | Select-Object -First 1
-    if ($line) { return ($line -split '\s+')[-1] }
+    $text = (Invoke-External 'netstat -ano' -Quiet).Output
+    foreach ($ln in ($text -split "`r?`n")) {
+        if ($ln -match ":$port\s" -and $ln -match 'LISTENING') {
+            return ($ln.Trim() -split '\s+')[-1]
+        }
+    }
     return $null
 }
 

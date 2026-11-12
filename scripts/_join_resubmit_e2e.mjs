@@ -111,10 +111,23 @@ async function cleanup() {
   try {
     for (const id of created.joinIds) {
       if (!id) continue;
+      // U5 后 JOIN 每次流转同事务投影 FlowTicket（mirrorOnly）。删领域申请前先记住 ticketId，
+      // 否则会留下「无领域真相」的孤儿镜像单，污染流转中心与后续 E2E 基线。
+      const joinApp = await prisma.teamJoinApplication
+        .findUnique({ where: { id }, select: { flowTicketId: true } })
+        .catch(() => null);
+      // 先删流转留痕（FK 为 ON DELETE RESTRICT，否则删主表会因外键约束失败）
+      await prisma.teamJoinTransition.deleteMany({ where: { applicationId: id } }).catch(() => undefined);
       await prisma.teamJoinApplication.delete({ where: { id } }).catch(() => undefined);
+      if (joinApp?.flowTicketId) {
+        await prisma.flowTicket.deleteMany({ where: { id: joinApp.flowTicketId } }).catch(() => undefined);
+      }
     }
     for (const id of created.qualIds) {
       if (!id) continue;
+      const qualApp = await prisma.qualificationApplication
+        .findUnique({ where: { id }, select: { flowTicketId: true } })
+        .catch(() => null);
       await prisma.qualificationTransition.deleteMany({ where: { applicationId: id } });
       await prisma.qualificationStageCheck.deleteMany({ where: { applicationId: id } });
       const msgs = await prisma.message.findMany({ where: { bizId: id }, select: { id: true } });
@@ -123,6 +136,9 @@ async function cleanup() {
       }
       await prisma.message.deleteMany({ where: { bizId: id } });
       await prisma.qualificationApplication.delete({ where: { id } }).catch(() => undefined);
+      if (qualApp?.flowTicketId) {
+        await prisma.flowTicket.deleteMany({ where: { id: qualApp.flowTicketId } }).catch(() => undefined);
+      }
     }
     for (const uid of created.userIds) {
       await prisma.orgStaff.deleteMany({ where: { userId: uid } });
@@ -325,23 +341,30 @@ async function main() {
   ok(Array.isArray(d11.body?.stageChecks), '响应含 stageChecks 数组');
   ok(Array.isArray(d11.body?.transitions), '响应含 transitions 数组');
   const acts11 = (d11.body?.transitions ?? []).map((x) => x.action);
-  ok(acts11.includes('SUBMIT'), '撤回单流转含 SUBMIT（提交）', JSON.stringify(acts11));
-  ok(acts11.includes('WITHDRAW'), '撤回单流转含 WITHDRAW（撤回）', JSON.stringify(acts11));
-  const wd11 = (d11.body?.transitions ?? []).find((x) => x.action === 'WITHDRAW');
+  ok(acts11.includes('JOIN_SUBMIT'), '撤回单流转含 JOIN_SUBMIT（提交）', JSON.stringify(acts11));
+  ok(acts11.includes('JOIN_WITHDRAW'), '撤回单流转含 JOIN_WITHDRAW（撤回）', JSON.stringify(acts11));
+  const wd11 = (d11.body?.transitions ?? []).find((x) => x.action === 'JOIN_WITHDRAW');
   eq(wd11?.actorRole, 'USER', '撤回操作人角色 = USER（申请人本人）');
 
-  await prisma.teamJoinApplication.update({
-    where: { id: appId },
+  // U5 后：流转记录来自 teamJoinTransition 真实留痕（不再由审计字段装配）。
+  // 此处直接写入一条与管线同构的 JOIN_REJECT 流转记录，验证「详情接口读取真实留痕」这一读路径；
+  // 驱动真实拒绝端点需 OrgAccess 守卫（E2E 不便构造），写一条同构记录即可钉死读路径口径。
+  await prisma.teamJoinTransition.create({
     data: {
-      status: 'REJECTED',
-      reviewNote: '服务内容描述更详细一点',
-      reviewerId: org.id,
-      reviewedAt: new Date(),
+      applicationId: appId,
+      fromStatus: 'PENDING',
+      toStatus: 'REJECTED',
+      action: 'JOIN_REJECT',
+      actorId: org.id,
+      actorRole: 'SERVICE_PROVIDER',
+      actorName: 'E2E 团队',
+      reason: '服务内容描述更详细一点',
+      idempotencyKey: `JOIN_REJECT:e2e:${appId}`,
     },
   });
   const d11b = await call('GET', `/user/join-applications/${appId}`, { token: owner.token });
-  const rev11 = (d11b.body?.transitions ?? []).find((x) => x.action === 'FIRST_REVIEW_REJECT');
-  ok(!!rev11, '被拒绝后流转含审批动作', JSON.stringify((d11b.body?.transitions ?? []).map((x) => x.action)));
+  const rev11 = (d11b.body?.transitions ?? []).find((x) => x.action === 'JOIN_REJECT');
+  ok(!!rev11, '被拒绝后流转含 JOIN_REJECT', JSON.stringify((d11b.body?.transitions ?? []).map((x) => x.action)));
   eq(rev11?.reason, '服务内容描述更详细一点', '流转记录带回审批意见（供列表展示）');
   ok(!!rev11?.actorName, '流转记录带回操作人展示名', String(rev11?.actorName));
   eq(rev11?.actorRole, 'SERVICE_PROVIDER', '受理方角色 = SERVICE_PROVIDER（目标服务商团队）');

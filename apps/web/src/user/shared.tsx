@@ -344,6 +344,10 @@ const I = (path: ReactNode) => (
  * - personal（个人中心）：我的钱包 / 优惠与权益 / 资格申请 / 账户详情
  */
 export const USER_CENTER_NAV: NavItem[] = [
+  // 流转中心（用户视角入口）：多层角色交互流转状态机（T31），与运营端「流转中心」同源同管线。
+  // 置于数组首位且 group 留空 → UserCenterLayout 以「枢纽位」渲染（无分组头，位于所有分组之前），
+  // 与运营端 LayerSider 的 ungrouped 行为对齐（IA-1）。
+  { to: '/user/flow-tickets', labelKey: 'common:userCenter.menu.flowTickets', icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>) },
   { to: '/user', labelKey: 'common:userCenter.menu.overview', group: 'trade', icon: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /></>) },
   { to: '/user/providers', labelKey: 'common:userCenter.menu.providers', group: 'trade', icon: I(<><path d="M3 21V8l9-5 9 5v13" /><path d="M9 21v-6h6v6" /></>) },
   { to: '/user/orders', labelKey: 'common:userCenter.menu.orders', group: 'trade', icon: I(<><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></>) },
@@ -360,8 +364,6 @@ export const USER_CENTER_NAV: NavItem[] = [
   { to: '/user/feedback', labelKey: 'common:userCenter.menu.feedback', group: 'feedback', icon: I(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></>) },
   { to: '/user/notices', labelKey: 'common:userCenter.menu.notices', group: 'message', icon: I(<><path d="M3 11l18-5v12L3 14v-3Z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>) },
   { to: '/user/messages', labelKey: 'common:userCenter.menu.messages', group: 'message', icon: I(<><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m4 6 8 6 8-6" /></>) },
-  // 我的工单：多层角色交互流转状态机（T31），与 admin「流转工单」双端同源
-  { to: '/user/flow-tickets', labelKey: 'common:userCenter.menu.flowTickets', group: 'message', icon: I(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></>) },
   { to: '/user/wallet', labelKey: 'common:userCenter.menu.wallet', group: 'personal', icon: I(<><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>) },
   { to: '/user/coupons', labelKey: 'common:userCenter.menu.coupons', group: 'personal', icon: I(<><path d="M20 12V8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v4a2 2 0 0 0 0 4v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2a2 2 0 0 0 0-4Z" /><path d="M12 6v16" /></>) },
   // 资格申请：加入团队（身份不变）/ 入驻（资格升级）双隧道入口
@@ -450,16 +452,22 @@ export function Panel({
   hint,
   children,
   className = '',
+  /** 标题区底色（如「状态 / 当前阶段要求 / 流转记录」分区色），不传则用默认透明 */
+  titleBg,
 }: {
   title?: ReactNode;
   hint?: ReactNode;
   children: ReactNode;
   className?: string;
+  titleBg?: string;
 }) {
   return (
     <section className={`overflow-hidden rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#fffefb] ${className}`}>
       {(title != null || hint != null) && (
-        <header className="flex items-center gap-2.5 border-b border-[rgba(74,60,42,0.10)] px-4 py-3 text-[14.5px] font-[650] text-[#2a2118]">
+        <header
+          className="flex items-center gap-2.5 border-b border-[rgba(74,60,42,0.10)] px-4 py-3 text-[14.5px] font-[650] text-[#2a2118]"
+          style={titleBg ? { backgroundColor: titleBg } : undefined}
+        >
           {title}
           {hint != null && <span className="ml-auto text-xs font-normal text-[#6e5f4a]">{hint}</span>}
         </header>

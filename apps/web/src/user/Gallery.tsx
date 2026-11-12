@@ -15,11 +15,16 @@ import {
   CropModal,
   tierLabel,
 } from './galleryParts';
+import { ShareAssetModal } from './ShareAssetModal';
+import { ShareTraceModal } from './ShareTraceModal';
 
 export default function Gallery() {
   const { t } = useTranslation();
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [cropId, setCropId] = useState<string | null>(null);
+  const [shareId, setShareId] = useState<string | null>(null);
+  /** 待追溯共享来源的接收图（点击卡片「共享图片」标签时设置） */
+  const [traceAsset, setTraceAsset] = useState<{ id: string; name?: string } | null>(null);
   const { list, quota, loading, uploading, uploadPct, upload, confirmRemove, load, full } = useGalleryData();
   const { fetchUrl, revokeAll } = usePrivateImage();
 
@@ -101,6 +106,8 @@ export default function Gallery() {
                 onPreview={() => setPreviewId(a.id)}
                 onDelete={() => confirmRemove(a)}
                 onCrop={() => setCropId(a.id)}
+                onShare={() => setShareId(a.id)}
+                onTrace={a.shared ? () => setTraceAsset({ id: a.id, name: a.name }) : undefined}
               />
             ))}
           </div>
@@ -118,6 +125,23 @@ export default function Gallery() {
           load();
         }}
       />
+
+      {shareId && (
+        <ShareAssetModal
+          assetId={shareId}
+          assetName={list.find((a) => a.id === shareId)?.name}
+          onClose={() => setShareId(null)}
+          onShared={() => load()}
+        />
+      )}
+
+      {traceAsset && (
+        <ShareTraceModal
+          assetId={traceAsset.id}
+          assetName={traceAsset.name}
+          onClose={() => setTraceAsset(null)}
+        />
+      )}
     </div>
   );
 }

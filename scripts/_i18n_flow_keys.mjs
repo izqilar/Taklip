@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const FLOW_ZH = {
-  adminTitle: '流转工单',
+  adminTitle: '流转中心',
   adminSub: '多层角色交互流转 · 编排留痕与统一入口',
   listTitle: '工单列表',
   detailTitle: '工单详情',
@@ -22,7 +22,7 @@ const FLOW_ZH = {
   reasonRequired: '该动作必须填写原因',
   confirm: '确认',
   cancel: '取消',
-  userTitle: '我的工单',
+  userTitle: '流转中心',
   userSub: '交互流转 · 进度与留痕',
   empty: '暂无工单',
   status: {
@@ -64,7 +64,7 @@ const FLOW_ZH = {
 };
 
 const FLOW_EN = {
-  adminTitle: 'Flow Tickets',
+  adminTitle: 'Workflow Center',
   adminSub: 'Multi-role orchestration · audit trail & unified entry',
   listTitle: 'Tickets',
   detailTitle: 'Ticket Detail',
@@ -76,7 +76,7 @@ const FLOW_EN = {
   reasonRequired: 'A reason is required for this action',
   confirm: 'Confirm',
   cancel: 'Cancel',
-  userTitle: 'My Tickets',
+  userTitle: 'Workflow Center',
   userSub: 'Orchestration · progress & timeline',
   empty: 'No tickets yet',
   status: {
@@ -117,7 +117,7 @@ const FLOW_EN = {
   },
 };
 
-const MENU_LABEL = { 'zh-CN': '我的工单', en: 'My Tickets' };
+const MENU_LABEL = { 'zh-CN': '流转中心', en: 'Workflow Center' };
 
 function eolOf(raw) {
   return raw.includes('\r\n') ? '\r\n' : '\n';

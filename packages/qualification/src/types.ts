@@ -96,11 +96,21 @@ export interface TransitionRecord {
   applicationId: string;
   fromStatus: string;
   toStatus: string;
-  action: TransitionAction;
+  /**
+   * 流转动作码。资格申请动作见 `TransitionAction`；JOIN 隧道（加入团队）动作见 `JoinAction`
+   * （JOIN_SUBMIT / JOIN_ACCEPT / JOIN_REJECT / JOIN_WITHDRAW / JOIN_RESUBMIT），由 `actionMeta()`
+   * 统一解析标签。此处放宽为 string 以容纳两族动作码，避免 JOIN 收编后强转类型。
+   */
+  action: string;
   actorId: string;
   actorRole: ActorRole;
   actorName: string | null;
   reason: string | null;
+  /**
+   * 申请说明 / 特长自述（加入团队、入驻资格申请时申请人填写的自述内容）。
+   * 随「提交 / 重新提交」流转在 流转记录 中展示，与审核 `reason`（意见）区分开，避免混淆。
+   */
+  applyContent?: string | null;
   snapshot: Record<string, unknown> | null;
   createdAt: string;
 }

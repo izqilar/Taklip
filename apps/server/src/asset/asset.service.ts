@@ -163,46 +163,86 @@ export class AssetService {
       userId,
       deletedAt: null,
       ...(type ? { type } : {}),
-      // 图库列表仅展示「私有图库图」：该类资源必有 storageKey（private-assets/...）。
-      // 编辑器 openAssetPicker 把图库图转存为公开 media 副本供画布渲染时，
-      // 该副本 storageKey 为 null，不应作为重复条目出现在图库列表。
       ...(galleryOnly ? { storageKey: { not: null } } : {}),
     };
-    // 排序必须【完全确定】：createdAt 相同（批量导入/同一毫秒）时，Postgres 不保证并列行的
-    // 相对次序，两次查询可能返回不同顺序，导致 web 端与运营端视察窗口「同一批图片顺序不一致」。
-    // 故追加 id 作为稳定的次级排序键。
     const assets = await this.prisma.asset.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    // 仅图库列表附带「被作品使用次数」，供前端展示「使用中 N 个作品」徽标与删除保护提示。
-    // 关联口径（与 remove() 的级联保护一致）：
-    //  ① 编辑器选择器把本图库图转存为公开 media 副本（asset.derivedFrom = 本图 id）后嵌入作品；
-    //  ② 或显式写入 WorkImageRef（编辑器未来管线）。两者任一存在即视为「使用中」。
     if (!galleryOnly) return assets;
+
+    // 分享给我的（有效分享）：targetId=我 或 全平台；关联 asset + 所有者用于展示来源
+    const shares = await this.prisma.assetShare.findMany({
+      where: {
+        revokedAt: null,
+        OR: [{ targetId: userId }, { targetType: 'PLATFORM' }],
+        // 本人已「撤销（仅对本人隐藏）」的共享不再回显给本人
+        hides: { none: { userId } },
+      },
+      include: { asset: { include: { user: true } } },
+    });
+    const seenShared = new Set<string>();
+    const sharedAssets: any[] = [];
+    for (const s of shares) {
+      if (!s.asset || s.asset.deletedAt || !s.asset.storageKey) continue;
+      if (type && s.asset.type !== type) continue;
+      if (seenShared.has(s.asset.id)) continue;
+      seenShared.add(s.asset.id);
+      sharedAssets.push({
+        ...s.asset,
+        shared: true,
+        canEdit: false,
+        shareId: s.id,
+        sharedFromUserId: s.ownerId,
+        sharedFromName: s.asset.user?.nickname || s.asset.user?.realName || s.ownerId,
+        sharedAt: s.sharedAt,
+        shareTargetType: s.targetType,
+      });
+    }
+
+    const ownedIds = new Set(assets.map((a) => a.id));
+    const safeShared = sharedAssets.filter((a) => !ownedIds.has(a.id));
+
     const ids = assets.map((a) => a.id);
+    const sharedIds = safeShared.map((a) => a.id);
+    const allIds = [...ids, ...sharedIds];
     let usageMap = new Map<string, number>();
     let refMap = new Map<string, number>();
-    if (ids.length) {
+    if (allIds.length) {
       const [derived, refs] = await Promise.all([
         this.prisma.asset.groupBy({
           by: ['derivedFrom'],
-          where: { userId, storageKey: null, derivedFrom: { in: ids } },
+          where: { userId, storageKey: null, derivedFrom: { in: allIds } },
           _count: { _all: true },
         }),
         this.prisma.workImageRef.groupBy({
           by: ['assetId'],
-          where: { assetId: { in: ids } },
+          where: { assetId: { in: allIds } },
           _count: { _all: true },
         }),
       ]);
       for (const d of derived) if (d.derivedFrom) usageMap.set(d.derivedFrom, d._count._all);
       for (const r of refs) refMap.set(r.assetId, r._count._all);
     }
-    return assets.map((a) => ({
+    // 我分享出去的图片（ownerId=我 且未撤销）：用于图库卡片「已分享」标记
+    const outgoing = await this.prisma.assetShare.findMany({
+      where: { ownerId: userId, revokedAt: null, assetId: { in: ids } },
+      select: { assetId: true },
+    });
+    const sharedOutIds = new Set(outgoing.map((o) => o.assetId));
+    const ownedMapped = assets.map((a) => ({
       ...a,
+      shared: false,
+      canEdit: true,
+      // 是否被我分享过（owner 维度的有效外部分享），与「接收的共享图」(shared:true) 互斥
+      sharedOut: sharedOutIds.has(a.id),
       usedInWorks: (usageMap.get(a.id) || 0) + (refMap.get(a.id) || 0),
     }));
+    const sharedMapped = safeShared.map((a) => ({ ...a, usedInWorks: 0 }));
+    return [...ownedMapped, ...sharedMapped].sort((x, y) => {
+      if (x.createdAt !== y.createdAt) return y.createdAt > x.createdAt ? 1 : -1;
+      return y.id > x.id ? 1 : -1;
+    });
   }
 
   async getQuota(userId: string) {
@@ -297,9 +337,22 @@ export class AssetService {
     return a;
   }
 
-  /** 与 findOne 同语义，供 /file 鉴权下载复用 */
-  findOwned(id: string, userId: string) {
-    return this.findOne(id, userId);
+  /** 与 findOne 同语义，供 /file 鉴权下载复用；接收方（含 PLATFORM）亦可读取 */
+  async findOwned(id: string, userId: string) {
+    const a = await this.prisma.asset.findUnique({ where: { id } });
+    if (!a || a.deletedAt) throw new NotFoundException('Asset not found');
+    if (a.userId !== userId) {
+      const share = await this.prisma.assetShare.findFirst({
+        where: {
+          assetId: id,
+          revokedAt: null,
+          OR: [{ targetId: userId }, { targetType: 'PLATFORM' }],
+          hides: { none: { userId } },
+        },
+      });
+      if (!share) throw new NotFoundException('Asset not found');
+    }
+    return a;
   }
 
   async remove(id: string, userId: string, force = false) {
@@ -349,6 +402,181 @@ export class AssetService {
       /* 物理删失败非致命：行已软删，仅残留孤儿文件 */
     }
     return { id, deleted: true };
+  }
+
+  /**
+   * 分享图片给其他对象。仅所有者可分享；对同一 (assetId,targetType,targetId) 已存在有效分享则 409 去重。
+   * PLATFORM（全平台）targetId 用哨兵 '__platform__'，保证每图至多一条全平台分享。
+   */
+  async shareAsset(
+    assetId: string,
+    ownerId: string,
+    dto: { targetType: string; targetId?: string },
+  ) {
+    const ALLOWED = ['USER', 'SERVICE_PROVIDER', 'AGENT', 'PLATFORM'];
+    if (!ALLOWED.includes(dto.targetType)) throw new BadRequestException('无效的分享对象类型');
+    const a = await this.prisma.asset.findUnique({ where: { id: assetId } });
+    if (!a || a.deletedAt) throw new NotFoundException('Asset not found');
+    if (a.userId !== ownerId) throw new NotFoundException('Asset not found');
+    let targetId = dto.targetId ?? '';
+    if (dto.targetType === 'PLATFORM') {
+      targetId = '__platform__';
+    } else {
+      if (!targetId) throw new BadRequestException('请选择分享对象');
+      if (targetId === ownerId) throw new BadRequestException('不能分享给自己');
+      const target = await this.prisma.user.findUnique({ where: { id: targetId } });
+      if (!target || target.isZombie || target.status !== 'ACTIVE')
+        throw new NotFoundException('分享对象不存在');
+    }
+    const existing = await this.prisma.assetShare.findUnique({
+      where: { assetId_targetType_targetId: { assetId, targetType: dto.targetType, targetId } },
+    });
+    if (existing && !existing.revokedAt) {
+      throw new ConflictException({ code: 'ASSET_ALREADY_SHARED', message: '该图片已分享给此对象' });
+    }
+    if (existing) {
+      // 曾撤销过：唯一约束 (assetId,targetType,targetId) 要求复用同一行，此处重新激活。
+      // 隐藏行的清理维度必须与「接收方撤销」对齐（接收方是按图片维度一次隐藏该图对本人的全部授权），
+      // 否则会残留哑状态隐藏行：owner 之后撤掉本次重分享的授权，接收方会莫名又看不见且无法自解释。
+      //  - 全平台重分享 → 清空该图所有隐藏行（所有人重新可见）；
+      //  - 定向重分享   → 只清该接收方在该图上的隐藏行（不影响其他接收方）。
+      const assetShares = await this.prisma.assetShare.findMany({
+        where: { assetId },
+        select: { id: true },
+      });
+      const shareIds = assetShares.map((x) => x.id);
+      const [, re] = await this.prisma.$transaction([
+        this.prisma.assetShareHide.deleteMany({
+          where: {
+            shareId: { in: shareIds },
+            ...(dto.targetType === 'PLATFORM' ? {} : { userId: targetId }),
+          },
+        }),
+        this.prisma.assetShare.update({
+          where: { id: existing.id },
+          data: { revokedAt: null, sharedAt: new Date(), ownerId },
+        }),
+      ]);
+      return {
+        id: re.id,
+        assetId,
+        targetType: re.targetType,
+        targetId: re.targetId,
+        ownerId,
+        sharedAt: re.sharedAt,
+        duplicated: false,
+      };
+    }
+    const created = await this.prisma.assetShare.create({
+      data: { assetId, targetType: dto.targetType, targetId, ownerId },
+    });
+    return {
+      id: created.id,
+      assetId,
+      targetType: created.targetType,
+      targetId: created.targetId,
+      ownerId,
+      sharedAt: created.sharedAt,
+      duplicated: false,
+    };
+  }
+
+  /**
+   * 某张图的有效共享记录。
+   *  - 所有者（分享对话框「共享记录表」）：返回该图全部有效共享，附带目标名称与分享者（=自己）；
+   *  - 接收方（点击「共享图片」标签追溯来源）：仅返回授权给本人且未被本人隐藏的记录，
+   *    对本人而言「共享者」即图片所有者，用于「序号 / 共享者 / 共享时间」溯源弹窗。
+   */
+  async listShares(assetId: string, userId: string) {
+    const a = await this.prisma.asset.findUnique({ where: { id: assetId }, include: { user: true } });
+    if (!a || a.deletedAt) throw new NotFoundException('Asset not found');
+    const sharerId = a.userId;
+    const sharerName = a.user?.nickname || a.user?.realName || sharerId;
+    const isOwner = a.userId === userId;
+
+    const shares = await this.prisma.assetShare.findMany({
+      where: {
+        assetId,
+        revokedAt: null,
+        ...(isOwner
+          ? {}
+          : {
+              OR: [{ targetId: userId }, { targetType: 'PLATFORM' }],
+              hides: { none: { userId } },
+            }),
+      },
+      orderBy: [{ sharedAt: 'desc' }, { id: 'desc' }],
+    });
+    if (!isOwner && shares.length === 0) throw new NotFoundException('Share not found');
+
+    const targetIds = shares.filter((s) => s.targetType !== 'PLATFORM').map((s) => s.targetId);
+    const users = targetIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: targetIds } },
+          select: { id: true, nickname: true, realName: true },
+        })
+      : [];
+    const nameMap = new Map(users.map((u) => [u.id, u.nickname || u.realName || u.id]));
+    return shares.map((s) => ({
+      id: s.id,
+      targetType: s.targetType,
+      targetId: s.targetId,
+      // 接收方视角：目标即本人，统一显示「我」；所有者视角显示真实目标名称
+      targetName:
+        s.targetType === 'PLATFORM' ? '全平台' : isOwner ? nameMap.get(s.targetId) || s.targetId : '我',
+      sharerId,
+      sharerName,
+      sharedAt: s.sharedAt,
+    }));
+  }
+
+  /**
+   * 撤销共享。语义按主体区分（2026-11 改造，见「共享仅对本人隐藏」）：
+   *  - 分享方 owner：撤销 = 全局失效（置 AssetShare.revokedAt），并清空该记录的隐藏行，
+   *    保证「撤销后重新分享」对所有接收方重新可见；
+   *  - 定向接收方 target / 全平台分享的任一接收方：撤销 = **仅对本人隐藏**（写 AssetShareHide），
+   *    不动 AssetShare 原始记录 —— 分享给多个接收方时，某一接收方撤销不影响其他接收方。
+   *    且接收方撤销按「图片维度」收敛：隐藏该图对本人的全部有效共享（见下方分支注释）。
+   */
+  async revokeShare(shareId: string, userId: string) {
+    const s = await this.prisma.assetShare.findUnique({ where: { id: shareId } });
+    if (!s) throw new NotFoundException('Share not found');
+    const isOwner = s.ownerId === userId;
+    const isReceiver = s.targetId === userId || s.targetType === 'PLATFORM';
+    if (!isOwner && !isReceiver) throw new NotFoundException('Share not found');
+
+    if (isOwner) {
+      if (s.revokedAt) return { id: shareId, revoked: true, scope: 'owner' as const };
+      await this.prisma.$transaction([
+        this.prisma.assetShare.update({ where: { id: shareId }, data: { revokedAt: new Date() } }),
+        this.prisma.assetShareHide.deleteMany({ where: { shareId } }),
+      ]);
+      return { id: shareId, revoked: true, scope: 'owner' as const };
+    }
+
+    if (s.revokedAt) throw new NotFoundException('Share not found');
+    // 接收方撤销 = 仅对本人隐藏。按「图片维度」收敛：同一张图可能同时存在多条授权
+    // （对本人定向共享 + 全平台共享），若只隐藏传入的那一条，该图会从另一条授权继续
+    // 回显到本人图库 —— 用户点了「删除」却删不掉。故一次性隐藏该图对本人的全部有效共享。
+    const granted = await this.prisma.assetShare.findMany({
+      where: {
+        assetId: s.assetId,
+        revokedAt: null,
+        OR: [{ targetId: userId }, { targetType: 'PLATFORM' }],
+      },
+      select: { id: true },
+    });
+    if (granted.length === 0) throw new NotFoundException('Share not found');
+    await this.prisma.$transaction(
+      granted.map((g) =>
+        this.prisma.assetShareHide.upsert({
+          where: { shareId_userId: { shareId: g.id, userId } },
+          create: { shareId: g.id, userId },
+          update: {},
+        }),
+      ),
+    );
+    return { id: shareId, revoked: true, scope: 'self' as const, hiddenShares: granted.length };
   }
 
   private toGalleryDto(a: any) {

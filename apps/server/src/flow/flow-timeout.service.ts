@@ -131,6 +131,10 @@ export class FlowTimeoutService implements OnModuleInit, OnModuleDestroy {
       for (const t of rows) {
         cursor = t.id;
         if (TERMINAL.has(t.status)) continue;
+        // §相位4 超时禁触镜像单（纵深防御）：mirrorOnly 工单的领域侧无 CLOSED 对应态，
+        // 一旦被 EXPIRE/CLOSE 会永久漂移且无回写路径。即便镜像单 expiresAt 恒为 null，
+        // 此处仍显式排除全部 mirrorOnly kind，不依赖「expiresAt 约定」这一单点。
+        if (FLOW_DEFINITIONS[t.kind as FlowKind]?.mirrorOnly) continue;
         r.scanned += 1;
         if (r.expired >= eff.scanMaxActionsPerRun) {
           r.skipped += 1;

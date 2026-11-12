@@ -24,6 +24,12 @@ export type Region = $Result.DefaultSelection<Prisma.$RegionPayload>
  */
 export type User = $Result.DefaultSelection<Prisma.$UserPayload>
 /**
+ * Model IdentityMaterialCheck
+ * 身份证材料合法性校验记录（OCR 审计；只存判定结果与可识别字段，不宣称实名认证）
+ * result: VERIFIED=材料合法且正反面一致 / QUALITY_RETRY=图像质量导致低置信度可重试 / BLOCKED=无关图片或明显不一致
+ */
+export type IdentityMaterialCheck = $Result.DefaultSelection<Prisma.$IdentityMaterialCheckPayload>
+/**
  * Model Project
  * 
  */
@@ -53,6 +59,17 @@ export type ProjectVersion = $Result.DefaultSelection<Prisma.$ProjectVersionPayl
  * 
  */
 export type Asset = $Result.DefaultSelection<Prisma.$AssetPayload>
+/**
+ * Model AssetShare
+ * 私有图片分享给其他对象（用户 / 服务商 / 代理商 / 全平台）。逻辑删除（revokedAt）实现撤回。
+ */
+export type AssetShare = $Result.DefaultSelection<Prisma.$AssetSharePayload>
+/**
+ * Model AssetShareHide
+ * 共享「仅对本人隐藏」：接收方撤销分享只写本人隐藏状态，
+ * 不改动 AssetShare 原始记录，也不影响分享方记录与其他接收方的可见性。
+ */
+export type AssetShareHide = $Result.DefaultSelection<Prisma.$AssetShareHidePayload>
 /**
  * Model WorkImageRef
  * 
@@ -166,6 +183,11 @@ export type OrgStaff = $Result.DefaultSelection<Prisma.$OrgStaffPayload>
  * 
  */
 export type TeamJoinApplication = $Result.DefaultSelection<Prisma.$TeamJoinApplicationPayload>
+/**
+ * Model TeamJoinTransition
+ * 
+ */
+export type TeamJoinTransition = $Result.DefaultSelection<Prisma.$TeamJoinTransitionPayload>
 /**
  * Model RoleDowngradeApplication
  * 
@@ -308,7 +330,7 @@ export type CircleShare = $Result.DefaultSelection<Prisma.$CircleSharePayload>
  * 入驻 / 升级管线「运营配置」覆盖层（单例，id 固定 'global'）。
  * 设计：环境变量提供基线值；本表仅存**显式覆盖**，缺行即回落环境变量，
  * 因此生产未配置时行为与纯环境变量一致（低风险）。
- * 覆盖字段限定为 SLA / 超时扫描 / 催办家族，不把全部配置塞进 DB。
+ * 覆盖字段限定为 SLA / 超时扫��� / 催办家族，不把全部配置塞进 DB。
  */
 export type QualificationOperationalConfig = $Result.DefaultSelection<Prisma.$QualificationOperationalConfigPayload>
 /**
@@ -476,7 +498,9 @@ export const FlowKind: {
   ROLE_UPGRADE: 'ROLE_UPGRADE',
   CONTRACT_SIGNING: 'CONTRACT_SIGNING',
   AGREEMENT_SUPPLEMENT: 'AGREEMENT_SUPPLEMENT',
-  QUALIFICATION_UPLOAD: 'QUALIFICATION_UPLOAD'
+  QUALIFICATION_UPLOAD: 'QUALIFICATION_UPLOAD',
+  TEAM_JOIN: 'TEAM_JOIN',
+  WITHDRAWAL_REVIEW: 'WITHDRAWAL_REVIEW'
 };
 
 export type FlowKind = (typeof FlowKind)[keyof typeof FlowKind]
@@ -759,6 +783,16 @@ export class PrismaClient<
   get user(): Prisma.UserDelegate<ExtArgs>;
 
   /**
+   * `prisma.identityMaterialCheck`: Exposes CRUD operations for the **IdentityMaterialCheck** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more IdentityMaterialChecks
+    * const identityMaterialChecks = await prisma.identityMaterialCheck.findMany()
+    * ```
+    */
+  get identityMaterialCheck(): Prisma.IdentityMaterialCheckDelegate<ExtArgs>;
+
+  /**
    * `prisma.project`: Exposes CRUD operations for the **Project** model.
     * Example usage:
     * ```ts
@@ -817,6 +851,26 @@ export class PrismaClient<
     * ```
     */
   get asset(): Prisma.AssetDelegate<ExtArgs>;
+
+  /**
+   * `prisma.assetShare`: Exposes CRUD operations for the **AssetShare** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AssetShares
+    * const assetShares = await prisma.assetShare.findMany()
+    * ```
+    */
+  get assetShare(): Prisma.AssetShareDelegate<ExtArgs>;
+
+  /**
+   * `prisma.assetShareHide`: Exposes CRUD operations for the **AssetShareHide** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AssetShareHides
+    * const assetShareHides = await prisma.assetShareHide.findMany()
+    * ```
+    */
+  get assetShareHide(): Prisma.AssetShareHideDelegate<ExtArgs>;
 
   /**
    * `prisma.workImageRef`: Exposes CRUD operations for the **WorkImageRef** model.
@@ -1037,6 +1091,16 @@ export class PrismaClient<
     * ```
     */
   get teamJoinApplication(): Prisma.TeamJoinApplicationDelegate<ExtArgs>;
+
+  /**
+   * `prisma.teamJoinTransition`: Exposes CRUD operations for the **TeamJoinTransition** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more TeamJoinTransitions
+    * const teamJoinTransitions = await prisma.teamJoinTransition.findMany()
+    * ```
+    */
+  get teamJoinTransition(): Prisma.TeamJoinTransitionDelegate<ExtArgs>;
 
   /**
    * `prisma.roleDowngradeApplication`: Exposes CRUD operations for the **RoleDowngradeApplication** model.
@@ -1820,12 +1884,15 @@ export namespace Prisma {
   export const ModelName: {
     Region: 'Region',
     User: 'User',
+    IdentityMaterialCheck: 'IdentityMaterialCheck',
     Project: 'Project',
     Template: 'Template',
     RedlineWord: 'RedlineWord',
     Font: 'Font',
     ProjectVersion: 'ProjectVersion',
     Asset: 'Asset',
+    AssetShare: 'AssetShare',
+    AssetShareHide: 'AssetShareHide',
     WorkImageRef: 'WorkImageRef',
     TemplateOrder: 'TemplateOrder',
     ProviderWallet: 'ProviderWallet',
@@ -1848,6 +1915,7 @@ export namespace Prisma {
     ProviderContract: 'ProviderContract',
     OrgStaff: 'OrgStaff',
     TeamJoinApplication: 'TeamJoinApplication',
+    TeamJoinTransition: 'TeamJoinTransition',
     RoleDowngradeApplication: 'RoleDowngradeApplication',
     RoleDowngradeTransition: 'RoleDowngradeTransition',
     RoleDowngradeStageCheck: 'RoleDowngradeStageCheck',
@@ -1897,7 +1965,7 @@ export namespace Prisma {
 
   export type TypeMap<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, ClientOptions = {}> = {
     meta: {
-      modelProps: "region" | "user" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "qualificationTransition" | "qualificationStageCheck" | "recruitLead" | "walletLog" | "agentWallet" | "agentWalletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "roleDowngradeApplication" | "roleDowngradeTransition" | "roleDowngradeStageCheck" | "roleHistory" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction" | "recycleItem" | "circleShare" | "qualificationOperationalConfig" | "flowTicket" | "flowTransition" | "flowAttachment" | "flowParticipant" | "flowSignRecord" | "flowOperationalConfig"
+      modelProps: "region" | "user" | "identityMaterialCheck" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "assetShare" | "assetShareHide" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "qualificationTransition" | "qualificationStageCheck" | "recruitLead" | "walletLog" | "agentWallet" | "agentWalletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "teamJoinTransition" | "roleDowngradeApplication" | "roleDowngradeTransition" | "roleDowngradeStageCheck" | "roleHistory" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction" | "recycleItem" | "circleShare" | "qualificationOperationalConfig" | "flowTicket" | "flowTransition" | "flowAttachment" | "flowParticipant" | "flowSignRecord" | "flowOperationalConfig"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -2038,6 +2106,76 @@ export namespace Prisma {
           count: {
             args: Prisma.UserCountArgs<ExtArgs>
             result: $Utils.Optional<UserCountAggregateOutputType> | number
+          }
+        }
+      }
+      IdentityMaterialCheck: {
+        payload: Prisma.$IdentityMaterialCheckPayload<ExtArgs>
+        fields: Prisma.IdentityMaterialCheckFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.IdentityMaterialCheckFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.IdentityMaterialCheckFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>
+          }
+          findFirst: {
+            args: Prisma.IdentityMaterialCheckFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.IdentityMaterialCheckFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>
+          }
+          findMany: {
+            args: Prisma.IdentityMaterialCheckFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>[]
+          }
+          create: {
+            args: Prisma.IdentityMaterialCheckCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>
+          }
+          createMany: {
+            args: Prisma.IdentityMaterialCheckCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.IdentityMaterialCheckCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>[]
+          }
+          delete: {
+            args: Prisma.IdentityMaterialCheckDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>
+          }
+          update: {
+            args: Prisma.IdentityMaterialCheckUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>
+          }
+          deleteMany: {
+            args: Prisma.IdentityMaterialCheckDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.IdentityMaterialCheckUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.IdentityMaterialCheckUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$IdentityMaterialCheckPayload>
+          }
+          aggregate: {
+            args: Prisma.IdentityMaterialCheckAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateIdentityMaterialCheck>
+          }
+          groupBy: {
+            args: Prisma.IdentityMaterialCheckGroupByArgs<ExtArgs>
+            result: $Utils.Optional<IdentityMaterialCheckGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.IdentityMaterialCheckCountArgs<ExtArgs>
+            result: $Utils.Optional<IdentityMaterialCheckCountAggregateOutputType> | number
           }
         }
       }
@@ -2458,6 +2596,146 @@ export namespace Prisma {
           count: {
             args: Prisma.AssetCountArgs<ExtArgs>
             result: $Utils.Optional<AssetCountAggregateOutputType> | number
+          }
+        }
+      }
+      AssetShare: {
+        payload: Prisma.$AssetSharePayload<ExtArgs>
+        fields: Prisma.AssetShareFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AssetShareFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AssetShareFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>
+          }
+          findFirst: {
+            args: Prisma.AssetShareFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AssetShareFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>
+          }
+          findMany: {
+            args: Prisma.AssetShareFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>[]
+          }
+          create: {
+            args: Prisma.AssetShareCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>
+          }
+          createMany: {
+            args: Prisma.AssetShareCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AssetShareCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>[]
+          }
+          delete: {
+            args: Prisma.AssetShareDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>
+          }
+          update: {
+            args: Prisma.AssetShareUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>
+          }
+          deleteMany: {
+            args: Prisma.AssetShareDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AssetShareUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.AssetShareUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetSharePayload>
+          }
+          aggregate: {
+            args: Prisma.AssetShareAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAssetShare>
+          }
+          groupBy: {
+            args: Prisma.AssetShareGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AssetShareGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AssetShareCountArgs<ExtArgs>
+            result: $Utils.Optional<AssetShareCountAggregateOutputType> | number
+          }
+        }
+      }
+      AssetShareHide: {
+        payload: Prisma.$AssetShareHidePayload<ExtArgs>
+        fields: Prisma.AssetShareHideFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AssetShareHideFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AssetShareHideFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>
+          }
+          findFirst: {
+            args: Prisma.AssetShareHideFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AssetShareHideFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>
+          }
+          findMany: {
+            args: Prisma.AssetShareHideFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>[]
+          }
+          create: {
+            args: Prisma.AssetShareHideCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>
+          }
+          createMany: {
+            args: Prisma.AssetShareHideCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AssetShareHideCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>[]
+          }
+          delete: {
+            args: Prisma.AssetShareHideDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>
+          }
+          update: {
+            args: Prisma.AssetShareHideUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>
+          }
+          deleteMany: {
+            args: Prisma.AssetShareHideDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AssetShareHideUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.AssetShareHideUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AssetShareHidePayload>
+          }
+          aggregate: {
+            args: Prisma.AssetShareHideAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAssetShareHide>
+          }
+          groupBy: {
+            args: Prisma.AssetShareHideGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AssetShareHideGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AssetShareHideCountArgs<ExtArgs>
+            result: $Utils.Optional<AssetShareHideCountAggregateOutputType> | number
           }
         }
       }
@@ -3998,6 +4276,76 @@ export namespace Prisma {
           count: {
             args: Prisma.TeamJoinApplicationCountArgs<ExtArgs>
             result: $Utils.Optional<TeamJoinApplicationCountAggregateOutputType> | number
+          }
+        }
+      }
+      TeamJoinTransition: {
+        payload: Prisma.$TeamJoinTransitionPayload<ExtArgs>
+        fields: Prisma.TeamJoinTransitionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.TeamJoinTransitionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.TeamJoinTransitionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>
+          }
+          findFirst: {
+            args: Prisma.TeamJoinTransitionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.TeamJoinTransitionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>
+          }
+          findMany: {
+            args: Prisma.TeamJoinTransitionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>[]
+          }
+          create: {
+            args: Prisma.TeamJoinTransitionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>
+          }
+          createMany: {
+            args: Prisma.TeamJoinTransitionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.TeamJoinTransitionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>[]
+          }
+          delete: {
+            args: Prisma.TeamJoinTransitionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>
+          }
+          update: {
+            args: Prisma.TeamJoinTransitionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>
+          }
+          deleteMany: {
+            args: Prisma.TeamJoinTransitionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.TeamJoinTransitionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.TeamJoinTransitionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$TeamJoinTransitionPayload>
+          }
+          aggregate: {
+            args: Prisma.TeamJoinTransitionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateTeamJoinTransition>
+          }
+          groupBy: {
+            args: Prisma.TeamJoinTransitionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<TeamJoinTransitionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.TeamJoinTransitionCountArgs<ExtArgs>
+            result: $Utils.Optional<TeamJoinTransitionCountAggregateOutputType> | number
           }
         }
       }
@@ -6589,6 +6937,7 @@ export namespace Prisma {
     withdrawals: number
     appeals: number
     agentOf: number
+    identityMaterialChecks: number
     ticketsReporter: number
     ticketsTarget: number
     ticketsAssignee: number
@@ -6613,6 +6962,7 @@ export namespace Prisma {
     withdrawals?: boolean | UserCountOutputTypeCountWithdrawalsArgs
     appeals?: boolean | UserCountOutputTypeCountAppealsArgs
     agentOf?: boolean | UserCountOutputTypeCountAgentOfArgs
+    identityMaterialChecks?: boolean | UserCountOutputTypeCountIdentityMaterialChecksArgs
     ticketsReporter?: boolean | UserCountOutputTypeCountTicketsReporterArgs
     ticketsTarget?: boolean | UserCountOutputTypeCountTicketsTargetArgs
     ticketsAssignee?: boolean | UserCountOutputTypeCountTicketsAssigneeArgs
@@ -6687,6 +7037,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountAgentOfArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: UserWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountIdentityMaterialChecksArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: IdentityMaterialCheckWhereInput
   }
 
   /**
@@ -6875,11 +7232,13 @@ export namespace Prisma {
   export type AssetCountOutputType = {
     refs: number
     flowAttachments: number
+    shares: number
   }
 
   export type AssetCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     refs?: boolean | AssetCountOutputTypeCountRefsArgs
     flowAttachments?: boolean | AssetCountOutputTypeCountFlowAttachmentsArgs
+    shares?: boolean | AssetCountOutputTypeCountSharesArgs
   }
 
   // Custom InputTypes
@@ -6905,6 +7264,44 @@ export namespace Prisma {
    */
   export type AssetCountOutputTypeCountFlowAttachmentsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: FlowAttachmentWhereInput
+  }
+
+  /**
+   * AssetCountOutputType without action
+   */
+  export type AssetCountOutputTypeCountSharesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AssetShareWhereInput
+  }
+
+
+  /**
+   * Count Type AssetShareCountOutputType
+   */
+
+  export type AssetShareCountOutputType = {
+    hides: number
+  }
+
+  export type AssetShareCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    hides?: boolean | AssetShareCountOutputTypeCountHidesArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * AssetShareCountOutputType without action
+   */
+  export type AssetShareCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareCountOutputType
+     */
+    select?: AssetShareCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * AssetShareCountOutputType without action
+   */
+  export type AssetShareCountOutputTypeCountHidesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AssetShareHideWhereInput
   }
 
 
@@ -7007,6 +7404,37 @@ export namespace Prisma {
    */
   export type CouponCountOutputTypeCountHoldersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: UserCouponWhereInput
+  }
+
+
+  /**
+   * Count Type TeamJoinApplicationCountOutputType
+   */
+
+  export type TeamJoinApplicationCountOutputType = {
+    transitions: number
+  }
+
+  export type TeamJoinApplicationCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    transitions?: boolean | TeamJoinApplicationCountOutputTypeCountTransitionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * TeamJoinApplicationCountOutputType without action
+   */
+  export type TeamJoinApplicationCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinApplicationCountOutputType
+     */
+    select?: TeamJoinApplicationCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * TeamJoinApplicationCountOutputType without action
+   */
+  export type TeamJoinApplicationCountOutputTypeCountTransitionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: TeamJoinTransitionWhereInput
   }
 
 
@@ -8359,6 +8787,8 @@ export namespace Prisma {
     agentTier: number | null
     providerTier: number | null
     tierScore: number | null
+    memberState: number | null
+    stateVersion: number | null
   }
 
   export type UserSumAggregateOutputType = {
@@ -8370,6 +8800,8 @@ export namespace Prisma {
     agentTier: number | null
     providerTier: number | null
     tierScore: number | null
+    memberState: number | null
+    stateVersion: number | null
   }
 
   export type UserMinAggregateOutputType = {
@@ -8421,6 +8853,19 @@ export namespace Prisma {
     contactAddress: string | null
     birthday: Date | null
     formalizedAt: Date | null
+    memberState: number | null
+    memberStateUpdatedAt: Date | null
+    stateVersion: number | null
+    registrationRole: $Enums.Role | null
+    nation: string | null
+    idCardBirthDate: string | null
+    idCardAddress: string | null
+    idCardExpire: string | null
+    idCardLongTerm: boolean | null
+    identityMaterialVerified: boolean | null
+    identityMaterialVerifiedAt: Date | null
+    identityMaterialCheckStatus: string | null
+    identityMaterialCheckMessage: string | null
   }
 
   export type UserMaxAggregateOutputType = {
@@ -8472,6 +8917,19 @@ export namespace Prisma {
     contactAddress: string | null
     birthday: Date | null
     formalizedAt: Date | null
+    memberState: number | null
+    memberStateUpdatedAt: Date | null
+    stateVersion: number | null
+    registrationRole: $Enums.Role | null
+    nation: string | null
+    idCardBirthDate: string | null
+    idCardAddress: string | null
+    idCardExpire: string | null
+    idCardLongTerm: boolean | null
+    identityMaterialVerified: boolean | null
+    identityMaterialVerifiedAt: Date | null
+    identityMaterialCheckStatus: string | null
+    identityMaterialCheckMessage: string | null
   }
 
   export type UserCountAggregateOutputType = {
@@ -8525,6 +8983,19 @@ export namespace Prisma {
     contactAddress: number
     birthday: number
     formalizedAt: number
+    memberState: number
+    memberStateUpdatedAt: number
+    stateVersion: number
+    registrationRole: number
+    nation: number
+    idCardBirthDate: number
+    idCardAddress: number
+    idCardExpire: number
+    idCardLongTerm: number
+    identityMaterialVerified: number
+    identityMaterialVerifiedAt: number
+    identityMaterialCheckStatus: number
+    identityMaterialCheckMessage: number
     _all: number
   }
 
@@ -8538,6 +9009,8 @@ export namespace Prisma {
     agentTier?: true
     providerTier?: true
     tierScore?: true
+    memberState?: true
+    stateVersion?: true
   }
 
   export type UserSumAggregateInputType = {
@@ -8549,6 +9022,8 @@ export namespace Prisma {
     agentTier?: true
     providerTier?: true
     tierScore?: true
+    memberState?: true
+    stateVersion?: true
   }
 
   export type UserMinAggregateInputType = {
@@ -8600,6 +9075,19 @@ export namespace Prisma {
     contactAddress?: true
     birthday?: true
     formalizedAt?: true
+    memberState?: true
+    memberStateUpdatedAt?: true
+    stateVersion?: true
+    registrationRole?: true
+    nation?: true
+    idCardBirthDate?: true
+    idCardAddress?: true
+    idCardExpire?: true
+    idCardLongTerm?: true
+    identityMaterialVerified?: true
+    identityMaterialVerifiedAt?: true
+    identityMaterialCheckStatus?: true
+    identityMaterialCheckMessage?: true
   }
 
   export type UserMaxAggregateInputType = {
@@ -8651,6 +9139,19 @@ export namespace Prisma {
     contactAddress?: true
     birthday?: true
     formalizedAt?: true
+    memberState?: true
+    memberStateUpdatedAt?: true
+    stateVersion?: true
+    registrationRole?: true
+    nation?: true
+    idCardBirthDate?: true
+    idCardAddress?: true
+    idCardExpire?: true
+    idCardLongTerm?: true
+    identityMaterialVerified?: true
+    identityMaterialVerifiedAt?: true
+    identityMaterialCheckStatus?: true
+    identityMaterialCheckMessage?: true
   }
 
   export type UserCountAggregateInputType = {
@@ -8704,6 +9205,19 @@ export namespace Prisma {
     contactAddress?: true
     birthday?: true
     formalizedAt?: true
+    memberState?: true
+    memberStateUpdatedAt?: true
+    stateVersion?: true
+    registrationRole?: true
+    nation?: true
+    idCardBirthDate?: true
+    idCardAddress?: true
+    idCardExpire?: true
+    idCardLongTerm?: true
+    identityMaterialVerified?: true
+    identityMaterialVerifiedAt?: true
+    identityMaterialCheckStatus?: true
+    identityMaterialCheckMessage?: true
     _all?: true
   }
 
@@ -8844,6 +9358,19 @@ export namespace Prisma {
     contactAddress: string | null
     birthday: Date | null
     formalizedAt: Date | null
+    memberState: number
+    memberStateUpdatedAt: Date | null
+    stateVersion: number
+    registrationRole: $Enums.Role | null
+    nation: string | null
+    idCardBirthDate: string | null
+    idCardAddress: string | null
+    idCardExpire: string | null
+    idCardLongTerm: boolean
+    identityMaterialVerified: boolean
+    identityMaterialVerifiedAt: Date | null
+    identityMaterialCheckStatus: string | null
+    identityMaterialCheckMessage: string | null
     _count: UserCountAggregateOutputType | null
     _avg: UserAvgAggregateOutputType | null
     _sum: UserSumAggregateOutputType | null
@@ -8916,6 +9443,19 @@ export namespace Prisma {
     contactAddress?: boolean
     birthday?: boolean
     formalizedAt?: boolean
+    memberState?: boolean
+    memberStateUpdatedAt?: boolean
+    stateVersion?: boolean
+    registrationRole?: boolean
+    nation?: boolean
+    idCardBirthDate?: boolean
+    idCardAddress?: boolean
+    idCardExpire?: boolean
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: boolean
+    identityMaterialCheckStatus?: boolean
+    identityMaterialCheckMessage?: boolean
     projects?: boolean | User$projectsArgs<ExtArgs>
     assets?: boolean | User$assetsArgs<ExtArgs>
     templates?: boolean | User$templatesArgs<ExtArgs>
@@ -8926,6 +9466,7 @@ export namespace Prisma {
     region?: boolean | User$regionArgs<ExtArgs>
     agent?: boolean | User$agentArgs<ExtArgs>
     agentOf?: boolean | User$agentOfArgs<ExtArgs>
+    identityMaterialChecks?: boolean | User$identityMaterialChecksArgs<ExtArgs>
     ticketsReporter?: boolean | User$ticketsReporterArgs<ExtArgs>
     ticketsTarget?: boolean | User$ticketsTargetArgs<ExtArgs>
     ticketsAssignee?: boolean | User$ticketsAssigneeArgs<ExtArgs>
@@ -8995,6 +9536,19 @@ export namespace Prisma {
     contactAddress?: boolean
     birthday?: boolean
     formalizedAt?: boolean
+    memberState?: boolean
+    memberStateUpdatedAt?: boolean
+    stateVersion?: boolean
+    registrationRole?: boolean
+    nation?: boolean
+    idCardBirthDate?: boolean
+    idCardAddress?: boolean
+    idCardExpire?: boolean
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: boolean
+    identityMaterialCheckStatus?: boolean
+    identityMaterialCheckMessage?: boolean
     region?: boolean | User$regionArgs<ExtArgs>
     agent?: boolean | User$agentArgs<ExtArgs>
   }, ExtArgs["result"]["user"]>
@@ -9050,6 +9604,19 @@ export namespace Prisma {
     contactAddress?: boolean
     birthday?: boolean
     formalizedAt?: boolean
+    memberState?: boolean
+    memberStateUpdatedAt?: boolean
+    stateVersion?: boolean
+    registrationRole?: boolean
+    nation?: boolean
+    idCardBirthDate?: boolean
+    idCardAddress?: boolean
+    idCardExpire?: boolean
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: boolean
+    identityMaterialCheckStatus?: boolean
+    identityMaterialCheckMessage?: boolean
   }
 
   export type UserInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -9063,6 +9630,7 @@ export namespace Prisma {
     region?: boolean | User$regionArgs<ExtArgs>
     agent?: boolean | User$agentArgs<ExtArgs>
     agentOf?: boolean | User$agentOfArgs<ExtArgs>
+    identityMaterialChecks?: boolean | User$identityMaterialChecksArgs<ExtArgs>
     ticketsReporter?: boolean | User$ticketsReporterArgs<ExtArgs>
     ticketsTarget?: boolean | User$ticketsTargetArgs<ExtArgs>
     ticketsAssignee?: boolean | User$ticketsAssigneeArgs<ExtArgs>
@@ -9098,6 +9666,7 @@ export namespace Prisma {
       region: Prisma.$RegionPayload<ExtArgs> | null
       agent: Prisma.$UserPayload<ExtArgs> | null
       agentOf: Prisma.$UserPayload<ExtArgs>[]
+      identityMaterialChecks: Prisma.$IdentityMaterialCheckPayload<ExtArgs>[]
       ticketsReporter: Prisma.$TicketPayload<ExtArgs>[]
       ticketsTarget: Prisma.$TicketPayload<ExtArgs>[]
       ticketsAssignee: Prisma.$TicketPayload<ExtArgs>[]
@@ -9165,6 +9734,19 @@ export namespace Prisma {
       contactAddress: string | null
       birthday: Date | null
       formalizedAt: Date | null
+      memberState: number
+      memberStateUpdatedAt: Date | null
+      stateVersion: number
+      registrationRole: $Enums.Role | null
+      nation: string | null
+      idCardBirthDate: string | null
+      idCardAddress: string | null
+      idCardExpire: string | null
+      idCardLongTerm: boolean
+      identityMaterialVerified: boolean
+      identityMaterialVerifiedAt: Date | null
+      identityMaterialCheckStatus: string | null
+      identityMaterialCheckMessage: string | null
     }, ExtArgs["result"]["user"]>
     composites: {}
   }
@@ -9539,6 +10121,7 @@ export namespace Prisma {
     region<T extends User$regionArgs<ExtArgs> = {}>(args?: Subset<T, User$regionArgs<ExtArgs>>): Prisma__RegionClient<$Result.GetResult<Prisma.$RegionPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     agent<T extends User$agentArgs<ExtArgs> = {}>(args?: Subset<T, User$agentArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     agentOf<T extends User$agentOfArgs<ExtArgs> = {}>(args?: Subset<T, User$agentOfArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findMany"> | Null>
+    identityMaterialChecks<T extends User$identityMaterialChecksArgs<ExtArgs> = {}>(args?: Subset<T, User$identityMaterialChecksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "findMany"> | Null>
     ticketsReporter<T extends User$ticketsReporterArgs<ExtArgs> = {}>(args?: Subset<T, User$ticketsReporterArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TicketPayload<ExtArgs>, T, "findMany"> | Null>
     ticketsTarget<T extends User$ticketsTargetArgs<ExtArgs> = {}>(args?: Subset<T, User$ticketsTargetArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TicketPayload<ExtArgs>, T, "findMany"> | Null>
     ticketsAssignee<T extends User$ticketsAssigneeArgs<ExtArgs> = {}>(args?: Subset<T, User$ticketsAssigneeArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TicketPayload<ExtArgs>, T, "findMany"> | Null>
@@ -9633,6 +10216,19 @@ export namespace Prisma {
     readonly contactAddress: FieldRef<"User", 'String'>
     readonly birthday: FieldRef<"User", 'DateTime'>
     readonly formalizedAt: FieldRef<"User", 'DateTime'>
+    readonly memberState: FieldRef<"User", 'Int'>
+    readonly memberStateUpdatedAt: FieldRef<"User", 'DateTime'>
+    readonly stateVersion: FieldRef<"User", 'Int'>
+    readonly registrationRole: FieldRef<"User", 'Role'>
+    readonly nation: FieldRef<"User", 'String'>
+    readonly idCardBirthDate: FieldRef<"User", 'String'>
+    readonly idCardAddress: FieldRef<"User", 'String'>
+    readonly idCardExpire: FieldRef<"User", 'String'>
+    readonly idCardLongTerm: FieldRef<"User", 'Boolean'>
+    readonly identityMaterialVerified: FieldRef<"User", 'Boolean'>
+    readonly identityMaterialVerifiedAt: FieldRef<"User", 'DateTime'>
+    readonly identityMaterialCheckStatus: FieldRef<"User", 'String'>
+    readonly identityMaterialCheckMessage: FieldRef<"User", 'String'>
   }
     
 
@@ -10136,6 +10732,26 @@ export namespace Prisma {
   }
 
   /**
+   * User.identityMaterialChecks
+   */
+  export type User$identityMaterialChecksArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    where?: IdentityMaterialCheckWhereInput
+    orderBy?: IdentityMaterialCheckOrderByWithRelationInput | IdentityMaterialCheckOrderByWithRelationInput[]
+    cursor?: IdentityMaterialCheckWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: IdentityMaterialCheckScalarFieldEnum | IdentityMaterialCheckScalarFieldEnum[]
+  }
+
+  /**
    * User.ticketsReporter
    */
   export type User$ticketsReporterArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -10442,6 +11058,1037 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: UserInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model IdentityMaterialCheck
+   */
+
+  export type AggregateIdentityMaterialCheck = {
+    _count: IdentityMaterialCheckCountAggregateOutputType | null
+    _avg: IdentityMaterialCheckAvgAggregateOutputType | null
+    _sum: IdentityMaterialCheckSumAggregateOutputType | null
+    _min: IdentityMaterialCheckMinAggregateOutputType | null
+    _max: IdentityMaterialCheckMaxAggregateOutputType | null
+  }
+
+  export type IdentityMaterialCheckAvgAggregateOutputType = {
+    confidence: number | null
+  }
+
+  export type IdentityMaterialCheckSumAggregateOutputType = {
+    confidence: number | null
+  }
+
+  export type IdentityMaterialCheckMinAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    frontKey: string | null
+    backKey: string | null
+    result: string | null
+    confidence: number | null
+    simulated: boolean | null
+    message: string | null
+    createdAt: Date | null
+  }
+
+  export type IdentityMaterialCheckMaxAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    frontKey: string | null
+    backKey: string | null
+    result: string | null
+    confidence: number | null
+    simulated: boolean | null
+    message: string | null
+    createdAt: Date | null
+  }
+
+  export type IdentityMaterialCheckCountAggregateOutputType = {
+    id: number
+    userId: number
+    frontKey: number
+    backKey: number
+    result: number
+    confidence: number
+    simulated: number
+    frontFields: number
+    backFields: number
+    message: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type IdentityMaterialCheckAvgAggregateInputType = {
+    confidence?: true
+  }
+
+  export type IdentityMaterialCheckSumAggregateInputType = {
+    confidence?: true
+  }
+
+  export type IdentityMaterialCheckMinAggregateInputType = {
+    id?: true
+    userId?: true
+    frontKey?: true
+    backKey?: true
+    result?: true
+    confidence?: true
+    simulated?: true
+    message?: true
+    createdAt?: true
+  }
+
+  export type IdentityMaterialCheckMaxAggregateInputType = {
+    id?: true
+    userId?: true
+    frontKey?: true
+    backKey?: true
+    result?: true
+    confidence?: true
+    simulated?: true
+    message?: true
+    createdAt?: true
+  }
+
+  export type IdentityMaterialCheckCountAggregateInputType = {
+    id?: true
+    userId?: true
+    frontKey?: true
+    backKey?: true
+    result?: true
+    confidence?: true
+    simulated?: true
+    frontFields?: true
+    backFields?: true
+    message?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type IdentityMaterialCheckAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which IdentityMaterialCheck to aggregate.
+     */
+    where?: IdentityMaterialCheckWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of IdentityMaterialChecks to fetch.
+     */
+    orderBy?: IdentityMaterialCheckOrderByWithRelationInput | IdentityMaterialCheckOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: IdentityMaterialCheckWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` IdentityMaterialChecks from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` IdentityMaterialChecks.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned IdentityMaterialChecks
+    **/
+    _count?: true | IdentityMaterialCheckCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: IdentityMaterialCheckAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: IdentityMaterialCheckSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: IdentityMaterialCheckMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: IdentityMaterialCheckMaxAggregateInputType
+  }
+
+  export type GetIdentityMaterialCheckAggregateType<T extends IdentityMaterialCheckAggregateArgs> = {
+        [P in keyof T & keyof AggregateIdentityMaterialCheck]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateIdentityMaterialCheck[P]>
+      : GetScalarType<T[P], AggregateIdentityMaterialCheck[P]>
+  }
+
+
+
+
+  export type IdentityMaterialCheckGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: IdentityMaterialCheckWhereInput
+    orderBy?: IdentityMaterialCheckOrderByWithAggregationInput | IdentityMaterialCheckOrderByWithAggregationInput[]
+    by: IdentityMaterialCheckScalarFieldEnum[] | IdentityMaterialCheckScalarFieldEnum
+    having?: IdentityMaterialCheckScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: IdentityMaterialCheckCountAggregateInputType | true
+    _avg?: IdentityMaterialCheckAvgAggregateInputType
+    _sum?: IdentityMaterialCheckSumAggregateInputType
+    _min?: IdentityMaterialCheckMinAggregateInputType
+    _max?: IdentityMaterialCheckMaxAggregateInputType
+  }
+
+  export type IdentityMaterialCheckGroupByOutputType = {
+    id: string
+    userId: string
+    frontKey: string | null
+    backKey: string | null
+    result: string
+    confidence: number | null
+    simulated: boolean
+    frontFields: JsonValue | null
+    backFields: JsonValue | null
+    message: string | null
+    createdAt: Date
+    _count: IdentityMaterialCheckCountAggregateOutputType | null
+    _avg: IdentityMaterialCheckAvgAggregateOutputType | null
+    _sum: IdentityMaterialCheckSumAggregateOutputType | null
+    _min: IdentityMaterialCheckMinAggregateOutputType | null
+    _max: IdentityMaterialCheckMaxAggregateOutputType | null
+  }
+
+  type GetIdentityMaterialCheckGroupByPayload<T extends IdentityMaterialCheckGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<IdentityMaterialCheckGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof IdentityMaterialCheckGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], IdentityMaterialCheckGroupByOutputType[P]>
+            : GetScalarType<T[P], IdentityMaterialCheckGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type IdentityMaterialCheckSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    frontKey?: boolean
+    backKey?: boolean
+    result?: boolean
+    confidence?: boolean
+    simulated?: boolean
+    frontFields?: boolean
+    backFields?: boolean
+    message?: boolean
+    createdAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["identityMaterialCheck"]>
+
+  export type IdentityMaterialCheckSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    frontKey?: boolean
+    backKey?: boolean
+    result?: boolean
+    confidence?: boolean
+    simulated?: boolean
+    frontFields?: boolean
+    backFields?: boolean
+    message?: boolean
+    createdAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["identityMaterialCheck"]>
+
+  export type IdentityMaterialCheckSelectScalar = {
+    id?: boolean
+    userId?: boolean
+    frontKey?: boolean
+    backKey?: boolean
+    result?: boolean
+    confidence?: boolean
+    simulated?: boolean
+    frontFields?: boolean
+    backFields?: boolean
+    message?: boolean
+    createdAt?: boolean
+  }
+
+  export type IdentityMaterialCheckInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type IdentityMaterialCheckIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $IdentityMaterialCheckPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "IdentityMaterialCheck"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      userId: string
+      frontKey: string | null
+      backKey: string | null
+      result: string
+      confidence: number | null
+      simulated: boolean
+      frontFields: Prisma.JsonValue | null
+      backFields: Prisma.JsonValue | null
+      message: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["identityMaterialCheck"]>
+    composites: {}
+  }
+
+  type IdentityMaterialCheckGetPayload<S extends boolean | null | undefined | IdentityMaterialCheckDefaultArgs> = $Result.GetResult<Prisma.$IdentityMaterialCheckPayload, S>
+
+  type IdentityMaterialCheckCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<IdentityMaterialCheckFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: IdentityMaterialCheckCountAggregateInputType | true
+    }
+
+  export interface IdentityMaterialCheckDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['IdentityMaterialCheck'], meta: { name: 'IdentityMaterialCheck' } }
+    /**
+     * Find zero or one IdentityMaterialCheck that matches the filter.
+     * @param {IdentityMaterialCheckFindUniqueArgs} args - Arguments to find a IdentityMaterialCheck
+     * @example
+     * // Get one IdentityMaterialCheck
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends IdentityMaterialCheckFindUniqueArgs>(args: SelectSubset<T, IdentityMaterialCheckFindUniqueArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one IdentityMaterialCheck that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {IdentityMaterialCheckFindUniqueOrThrowArgs} args - Arguments to find a IdentityMaterialCheck
+     * @example
+     * // Get one IdentityMaterialCheck
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends IdentityMaterialCheckFindUniqueOrThrowArgs>(args: SelectSubset<T, IdentityMaterialCheckFindUniqueOrThrowArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first IdentityMaterialCheck that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckFindFirstArgs} args - Arguments to find a IdentityMaterialCheck
+     * @example
+     * // Get one IdentityMaterialCheck
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends IdentityMaterialCheckFindFirstArgs>(args?: SelectSubset<T, IdentityMaterialCheckFindFirstArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first IdentityMaterialCheck that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckFindFirstOrThrowArgs} args - Arguments to find a IdentityMaterialCheck
+     * @example
+     * // Get one IdentityMaterialCheck
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends IdentityMaterialCheckFindFirstOrThrowArgs>(args?: SelectSubset<T, IdentityMaterialCheckFindFirstOrThrowArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more IdentityMaterialChecks that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all IdentityMaterialChecks
+     * const identityMaterialChecks = await prisma.identityMaterialCheck.findMany()
+     * 
+     * // Get first 10 IdentityMaterialChecks
+     * const identityMaterialChecks = await prisma.identityMaterialCheck.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const identityMaterialCheckWithIdOnly = await prisma.identityMaterialCheck.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends IdentityMaterialCheckFindManyArgs>(args?: SelectSubset<T, IdentityMaterialCheckFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a IdentityMaterialCheck.
+     * @param {IdentityMaterialCheckCreateArgs} args - Arguments to create a IdentityMaterialCheck.
+     * @example
+     * // Create one IdentityMaterialCheck
+     * const IdentityMaterialCheck = await prisma.identityMaterialCheck.create({
+     *   data: {
+     *     // ... data to create a IdentityMaterialCheck
+     *   }
+     * })
+     * 
+     */
+    create<T extends IdentityMaterialCheckCreateArgs>(args: SelectSubset<T, IdentityMaterialCheckCreateArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many IdentityMaterialChecks.
+     * @param {IdentityMaterialCheckCreateManyArgs} args - Arguments to create many IdentityMaterialChecks.
+     * @example
+     * // Create many IdentityMaterialChecks
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends IdentityMaterialCheckCreateManyArgs>(args?: SelectSubset<T, IdentityMaterialCheckCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many IdentityMaterialChecks and returns the data saved in the database.
+     * @param {IdentityMaterialCheckCreateManyAndReturnArgs} args - Arguments to create many IdentityMaterialChecks.
+     * @example
+     * // Create many IdentityMaterialChecks
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many IdentityMaterialChecks and only return the `id`
+     * const identityMaterialCheckWithIdOnly = await prisma.identityMaterialCheck.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends IdentityMaterialCheckCreateManyAndReturnArgs>(args?: SelectSubset<T, IdentityMaterialCheckCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a IdentityMaterialCheck.
+     * @param {IdentityMaterialCheckDeleteArgs} args - Arguments to delete one IdentityMaterialCheck.
+     * @example
+     * // Delete one IdentityMaterialCheck
+     * const IdentityMaterialCheck = await prisma.identityMaterialCheck.delete({
+     *   where: {
+     *     // ... filter to delete one IdentityMaterialCheck
+     *   }
+     * })
+     * 
+     */
+    delete<T extends IdentityMaterialCheckDeleteArgs>(args: SelectSubset<T, IdentityMaterialCheckDeleteArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one IdentityMaterialCheck.
+     * @param {IdentityMaterialCheckUpdateArgs} args - Arguments to update one IdentityMaterialCheck.
+     * @example
+     * // Update one IdentityMaterialCheck
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends IdentityMaterialCheckUpdateArgs>(args: SelectSubset<T, IdentityMaterialCheckUpdateArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more IdentityMaterialChecks.
+     * @param {IdentityMaterialCheckDeleteManyArgs} args - Arguments to filter IdentityMaterialChecks to delete.
+     * @example
+     * // Delete a few IdentityMaterialChecks
+     * const { count } = await prisma.identityMaterialCheck.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends IdentityMaterialCheckDeleteManyArgs>(args?: SelectSubset<T, IdentityMaterialCheckDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more IdentityMaterialChecks.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many IdentityMaterialChecks
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends IdentityMaterialCheckUpdateManyArgs>(args: SelectSubset<T, IdentityMaterialCheckUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one IdentityMaterialCheck.
+     * @param {IdentityMaterialCheckUpsertArgs} args - Arguments to update or create a IdentityMaterialCheck.
+     * @example
+     * // Update or create a IdentityMaterialCheck
+     * const identityMaterialCheck = await prisma.identityMaterialCheck.upsert({
+     *   create: {
+     *     // ... data to create a IdentityMaterialCheck
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the IdentityMaterialCheck we want to update
+     *   }
+     * })
+     */
+    upsert<T extends IdentityMaterialCheckUpsertArgs>(args: SelectSubset<T, IdentityMaterialCheckUpsertArgs<ExtArgs>>): Prisma__IdentityMaterialCheckClient<$Result.GetResult<Prisma.$IdentityMaterialCheckPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of IdentityMaterialChecks.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckCountArgs} args - Arguments to filter IdentityMaterialChecks to count.
+     * @example
+     * // Count the number of IdentityMaterialChecks
+     * const count = await prisma.identityMaterialCheck.count({
+     *   where: {
+     *     // ... the filter for the IdentityMaterialChecks we want to count
+     *   }
+     * })
+    **/
+    count<T extends IdentityMaterialCheckCountArgs>(
+      args?: Subset<T, IdentityMaterialCheckCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], IdentityMaterialCheckCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a IdentityMaterialCheck.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends IdentityMaterialCheckAggregateArgs>(args: Subset<T, IdentityMaterialCheckAggregateArgs>): Prisma.PrismaPromise<GetIdentityMaterialCheckAggregateType<T>>
+
+    /**
+     * Group by IdentityMaterialCheck.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {IdentityMaterialCheckGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends IdentityMaterialCheckGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: IdentityMaterialCheckGroupByArgs['orderBy'] }
+        : { orderBy?: IdentityMaterialCheckGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, IdentityMaterialCheckGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetIdentityMaterialCheckGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the IdentityMaterialCheck model
+   */
+  readonly fields: IdentityMaterialCheckFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for IdentityMaterialCheck.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__IdentityMaterialCheckClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the IdentityMaterialCheck model
+   */ 
+  interface IdentityMaterialCheckFieldRefs {
+    readonly id: FieldRef<"IdentityMaterialCheck", 'String'>
+    readonly userId: FieldRef<"IdentityMaterialCheck", 'String'>
+    readonly frontKey: FieldRef<"IdentityMaterialCheck", 'String'>
+    readonly backKey: FieldRef<"IdentityMaterialCheck", 'String'>
+    readonly result: FieldRef<"IdentityMaterialCheck", 'String'>
+    readonly confidence: FieldRef<"IdentityMaterialCheck", 'Float'>
+    readonly simulated: FieldRef<"IdentityMaterialCheck", 'Boolean'>
+    readonly frontFields: FieldRef<"IdentityMaterialCheck", 'Json'>
+    readonly backFields: FieldRef<"IdentityMaterialCheck", 'Json'>
+    readonly message: FieldRef<"IdentityMaterialCheck", 'String'>
+    readonly createdAt: FieldRef<"IdentityMaterialCheck", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * IdentityMaterialCheck findUnique
+   */
+  export type IdentityMaterialCheckFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * Filter, which IdentityMaterialCheck to fetch.
+     */
+    where: IdentityMaterialCheckWhereUniqueInput
+  }
+
+  /**
+   * IdentityMaterialCheck findUniqueOrThrow
+   */
+  export type IdentityMaterialCheckFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * Filter, which IdentityMaterialCheck to fetch.
+     */
+    where: IdentityMaterialCheckWhereUniqueInput
+  }
+
+  /**
+   * IdentityMaterialCheck findFirst
+   */
+  export type IdentityMaterialCheckFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * Filter, which IdentityMaterialCheck to fetch.
+     */
+    where?: IdentityMaterialCheckWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of IdentityMaterialChecks to fetch.
+     */
+    orderBy?: IdentityMaterialCheckOrderByWithRelationInput | IdentityMaterialCheckOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for IdentityMaterialChecks.
+     */
+    cursor?: IdentityMaterialCheckWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` IdentityMaterialChecks from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` IdentityMaterialChecks.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of IdentityMaterialChecks.
+     */
+    distinct?: IdentityMaterialCheckScalarFieldEnum | IdentityMaterialCheckScalarFieldEnum[]
+  }
+
+  /**
+   * IdentityMaterialCheck findFirstOrThrow
+   */
+  export type IdentityMaterialCheckFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * Filter, which IdentityMaterialCheck to fetch.
+     */
+    where?: IdentityMaterialCheckWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of IdentityMaterialChecks to fetch.
+     */
+    orderBy?: IdentityMaterialCheckOrderByWithRelationInput | IdentityMaterialCheckOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for IdentityMaterialChecks.
+     */
+    cursor?: IdentityMaterialCheckWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` IdentityMaterialChecks from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` IdentityMaterialChecks.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of IdentityMaterialChecks.
+     */
+    distinct?: IdentityMaterialCheckScalarFieldEnum | IdentityMaterialCheckScalarFieldEnum[]
+  }
+
+  /**
+   * IdentityMaterialCheck findMany
+   */
+  export type IdentityMaterialCheckFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * Filter, which IdentityMaterialChecks to fetch.
+     */
+    where?: IdentityMaterialCheckWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of IdentityMaterialChecks to fetch.
+     */
+    orderBy?: IdentityMaterialCheckOrderByWithRelationInput | IdentityMaterialCheckOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing IdentityMaterialChecks.
+     */
+    cursor?: IdentityMaterialCheckWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` IdentityMaterialChecks from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` IdentityMaterialChecks.
+     */
+    skip?: number
+    distinct?: IdentityMaterialCheckScalarFieldEnum | IdentityMaterialCheckScalarFieldEnum[]
+  }
+
+  /**
+   * IdentityMaterialCheck create
+   */
+  export type IdentityMaterialCheckCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * The data needed to create a IdentityMaterialCheck.
+     */
+    data: XOR<IdentityMaterialCheckCreateInput, IdentityMaterialCheckUncheckedCreateInput>
+  }
+
+  /**
+   * IdentityMaterialCheck createMany
+   */
+  export type IdentityMaterialCheckCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many IdentityMaterialChecks.
+     */
+    data: IdentityMaterialCheckCreateManyInput | IdentityMaterialCheckCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * IdentityMaterialCheck createManyAndReturn
+   */
+  export type IdentityMaterialCheckCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many IdentityMaterialChecks.
+     */
+    data: IdentityMaterialCheckCreateManyInput | IdentityMaterialCheckCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * IdentityMaterialCheck update
+   */
+  export type IdentityMaterialCheckUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * The data needed to update a IdentityMaterialCheck.
+     */
+    data: XOR<IdentityMaterialCheckUpdateInput, IdentityMaterialCheckUncheckedUpdateInput>
+    /**
+     * Choose, which IdentityMaterialCheck to update.
+     */
+    where: IdentityMaterialCheckWhereUniqueInput
+  }
+
+  /**
+   * IdentityMaterialCheck updateMany
+   */
+  export type IdentityMaterialCheckUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update IdentityMaterialChecks.
+     */
+    data: XOR<IdentityMaterialCheckUpdateManyMutationInput, IdentityMaterialCheckUncheckedUpdateManyInput>
+    /**
+     * Filter which IdentityMaterialChecks to update
+     */
+    where?: IdentityMaterialCheckWhereInput
+  }
+
+  /**
+   * IdentityMaterialCheck upsert
+   */
+  export type IdentityMaterialCheckUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * The filter to search for the IdentityMaterialCheck to update in case it exists.
+     */
+    where: IdentityMaterialCheckWhereUniqueInput
+    /**
+     * In case the IdentityMaterialCheck found by the `where` argument doesn't exist, create a new IdentityMaterialCheck with this data.
+     */
+    create: XOR<IdentityMaterialCheckCreateInput, IdentityMaterialCheckUncheckedCreateInput>
+    /**
+     * In case the IdentityMaterialCheck was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<IdentityMaterialCheckUpdateInput, IdentityMaterialCheckUncheckedUpdateInput>
+  }
+
+  /**
+   * IdentityMaterialCheck delete
+   */
+  export type IdentityMaterialCheckDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
+    /**
+     * Filter which IdentityMaterialCheck to delete.
+     */
+    where: IdentityMaterialCheckWhereUniqueInput
+  }
+
+  /**
+   * IdentityMaterialCheck deleteMany
+   */
+  export type IdentityMaterialCheckDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which IdentityMaterialChecks to delete
+     */
+    where?: IdentityMaterialCheckWhereInput
+  }
+
+  /**
+   * IdentityMaterialCheck without action
+   */
+  export type IdentityMaterialCheckDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the IdentityMaterialCheck
+     */
+    select?: IdentityMaterialCheckSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: IdentityMaterialCheckInclude<ExtArgs> | null
   }
 
 
@@ -15955,6 +17602,7 @@ export namespace Prisma {
     user?: boolean | UserDefaultArgs<ExtArgs>
     refs?: boolean | Asset$refsArgs<ExtArgs>
     flowAttachments?: boolean | Asset$flowAttachmentsArgs<ExtArgs>
+    shares?: boolean | Asset$sharesArgs<ExtArgs>
     _count?: boolean | AssetCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["asset"]>
 
@@ -16005,6 +17653,7 @@ export namespace Prisma {
     user?: boolean | UserDefaultArgs<ExtArgs>
     refs?: boolean | Asset$refsArgs<ExtArgs>
     flowAttachments?: boolean | Asset$flowAttachmentsArgs<ExtArgs>
+    shares?: boolean | Asset$sharesArgs<ExtArgs>
     _count?: boolean | AssetCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type AssetIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -16017,6 +17666,7 @@ export namespace Prisma {
       user: Prisma.$UserPayload<ExtArgs>
       refs: Prisma.$WorkImageRefPayload<ExtArgs>[]
       flowAttachments: Prisma.$FlowAttachmentPayload<ExtArgs>[]
+      shares: Prisma.$AssetSharePayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -16404,6 +18054,7 @@ export namespace Prisma {
     user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
     refs<T extends Asset$refsArgs<ExtArgs> = {}>(args?: Subset<T, Asset$refsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$WorkImageRefPayload<ExtArgs>, T, "findMany"> | Null>
     flowAttachments<T extends Asset$flowAttachmentsArgs<ExtArgs> = {}>(args?: Subset<T, Asset$flowAttachmentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FlowAttachmentPayload<ExtArgs>, T, "findMany"> | Null>
+    shares<T extends Asset$sharesArgs<ExtArgs> = {}>(args?: Subset<T, Asset$sharesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findMany"> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -16809,6 +18460,26 @@ export namespace Prisma {
   }
 
   /**
+   * Asset.shares
+   */
+  export type Asset$sharesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    where?: AssetShareWhereInput
+    orderBy?: AssetShareOrderByWithRelationInput | AssetShareOrderByWithRelationInput[]
+    cursor?: AssetShareWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: AssetShareScalarFieldEnum | AssetShareScalarFieldEnum[]
+  }
+
+  /**
    * Asset without action
    */
   export type AssetDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -16820,6 +18491,1910 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: AssetInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model AssetShare
+   */
+
+  export type AggregateAssetShare = {
+    _count: AssetShareCountAggregateOutputType | null
+    _min: AssetShareMinAggregateOutputType | null
+    _max: AssetShareMaxAggregateOutputType | null
+  }
+
+  export type AssetShareMinAggregateOutputType = {
+    id: string | null
+    assetId: string | null
+    targetType: string | null
+    targetId: string | null
+    ownerId: string | null
+    sharedAt: Date | null
+    revokedAt: Date | null
+  }
+
+  export type AssetShareMaxAggregateOutputType = {
+    id: string | null
+    assetId: string | null
+    targetType: string | null
+    targetId: string | null
+    ownerId: string | null
+    sharedAt: Date | null
+    revokedAt: Date | null
+  }
+
+  export type AssetShareCountAggregateOutputType = {
+    id: number
+    assetId: number
+    targetType: number
+    targetId: number
+    ownerId: number
+    sharedAt: number
+    revokedAt: number
+    _all: number
+  }
+
+
+  export type AssetShareMinAggregateInputType = {
+    id?: true
+    assetId?: true
+    targetType?: true
+    targetId?: true
+    ownerId?: true
+    sharedAt?: true
+    revokedAt?: true
+  }
+
+  export type AssetShareMaxAggregateInputType = {
+    id?: true
+    assetId?: true
+    targetType?: true
+    targetId?: true
+    ownerId?: true
+    sharedAt?: true
+    revokedAt?: true
+  }
+
+  export type AssetShareCountAggregateInputType = {
+    id?: true
+    assetId?: true
+    targetType?: true
+    targetId?: true
+    ownerId?: true
+    sharedAt?: true
+    revokedAt?: true
+    _all?: true
+  }
+
+  export type AssetShareAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AssetShare to aggregate.
+     */
+    where?: AssetShareWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShares to fetch.
+     */
+    orderBy?: AssetShareOrderByWithRelationInput | AssetShareOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AssetShareWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShares from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShares.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AssetShares
+    **/
+    _count?: true | AssetShareCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AssetShareMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AssetShareMaxAggregateInputType
+  }
+
+  export type GetAssetShareAggregateType<T extends AssetShareAggregateArgs> = {
+        [P in keyof T & keyof AggregateAssetShare]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAssetShare[P]>
+      : GetScalarType<T[P], AggregateAssetShare[P]>
+  }
+
+
+
+
+  export type AssetShareGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AssetShareWhereInput
+    orderBy?: AssetShareOrderByWithAggregationInput | AssetShareOrderByWithAggregationInput[]
+    by: AssetShareScalarFieldEnum[] | AssetShareScalarFieldEnum
+    having?: AssetShareScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AssetShareCountAggregateInputType | true
+    _min?: AssetShareMinAggregateInputType
+    _max?: AssetShareMaxAggregateInputType
+  }
+
+  export type AssetShareGroupByOutputType = {
+    id: string
+    assetId: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt: Date
+    revokedAt: Date | null
+    _count: AssetShareCountAggregateOutputType | null
+    _min: AssetShareMinAggregateOutputType | null
+    _max: AssetShareMaxAggregateOutputType | null
+  }
+
+  type GetAssetShareGroupByPayload<T extends AssetShareGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AssetShareGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AssetShareGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AssetShareGroupByOutputType[P]>
+            : GetScalarType<T[P], AssetShareGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AssetShareSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    assetId?: boolean
+    targetType?: boolean
+    targetId?: boolean
+    ownerId?: boolean
+    sharedAt?: boolean
+    revokedAt?: boolean
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
+    hides?: boolean | AssetShare$hidesArgs<ExtArgs>
+    _count?: boolean | AssetShareCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["assetShare"]>
+
+  export type AssetShareSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    assetId?: boolean
+    targetType?: boolean
+    targetId?: boolean
+    ownerId?: boolean
+    sharedAt?: boolean
+    revokedAt?: boolean
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["assetShare"]>
+
+  export type AssetShareSelectScalar = {
+    id?: boolean
+    assetId?: boolean
+    targetType?: boolean
+    targetId?: boolean
+    ownerId?: boolean
+    sharedAt?: boolean
+    revokedAt?: boolean
+  }
+
+  export type AssetShareInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
+    hides?: boolean | AssetShare$hidesArgs<ExtArgs>
+    _count?: boolean | AssetShareCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type AssetShareIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
+  }
+
+  export type $AssetSharePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AssetShare"
+    objects: {
+      asset: Prisma.$AssetPayload<ExtArgs>
+      hides: Prisma.$AssetShareHidePayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      assetId: string
+      targetType: string
+      targetId: string
+      ownerId: string
+      sharedAt: Date
+      revokedAt: Date | null
+    }, ExtArgs["result"]["assetShare"]>
+    composites: {}
+  }
+
+  type AssetShareGetPayload<S extends boolean | null | undefined | AssetShareDefaultArgs> = $Result.GetResult<Prisma.$AssetSharePayload, S>
+
+  type AssetShareCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<AssetShareFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: AssetShareCountAggregateInputType | true
+    }
+
+  export interface AssetShareDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AssetShare'], meta: { name: 'AssetShare' } }
+    /**
+     * Find zero or one AssetShare that matches the filter.
+     * @param {AssetShareFindUniqueArgs} args - Arguments to find a AssetShare
+     * @example
+     * // Get one AssetShare
+     * const assetShare = await prisma.assetShare.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AssetShareFindUniqueArgs>(args: SelectSubset<T, AssetShareFindUniqueArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one AssetShare that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {AssetShareFindUniqueOrThrowArgs} args - Arguments to find a AssetShare
+     * @example
+     * // Get one AssetShare
+     * const assetShare = await prisma.assetShare.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AssetShareFindUniqueOrThrowArgs>(args: SelectSubset<T, AssetShareFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first AssetShare that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareFindFirstArgs} args - Arguments to find a AssetShare
+     * @example
+     * // Get one AssetShare
+     * const assetShare = await prisma.assetShare.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AssetShareFindFirstArgs>(args?: SelectSubset<T, AssetShareFindFirstArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first AssetShare that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareFindFirstOrThrowArgs} args - Arguments to find a AssetShare
+     * @example
+     * // Get one AssetShare
+     * const assetShare = await prisma.assetShare.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AssetShareFindFirstOrThrowArgs>(args?: SelectSubset<T, AssetShareFindFirstOrThrowArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more AssetShares that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AssetShares
+     * const assetShares = await prisma.assetShare.findMany()
+     * 
+     * // Get first 10 AssetShares
+     * const assetShares = await prisma.assetShare.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const assetShareWithIdOnly = await prisma.assetShare.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AssetShareFindManyArgs>(args?: SelectSubset<T, AssetShareFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a AssetShare.
+     * @param {AssetShareCreateArgs} args - Arguments to create a AssetShare.
+     * @example
+     * // Create one AssetShare
+     * const AssetShare = await prisma.assetShare.create({
+     *   data: {
+     *     // ... data to create a AssetShare
+     *   }
+     * })
+     * 
+     */
+    create<T extends AssetShareCreateArgs>(args: SelectSubset<T, AssetShareCreateArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many AssetShares.
+     * @param {AssetShareCreateManyArgs} args - Arguments to create many AssetShares.
+     * @example
+     * // Create many AssetShares
+     * const assetShare = await prisma.assetShare.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AssetShareCreateManyArgs>(args?: SelectSubset<T, AssetShareCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AssetShares and returns the data saved in the database.
+     * @param {AssetShareCreateManyAndReturnArgs} args - Arguments to create many AssetShares.
+     * @example
+     * // Create many AssetShares
+     * const assetShare = await prisma.assetShare.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AssetShares and only return the `id`
+     * const assetShareWithIdOnly = await prisma.assetShare.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AssetShareCreateManyAndReturnArgs>(args?: SelectSubset<T, AssetShareCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a AssetShare.
+     * @param {AssetShareDeleteArgs} args - Arguments to delete one AssetShare.
+     * @example
+     * // Delete one AssetShare
+     * const AssetShare = await prisma.assetShare.delete({
+     *   where: {
+     *     // ... filter to delete one AssetShare
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AssetShareDeleteArgs>(args: SelectSubset<T, AssetShareDeleteArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one AssetShare.
+     * @param {AssetShareUpdateArgs} args - Arguments to update one AssetShare.
+     * @example
+     * // Update one AssetShare
+     * const assetShare = await prisma.assetShare.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AssetShareUpdateArgs>(args: SelectSubset<T, AssetShareUpdateArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more AssetShares.
+     * @param {AssetShareDeleteManyArgs} args - Arguments to filter AssetShares to delete.
+     * @example
+     * // Delete a few AssetShares
+     * const { count } = await prisma.assetShare.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AssetShareDeleteManyArgs>(args?: SelectSubset<T, AssetShareDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AssetShares.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AssetShares
+     * const assetShare = await prisma.assetShare.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AssetShareUpdateManyArgs>(args: SelectSubset<T, AssetShareUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one AssetShare.
+     * @param {AssetShareUpsertArgs} args - Arguments to update or create a AssetShare.
+     * @example
+     * // Update or create a AssetShare
+     * const assetShare = await prisma.assetShare.upsert({
+     *   create: {
+     *     // ... data to create a AssetShare
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AssetShare we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AssetShareUpsertArgs>(args: SelectSubset<T, AssetShareUpsertArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of AssetShares.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareCountArgs} args - Arguments to filter AssetShares to count.
+     * @example
+     * // Count the number of AssetShares
+     * const count = await prisma.assetShare.count({
+     *   where: {
+     *     // ... the filter for the AssetShares we want to count
+     *   }
+     * })
+    **/
+    count<T extends AssetShareCountArgs>(
+      args?: Subset<T, AssetShareCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AssetShareCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AssetShare.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AssetShareAggregateArgs>(args: Subset<T, AssetShareAggregateArgs>): Prisma.PrismaPromise<GetAssetShareAggregateType<T>>
+
+    /**
+     * Group by AssetShare.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AssetShareGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AssetShareGroupByArgs['orderBy'] }
+        : { orderBy?: AssetShareGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AssetShareGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAssetShareGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AssetShare model
+   */
+  readonly fields: AssetShareFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AssetShare.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AssetShareClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    asset<T extends AssetDefaultArgs<ExtArgs> = {}>(args?: Subset<T, AssetDefaultArgs<ExtArgs>>): Prisma__AssetClient<$Result.GetResult<Prisma.$AssetPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    hides<T extends AssetShare$hidesArgs<ExtArgs> = {}>(args?: Subset<T, AssetShare$hidesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "findMany"> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AssetShare model
+   */ 
+  interface AssetShareFieldRefs {
+    readonly id: FieldRef<"AssetShare", 'String'>
+    readonly assetId: FieldRef<"AssetShare", 'String'>
+    readonly targetType: FieldRef<"AssetShare", 'String'>
+    readonly targetId: FieldRef<"AssetShare", 'String'>
+    readonly ownerId: FieldRef<"AssetShare", 'String'>
+    readonly sharedAt: FieldRef<"AssetShare", 'DateTime'>
+    readonly revokedAt: FieldRef<"AssetShare", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AssetShare findUnique
+   */
+  export type AssetShareFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShare to fetch.
+     */
+    where: AssetShareWhereUniqueInput
+  }
+
+  /**
+   * AssetShare findUniqueOrThrow
+   */
+  export type AssetShareFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShare to fetch.
+     */
+    where: AssetShareWhereUniqueInput
+  }
+
+  /**
+   * AssetShare findFirst
+   */
+  export type AssetShareFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShare to fetch.
+     */
+    where?: AssetShareWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShares to fetch.
+     */
+    orderBy?: AssetShareOrderByWithRelationInput | AssetShareOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AssetShares.
+     */
+    cursor?: AssetShareWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShares from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShares.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AssetShares.
+     */
+    distinct?: AssetShareScalarFieldEnum | AssetShareScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShare findFirstOrThrow
+   */
+  export type AssetShareFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShare to fetch.
+     */
+    where?: AssetShareWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShares to fetch.
+     */
+    orderBy?: AssetShareOrderByWithRelationInput | AssetShareOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AssetShares.
+     */
+    cursor?: AssetShareWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShares from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShares.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AssetShares.
+     */
+    distinct?: AssetShareScalarFieldEnum | AssetShareScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShare findMany
+   */
+  export type AssetShareFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShares to fetch.
+     */
+    where?: AssetShareWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShares to fetch.
+     */
+    orderBy?: AssetShareOrderByWithRelationInput | AssetShareOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AssetShares.
+     */
+    cursor?: AssetShareWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShares from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShares.
+     */
+    skip?: number
+    distinct?: AssetShareScalarFieldEnum | AssetShareScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShare create
+   */
+  export type AssetShareCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * The data needed to create a AssetShare.
+     */
+    data: XOR<AssetShareCreateInput, AssetShareUncheckedCreateInput>
+  }
+
+  /**
+   * AssetShare createMany
+   */
+  export type AssetShareCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AssetShares.
+     */
+    data: AssetShareCreateManyInput | AssetShareCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AssetShare createManyAndReturn
+   */
+  export type AssetShareCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many AssetShares.
+     */
+    data: AssetShareCreateManyInput | AssetShareCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * AssetShare update
+   */
+  export type AssetShareUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * The data needed to update a AssetShare.
+     */
+    data: XOR<AssetShareUpdateInput, AssetShareUncheckedUpdateInput>
+    /**
+     * Choose, which AssetShare to update.
+     */
+    where: AssetShareWhereUniqueInput
+  }
+
+  /**
+   * AssetShare updateMany
+   */
+  export type AssetShareUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AssetShares.
+     */
+    data: XOR<AssetShareUpdateManyMutationInput, AssetShareUncheckedUpdateManyInput>
+    /**
+     * Filter which AssetShares to update
+     */
+    where?: AssetShareWhereInput
+  }
+
+  /**
+   * AssetShare upsert
+   */
+  export type AssetShareUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * The filter to search for the AssetShare to update in case it exists.
+     */
+    where: AssetShareWhereUniqueInput
+    /**
+     * In case the AssetShare found by the `where` argument doesn't exist, create a new AssetShare with this data.
+     */
+    create: XOR<AssetShareCreateInput, AssetShareUncheckedCreateInput>
+    /**
+     * In case the AssetShare was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AssetShareUpdateInput, AssetShareUncheckedUpdateInput>
+  }
+
+  /**
+   * AssetShare delete
+   */
+  export type AssetShareDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+    /**
+     * Filter which AssetShare to delete.
+     */
+    where: AssetShareWhereUniqueInput
+  }
+
+  /**
+   * AssetShare deleteMany
+   */
+  export type AssetShareDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AssetShares to delete
+     */
+    where?: AssetShareWhereInput
+  }
+
+  /**
+   * AssetShare.hides
+   */
+  export type AssetShare$hidesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    where?: AssetShareHideWhereInput
+    orderBy?: AssetShareHideOrderByWithRelationInput | AssetShareHideOrderByWithRelationInput[]
+    cursor?: AssetShareHideWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: AssetShareHideScalarFieldEnum | AssetShareHideScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShare without action
+   */
+  export type AssetShareDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShare
+     */
+    select?: AssetShareSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model AssetShareHide
+   */
+
+  export type AggregateAssetShareHide = {
+    _count: AssetShareHideCountAggregateOutputType | null
+    _min: AssetShareHideMinAggregateOutputType | null
+    _max: AssetShareHideMaxAggregateOutputType | null
+  }
+
+  export type AssetShareHideMinAggregateOutputType = {
+    id: string | null
+    shareId: string | null
+    userId: string | null
+    hiddenAt: Date | null
+  }
+
+  export type AssetShareHideMaxAggregateOutputType = {
+    id: string | null
+    shareId: string | null
+    userId: string | null
+    hiddenAt: Date | null
+  }
+
+  export type AssetShareHideCountAggregateOutputType = {
+    id: number
+    shareId: number
+    userId: number
+    hiddenAt: number
+    _all: number
+  }
+
+
+  export type AssetShareHideMinAggregateInputType = {
+    id?: true
+    shareId?: true
+    userId?: true
+    hiddenAt?: true
+  }
+
+  export type AssetShareHideMaxAggregateInputType = {
+    id?: true
+    shareId?: true
+    userId?: true
+    hiddenAt?: true
+  }
+
+  export type AssetShareHideCountAggregateInputType = {
+    id?: true
+    shareId?: true
+    userId?: true
+    hiddenAt?: true
+    _all?: true
+  }
+
+  export type AssetShareHideAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AssetShareHide to aggregate.
+     */
+    where?: AssetShareHideWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShareHides to fetch.
+     */
+    orderBy?: AssetShareHideOrderByWithRelationInput | AssetShareHideOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AssetShareHideWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShareHides from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShareHides.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AssetShareHides
+    **/
+    _count?: true | AssetShareHideCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AssetShareHideMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AssetShareHideMaxAggregateInputType
+  }
+
+  export type GetAssetShareHideAggregateType<T extends AssetShareHideAggregateArgs> = {
+        [P in keyof T & keyof AggregateAssetShareHide]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAssetShareHide[P]>
+      : GetScalarType<T[P], AggregateAssetShareHide[P]>
+  }
+
+
+
+
+  export type AssetShareHideGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AssetShareHideWhereInput
+    orderBy?: AssetShareHideOrderByWithAggregationInput | AssetShareHideOrderByWithAggregationInput[]
+    by: AssetShareHideScalarFieldEnum[] | AssetShareHideScalarFieldEnum
+    having?: AssetShareHideScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AssetShareHideCountAggregateInputType | true
+    _min?: AssetShareHideMinAggregateInputType
+    _max?: AssetShareHideMaxAggregateInputType
+  }
+
+  export type AssetShareHideGroupByOutputType = {
+    id: string
+    shareId: string
+    userId: string
+    hiddenAt: Date
+    _count: AssetShareHideCountAggregateOutputType | null
+    _min: AssetShareHideMinAggregateOutputType | null
+    _max: AssetShareHideMaxAggregateOutputType | null
+  }
+
+  type GetAssetShareHideGroupByPayload<T extends AssetShareHideGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AssetShareHideGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AssetShareHideGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AssetShareHideGroupByOutputType[P]>
+            : GetScalarType<T[P], AssetShareHideGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AssetShareHideSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    shareId?: boolean
+    userId?: boolean
+    hiddenAt?: boolean
+    share?: boolean | AssetShareDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["assetShareHide"]>
+
+  export type AssetShareHideSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    shareId?: boolean
+    userId?: boolean
+    hiddenAt?: boolean
+    share?: boolean | AssetShareDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["assetShareHide"]>
+
+  export type AssetShareHideSelectScalar = {
+    id?: boolean
+    shareId?: boolean
+    userId?: boolean
+    hiddenAt?: boolean
+  }
+
+  export type AssetShareHideInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    share?: boolean | AssetShareDefaultArgs<ExtArgs>
+  }
+  export type AssetShareHideIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    share?: boolean | AssetShareDefaultArgs<ExtArgs>
+  }
+
+  export type $AssetShareHidePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AssetShareHide"
+    objects: {
+      share: Prisma.$AssetSharePayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      shareId: string
+      userId: string
+      hiddenAt: Date
+    }, ExtArgs["result"]["assetShareHide"]>
+    composites: {}
+  }
+
+  type AssetShareHideGetPayload<S extends boolean | null | undefined | AssetShareHideDefaultArgs> = $Result.GetResult<Prisma.$AssetShareHidePayload, S>
+
+  type AssetShareHideCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<AssetShareHideFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: AssetShareHideCountAggregateInputType | true
+    }
+
+  export interface AssetShareHideDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AssetShareHide'], meta: { name: 'AssetShareHide' } }
+    /**
+     * Find zero or one AssetShareHide that matches the filter.
+     * @param {AssetShareHideFindUniqueArgs} args - Arguments to find a AssetShareHide
+     * @example
+     * // Get one AssetShareHide
+     * const assetShareHide = await prisma.assetShareHide.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AssetShareHideFindUniqueArgs>(args: SelectSubset<T, AssetShareHideFindUniqueArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one AssetShareHide that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {AssetShareHideFindUniqueOrThrowArgs} args - Arguments to find a AssetShareHide
+     * @example
+     * // Get one AssetShareHide
+     * const assetShareHide = await prisma.assetShareHide.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AssetShareHideFindUniqueOrThrowArgs>(args: SelectSubset<T, AssetShareHideFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first AssetShareHide that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideFindFirstArgs} args - Arguments to find a AssetShareHide
+     * @example
+     * // Get one AssetShareHide
+     * const assetShareHide = await prisma.assetShareHide.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AssetShareHideFindFirstArgs>(args?: SelectSubset<T, AssetShareHideFindFirstArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first AssetShareHide that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideFindFirstOrThrowArgs} args - Arguments to find a AssetShareHide
+     * @example
+     * // Get one AssetShareHide
+     * const assetShareHide = await prisma.assetShareHide.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AssetShareHideFindFirstOrThrowArgs>(args?: SelectSubset<T, AssetShareHideFindFirstOrThrowArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more AssetShareHides that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AssetShareHides
+     * const assetShareHides = await prisma.assetShareHide.findMany()
+     * 
+     * // Get first 10 AssetShareHides
+     * const assetShareHides = await prisma.assetShareHide.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const assetShareHideWithIdOnly = await prisma.assetShareHide.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AssetShareHideFindManyArgs>(args?: SelectSubset<T, AssetShareHideFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a AssetShareHide.
+     * @param {AssetShareHideCreateArgs} args - Arguments to create a AssetShareHide.
+     * @example
+     * // Create one AssetShareHide
+     * const AssetShareHide = await prisma.assetShareHide.create({
+     *   data: {
+     *     // ... data to create a AssetShareHide
+     *   }
+     * })
+     * 
+     */
+    create<T extends AssetShareHideCreateArgs>(args: SelectSubset<T, AssetShareHideCreateArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many AssetShareHides.
+     * @param {AssetShareHideCreateManyArgs} args - Arguments to create many AssetShareHides.
+     * @example
+     * // Create many AssetShareHides
+     * const assetShareHide = await prisma.assetShareHide.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AssetShareHideCreateManyArgs>(args?: SelectSubset<T, AssetShareHideCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AssetShareHides and returns the data saved in the database.
+     * @param {AssetShareHideCreateManyAndReturnArgs} args - Arguments to create many AssetShareHides.
+     * @example
+     * // Create many AssetShareHides
+     * const assetShareHide = await prisma.assetShareHide.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AssetShareHides and only return the `id`
+     * const assetShareHideWithIdOnly = await prisma.assetShareHide.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AssetShareHideCreateManyAndReturnArgs>(args?: SelectSubset<T, AssetShareHideCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a AssetShareHide.
+     * @param {AssetShareHideDeleteArgs} args - Arguments to delete one AssetShareHide.
+     * @example
+     * // Delete one AssetShareHide
+     * const AssetShareHide = await prisma.assetShareHide.delete({
+     *   where: {
+     *     // ... filter to delete one AssetShareHide
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AssetShareHideDeleteArgs>(args: SelectSubset<T, AssetShareHideDeleteArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one AssetShareHide.
+     * @param {AssetShareHideUpdateArgs} args - Arguments to update one AssetShareHide.
+     * @example
+     * // Update one AssetShareHide
+     * const assetShareHide = await prisma.assetShareHide.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AssetShareHideUpdateArgs>(args: SelectSubset<T, AssetShareHideUpdateArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more AssetShareHides.
+     * @param {AssetShareHideDeleteManyArgs} args - Arguments to filter AssetShareHides to delete.
+     * @example
+     * // Delete a few AssetShareHides
+     * const { count } = await prisma.assetShareHide.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AssetShareHideDeleteManyArgs>(args?: SelectSubset<T, AssetShareHideDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AssetShareHides.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AssetShareHides
+     * const assetShareHide = await prisma.assetShareHide.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AssetShareHideUpdateManyArgs>(args: SelectSubset<T, AssetShareHideUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one AssetShareHide.
+     * @param {AssetShareHideUpsertArgs} args - Arguments to update or create a AssetShareHide.
+     * @example
+     * // Update or create a AssetShareHide
+     * const assetShareHide = await prisma.assetShareHide.upsert({
+     *   create: {
+     *     // ... data to create a AssetShareHide
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AssetShareHide we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AssetShareHideUpsertArgs>(args: SelectSubset<T, AssetShareHideUpsertArgs<ExtArgs>>): Prisma__AssetShareHideClient<$Result.GetResult<Prisma.$AssetShareHidePayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of AssetShareHides.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideCountArgs} args - Arguments to filter AssetShareHides to count.
+     * @example
+     * // Count the number of AssetShareHides
+     * const count = await prisma.assetShareHide.count({
+     *   where: {
+     *     // ... the filter for the AssetShareHides we want to count
+     *   }
+     * })
+    **/
+    count<T extends AssetShareHideCountArgs>(
+      args?: Subset<T, AssetShareHideCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AssetShareHideCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AssetShareHide.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AssetShareHideAggregateArgs>(args: Subset<T, AssetShareHideAggregateArgs>): Prisma.PrismaPromise<GetAssetShareHideAggregateType<T>>
+
+    /**
+     * Group by AssetShareHide.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AssetShareHideGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AssetShareHideGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AssetShareHideGroupByArgs['orderBy'] }
+        : { orderBy?: AssetShareHideGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AssetShareHideGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAssetShareHideGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AssetShareHide model
+   */
+  readonly fields: AssetShareHideFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AssetShareHide.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AssetShareHideClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    share<T extends AssetShareDefaultArgs<ExtArgs> = {}>(args?: Subset<T, AssetShareDefaultArgs<ExtArgs>>): Prisma__AssetShareClient<$Result.GetResult<Prisma.$AssetSharePayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AssetShareHide model
+   */ 
+  interface AssetShareHideFieldRefs {
+    readonly id: FieldRef<"AssetShareHide", 'String'>
+    readonly shareId: FieldRef<"AssetShareHide", 'String'>
+    readonly userId: FieldRef<"AssetShareHide", 'String'>
+    readonly hiddenAt: FieldRef<"AssetShareHide", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AssetShareHide findUnique
+   */
+  export type AssetShareHideFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShareHide to fetch.
+     */
+    where: AssetShareHideWhereUniqueInput
+  }
+
+  /**
+   * AssetShareHide findUniqueOrThrow
+   */
+  export type AssetShareHideFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShareHide to fetch.
+     */
+    where: AssetShareHideWhereUniqueInput
+  }
+
+  /**
+   * AssetShareHide findFirst
+   */
+  export type AssetShareHideFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShareHide to fetch.
+     */
+    where?: AssetShareHideWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShareHides to fetch.
+     */
+    orderBy?: AssetShareHideOrderByWithRelationInput | AssetShareHideOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AssetShareHides.
+     */
+    cursor?: AssetShareHideWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShareHides from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShareHides.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AssetShareHides.
+     */
+    distinct?: AssetShareHideScalarFieldEnum | AssetShareHideScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShareHide findFirstOrThrow
+   */
+  export type AssetShareHideFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShareHide to fetch.
+     */
+    where?: AssetShareHideWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShareHides to fetch.
+     */
+    orderBy?: AssetShareHideOrderByWithRelationInput | AssetShareHideOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AssetShareHides.
+     */
+    cursor?: AssetShareHideWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShareHides from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShareHides.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AssetShareHides.
+     */
+    distinct?: AssetShareHideScalarFieldEnum | AssetShareHideScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShareHide findMany
+   */
+  export type AssetShareHideFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * Filter, which AssetShareHides to fetch.
+     */
+    where?: AssetShareHideWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AssetShareHides to fetch.
+     */
+    orderBy?: AssetShareHideOrderByWithRelationInput | AssetShareHideOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AssetShareHides.
+     */
+    cursor?: AssetShareHideWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AssetShareHides from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AssetShareHides.
+     */
+    skip?: number
+    distinct?: AssetShareHideScalarFieldEnum | AssetShareHideScalarFieldEnum[]
+  }
+
+  /**
+   * AssetShareHide create
+   */
+  export type AssetShareHideCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * The data needed to create a AssetShareHide.
+     */
+    data: XOR<AssetShareHideCreateInput, AssetShareHideUncheckedCreateInput>
+  }
+
+  /**
+   * AssetShareHide createMany
+   */
+  export type AssetShareHideCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AssetShareHides.
+     */
+    data: AssetShareHideCreateManyInput | AssetShareHideCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AssetShareHide createManyAndReturn
+   */
+  export type AssetShareHideCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many AssetShareHides.
+     */
+    data: AssetShareHideCreateManyInput | AssetShareHideCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * AssetShareHide update
+   */
+  export type AssetShareHideUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * The data needed to update a AssetShareHide.
+     */
+    data: XOR<AssetShareHideUpdateInput, AssetShareHideUncheckedUpdateInput>
+    /**
+     * Choose, which AssetShareHide to update.
+     */
+    where: AssetShareHideWhereUniqueInput
+  }
+
+  /**
+   * AssetShareHide updateMany
+   */
+  export type AssetShareHideUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AssetShareHides.
+     */
+    data: XOR<AssetShareHideUpdateManyMutationInput, AssetShareHideUncheckedUpdateManyInput>
+    /**
+     * Filter which AssetShareHides to update
+     */
+    where?: AssetShareHideWhereInput
+  }
+
+  /**
+   * AssetShareHide upsert
+   */
+  export type AssetShareHideUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * The filter to search for the AssetShareHide to update in case it exists.
+     */
+    where: AssetShareHideWhereUniqueInput
+    /**
+     * In case the AssetShareHide found by the `where` argument doesn't exist, create a new AssetShareHide with this data.
+     */
+    create: XOR<AssetShareHideCreateInput, AssetShareHideUncheckedCreateInput>
+    /**
+     * In case the AssetShareHide was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AssetShareHideUpdateInput, AssetShareHideUncheckedUpdateInput>
+  }
+
+  /**
+   * AssetShareHide delete
+   */
+  export type AssetShareHideDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
+    /**
+     * Filter which AssetShareHide to delete.
+     */
+    where: AssetShareHideWhereUniqueInput
+  }
+
+  /**
+   * AssetShareHide deleteMany
+   */
+  export type AssetShareHideDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AssetShareHides to delete
+     */
+    where?: AssetShareHideWhereInput
+  }
+
+  /**
+   * AssetShareHide without action
+   */
+  export type AssetShareHideDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetShareHide
+     */
+    select?: AssetShareHideSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetShareHideInclude<ExtArgs> | null
   }
 
 
@@ -19916,6 +23491,7 @@ export namespace Prisma {
     agentReviewedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
+    flowTicketId: string | null
   }
 
   export type WithdrawalMaxAggregateOutputType = {
@@ -19932,6 +23508,7 @@ export namespace Prisma {
     agentReviewedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
+    flowTicketId: string | null
   }
 
   export type WithdrawalCountAggregateOutputType = {
@@ -19948,6 +23525,7 @@ export namespace Prisma {
     agentReviewedAt: number
     createdAt: number
     updatedAt: number
+    flowTicketId: number
     _all: number
   }
 
@@ -19974,6 +23552,7 @@ export namespace Prisma {
     agentReviewedAt?: true
     createdAt?: true
     updatedAt?: true
+    flowTicketId?: true
   }
 
   export type WithdrawalMaxAggregateInputType = {
@@ -19990,6 +23569,7 @@ export namespace Prisma {
     agentReviewedAt?: true
     createdAt?: true
     updatedAt?: true
+    flowTicketId?: true
   }
 
   export type WithdrawalCountAggregateInputType = {
@@ -20006,6 +23586,7 @@ export namespace Prisma {
     agentReviewedAt?: true
     createdAt?: true
     updatedAt?: true
+    flowTicketId?: true
     _all?: true
   }
 
@@ -20109,6 +23690,7 @@ export namespace Prisma {
     agentReviewedAt: Date | null
     createdAt: Date
     updatedAt: Date
+    flowTicketId: string | null
     _count: WithdrawalCountAggregateOutputType | null
     _avg: WithdrawalAvgAggregateOutputType | null
     _sum: WithdrawalSumAggregateOutputType | null
@@ -20144,6 +23726,7 @@ export namespace Prisma {
     agentReviewedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    flowTicketId?: boolean
     provider?: boolean | Withdrawal$providerArgs<ExtArgs>
   }, ExtArgs["result"]["withdrawal"]>
 
@@ -20161,6 +23744,7 @@ export namespace Prisma {
     agentReviewedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    flowTicketId?: boolean
     provider?: boolean | Withdrawal$providerArgs<ExtArgs>
   }, ExtArgs["result"]["withdrawal"]>
 
@@ -20178,6 +23762,7 @@ export namespace Prisma {
     agentReviewedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    flowTicketId?: boolean
   }
 
   export type WithdrawalInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -20206,6 +23791,7 @@ export namespace Prisma {
       agentReviewedAt: Date | null
       createdAt: Date
       updatedAt: Date
+      flowTicketId: string | null
     }, ExtArgs["result"]["withdrawal"]>
     composites: {}
   }
@@ -20613,6 +24199,7 @@ export namespace Prisma {
     readonly agentReviewedAt: FieldRef<"Withdrawal", 'DateTime'>
     readonly createdAt: FieldRef<"Withdrawal", 'DateTime'>
     readonly updatedAt: FieldRef<"Withdrawal", 'DateTime'>
+    readonly flowTicketId: FieldRef<"Withdrawal", 'String'>
   }
     
 
@@ -26246,6 +29833,7 @@ export namespace Prisma {
     settleError: string | null
     settledAt: Date | null
     stageEnteredAt: Date | null
+    flowTicketId: string | null
     createdAt: Date | null
     updatedAt: Date | null
     applicantRoleAtSubmission: string | null
@@ -26280,6 +29868,7 @@ export namespace Prisma {
     settleError: string | null
     settledAt: Date | null
     stageEnteredAt: Date | null
+    flowTicketId: string | null
     createdAt: Date | null
     updatedAt: Date | null
     applicantRoleAtSubmission: string | null
@@ -26317,6 +29906,7 @@ export namespace Prisma {
     settleError: number
     settledAt: number
     stageEnteredAt: number
+    flowTicketId: number
     createdAt: number
     updatedAt: number
     applicantRoleAtSubmission: number
@@ -26353,6 +29943,7 @@ export namespace Prisma {
     settleError?: true
     settledAt?: true
     stageEnteredAt?: true
+    flowTicketId?: true
     createdAt?: true
     updatedAt?: true
     applicantRoleAtSubmission?: true
@@ -26387,6 +29978,7 @@ export namespace Prisma {
     settleError?: true
     settledAt?: true
     stageEnteredAt?: true
+    flowTicketId?: true
     createdAt?: true
     updatedAt?: true
     applicantRoleAtSubmission?: true
@@ -26424,6 +30016,7 @@ export namespace Prisma {
     settleError?: true
     settledAt?: true
     stageEnteredAt?: true
+    flowTicketId?: true
     createdAt?: true
     updatedAt?: true
     applicantRoleAtSubmission?: true
@@ -26534,6 +30127,7 @@ export namespace Prisma {
     settleError: string | null
     settledAt: Date | null
     stageEnteredAt: Date | null
+    flowTicketId: string | null
     createdAt: Date
     updatedAt: Date
     applicantRoleAtSubmission: string | null
@@ -26588,6 +30182,7 @@ export namespace Prisma {
     settleError?: boolean
     settledAt?: boolean
     stageEnteredAt?: boolean
+    flowTicketId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     applicantRoleAtSubmission?: boolean
@@ -26629,6 +30224,7 @@ export namespace Prisma {
     settleError?: boolean
     settledAt?: boolean
     stageEnteredAt?: boolean
+    flowTicketId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     applicantRoleAtSubmission?: boolean
@@ -26667,6 +30263,7 @@ export namespace Prisma {
     settleError?: boolean
     settledAt?: boolean
     stageEnteredAt?: boolean
+    flowTicketId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     applicantRoleAtSubmission?: boolean
@@ -26721,6 +30318,7 @@ export namespace Prisma {
       settleError: string | null
       settledAt: Date | null
       stageEnteredAt: Date | null
+      flowTicketId: string | null
       createdAt: Date
       updatedAt: Date
       applicantRoleAtSubmission: string | null
@@ -27151,6 +30749,7 @@ export namespace Prisma {
     readonly settleError: FieldRef<"QualificationApplication", 'String'>
     readonly settledAt: FieldRef<"QualificationApplication", 'DateTime'>
     readonly stageEnteredAt: FieldRef<"QualificationApplication", 'DateTime'>
+    readonly flowTicketId: FieldRef<"QualificationApplication", 'String'>
     readonly createdAt: FieldRef<"QualificationApplication", 'DateTime'>
     readonly updatedAt: FieldRef<"QualificationApplication", 'DateTime'>
     readonly applicantRoleAtSubmission: FieldRef<"QualificationApplication", 'String'>
@@ -29530,6 +33129,7 @@ export namespace Prisma {
     ownerAgentId: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    flowTicketId: string | null
   }
 
   export type RecruitLeadMaxAggregateOutputType = {
@@ -29543,6 +33143,7 @@ export namespace Prisma {
     ownerAgentId: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    flowTicketId: string | null
   }
 
   export type RecruitLeadCountAggregateOutputType = {
@@ -29556,6 +33157,7 @@ export namespace Prisma {
     ownerAgentId: number
     createdAt: number
     updatedAt: number
+    flowTicketId: number
     _all: number
   }
 
@@ -29571,6 +33173,7 @@ export namespace Prisma {
     ownerAgentId?: true
     createdAt?: true
     updatedAt?: true
+    flowTicketId?: true
   }
 
   export type RecruitLeadMaxAggregateInputType = {
@@ -29584,6 +33187,7 @@ export namespace Prisma {
     ownerAgentId?: true
     createdAt?: true
     updatedAt?: true
+    flowTicketId?: true
   }
 
   export type RecruitLeadCountAggregateInputType = {
@@ -29597,6 +33201,7 @@ export namespace Prisma {
     ownerAgentId?: true
     createdAt?: true
     updatedAt?: true
+    flowTicketId?: true
     _all?: true
   }
 
@@ -29683,6 +33288,7 @@ export namespace Prisma {
     ownerAgentId: string | null
     createdAt: Date
     updatedAt: Date
+    flowTicketId: string | null
     _count: RecruitLeadCountAggregateOutputType | null
     _min: RecruitLeadMinAggregateOutputType | null
     _max: RecruitLeadMaxAggregateOutputType | null
@@ -29713,6 +33319,7 @@ export namespace Prisma {
     ownerAgentId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    flowTicketId?: boolean
   }, ExtArgs["result"]["recruitLead"]>
 
   export type RecruitLeadSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -29726,6 +33333,7 @@ export namespace Prisma {
     ownerAgentId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    flowTicketId?: boolean
   }, ExtArgs["result"]["recruitLead"]>
 
   export type RecruitLeadSelectScalar = {
@@ -29739,6 +33347,7 @@ export namespace Prisma {
     ownerAgentId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    flowTicketId?: boolean
   }
 
 
@@ -29756,6 +33365,7 @@ export namespace Prisma {
       ownerAgentId: string | null
       createdAt: Date
       updatedAt: Date
+      flowTicketId: string | null
     }, ExtArgs["result"]["recruitLead"]>
     composites: {}
   }
@@ -30159,6 +33769,7 @@ export namespace Prisma {
     readonly ownerAgentId: FieldRef<"RecruitLead", 'String'>
     readonly createdAt: FieldRef<"RecruitLead", 'DateTime'>
     readonly updatedAt: FieldRef<"RecruitLead", 'DateTime'>
+    readonly flowTicketId: FieldRef<"RecruitLead", 'String'>
   }
     
 
@@ -38610,6 +42221,7 @@ export namespace Prisma {
     createdAt: Date | null
     updatedAt: Date | null
     applicantRoleAtSubmission: string | null
+    flowTicketId: string | null
   }
 
   export type TeamJoinApplicationMaxAggregateOutputType = {
@@ -38628,6 +42240,7 @@ export namespace Prisma {
     createdAt: Date | null
     updatedAt: Date | null
     applicantRoleAtSubmission: string | null
+    flowTicketId: string | null
   }
 
   export type TeamJoinApplicationCountAggregateOutputType = {
@@ -38646,6 +42259,7 @@ export namespace Prisma {
     createdAt: number
     updatedAt: number
     applicantRoleAtSubmission: number
+    flowTicketId: number
     _all: number
   }
 
@@ -38666,6 +42280,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     applicantRoleAtSubmission?: true
+    flowTicketId?: true
   }
 
   export type TeamJoinApplicationMaxAggregateInputType = {
@@ -38684,6 +42299,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     applicantRoleAtSubmission?: true
+    flowTicketId?: true
   }
 
   export type TeamJoinApplicationCountAggregateInputType = {
@@ -38702,6 +42318,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     applicantRoleAtSubmission?: true
+    flowTicketId?: true
     _all?: true
   }
 
@@ -38793,6 +42410,7 @@ export namespace Prisma {
     createdAt: Date
     updatedAt: Date
     applicantRoleAtSubmission: string | null
+    flowTicketId: string | null
     _count: TeamJoinApplicationCountAggregateOutputType | null
     _min: TeamJoinApplicationMinAggregateOutputType | null
     _max: TeamJoinApplicationMaxAggregateOutputType | null
@@ -38828,7 +42446,10 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     applicantRoleAtSubmission?: boolean
+    flowTicketId?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
+    transitions?: boolean | TeamJoinApplication$transitionsArgs<ExtArgs>
+    _count?: boolean | TeamJoinApplicationCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["teamJoinApplication"]>
 
   export type TeamJoinApplicationSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -38847,6 +42468,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     applicantRoleAtSubmission?: boolean
+    flowTicketId?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["teamJoinApplication"]>
 
@@ -38866,10 +42488,13 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     applicantRoleAtSubmission?: boolean
+    flowTicketId?: boolean
   }
 
   export type TeamJoinApplicationInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
+    transitions?: boolean | TeamJoinApplication$transitionsArgs<ExtArgs>
+    _count?: boolean | TeamJoinApplicationCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type TeamJoinApplicationIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -38879,6 +42504,7 @@ export namespace Prisma {
     name: "TeamJoinApplication"
     objects: {
       user: Prisma.$UserPayload<ExtArgs>
+      transitions: Prisma.$TeamJoinTransitionPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -38896,6 +42522,7 @@ export namespace Prisma {
       createdAt: Date
       updatedAt: Date
       applicantRoleAtSubmission: string | null
+      flowTicketId: string | null
     }, ExtArgs["result"]["teamJoinApplication"]>
     composites: {}
   }
@@ -39261,6 +42888,7 @@ export namespace Prisma {
   export interface Prisma__TeamJoinApplicationClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    transitions<T extends TeamJoinApplication$transitionsArgs<ExtArgs> = {}>(args?: Subset<T, TeamJoinApplication$transitionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "findMany"> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -39305,6 +42933,7 @@ export namespace Prisma {
     readonly createdAt: FieldRef<"TeamJoinApplication", 'DateTime'>
     readonly updatedAt: FieldRef<"TeamJoinApplication", 'DateTime'>
     readonly applicantRoleAtSubmission: FieldRef<"TeamJoinApplication", 'String'>
+    readonly flowTicketId: FieldRef<"TeamJoinApplication", 'String'>
   }
     
 
@@ -39623,6 +43252,26 @@ export namespace Prisma {
   }
 
   /**
+   * TeamJoinApplication.transitions
+   */
+  export type TeamJoinApplication$transitionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    where?: TeamJoinTransitionWhereInput
+    orderBy?: TeamJoinTransitionOrderByWithRelationInput | TeamJoinTransitionOrderByWithRelationInput[]
+    cursor?: TeamJoinTransitionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: TeamJoinTransitionScalarFieldEnum | TeamJoinTransitionScalarFieldEnum[]
+  }
+
+  /**
    * TeamJoinApplication without action
    */
   export type TeamJoinApplicationDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -39634,6 +43283,1019 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: TeamJoinApplicationInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model TeamJoinTransition
+   */
+
+  export type AggregateTeamJoinTransition = {
+    _count: TeamJoinTransitionCountAggregateOutputType | null
+    _min: TeamJoinTransitionMinAggregateOutputType | null
+    _max: TeamJoinTransitionMaxAggregateOutputType | null
+  }
+
+  export type TeamJoinTransitionMinAggregateOutputType = {
+    id: string | null
+    applicationId: string | null
+    fromStatus: string | null
+    toStatus: string | null
+    action: string | null
+    actorId: string | null
+    actorRole: string | null
+    actorName: string | null
+    reason: string | null
+    idempotencyKey: string | null
+    createdAt: Date | null
+  }
+
+  export type TeamJoinTransitionMaxAggregateOutputType = {
+    id: string | null
+    applicationId: string | null
+    fromStatus: string | null
+    toStatus: string | null
+    action: string | null
+    actorId: string | null
+    actorRole: string | null
+    actorName: string | null
+    reason: string | null
+    idempotencyKey: string | null
+    createdAt: Date | null
+  }
+
+  export type TeamJoinTransitionCountAggregateOutputType = {
+    id: number
+    applicationId: number
+    fromStatus: number
+    toStatus: number
+    action: number
+    actorId: number
+    actorRole: number
+    actorName: number
+    reason: number
+    snapshot: number
+    idempotencyKey: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type TeamJoinTransitionMinAggregateInputType = {
+    id?: true
+    applicationId?: true
+    fromStatus?: true
+    toStatus?: true
+    action?: true
+    actorId?: true
+    actorRole?: true
+    actorName?: true
+    reason?: true
+    idempotencyKey?: true
+    createdAt?: true
+  }
+
+  export type TeamJoinTransitionMaxAggregateInputType = {
+    id?: true
+    applicationId?: true
+    fromStatus?: true
+    toStatus?: true
+    action?: true
+    actorId?: true
+    actorRole?: true
+    actorName?: true
+    reason?: true
+    idempotencyKey?: true
+    createdAt?: true
+  }
+
+  export type TeamJoinTransitionCountAggregateInputType = {
+    id?: true
+    applicationId?: true
+    fromStatus?: true
+    toStatus?: true
+    action?: true
+    actorId?: true
+    actorRole?: true
+    actorName?: true
+    reason?: true
+    snapshot?: true
+    idempotencyKey?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type TeamJoinTransitionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which TeamJoinTransition to aggregate.
+     */
+    where?: TeamJoinTransitionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of TeamJoinTransitions to fetch.
+     */
+    orderBy?: TeamJoinTransitionOrderByWithRelationInput | TeamJoinTransitionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: TeamJoinTransitionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` TeamJoinTransitions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` TeamJoinTransitions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned TeamJoinTransitions
+    **/
+    _count?: true | TeamJoinTransitionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: TeamJoinTransitionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: TeamJoinTransitionMaxAggregateInputType
+  }
+
+  export type GetTeamJoinTransitionAggregateType<T extends TeamJoinTransitionAggregateArgs> = {
+        [P in keyof T & keyof AggregateTeamJoinTransition]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateTeamJoinTransition[P]>
+      : GetScalarType<T[P], AggregateTeamJoinTransition[P]>
+  }
+
+
+
+
+  export type TeamJoinTransitionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: TeamJoinTransitionWhereInput
+    orderBy?: TeamJoinTransitionOrderByWithAggregationInput | TeamJoinTransitionOrderByWithAggregationInput[]
+    by: TeamJoinTransitionScalarFieldEnum[] | TeamJoinTransitionScalarFieldEnum
+    having?: TeamJoinTransitionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: TeamJoinTransitionCountAggregateInputType | true
+    _min?: TeamJoinTransitionMinAggregateInputType
+    _max?: TeamJoinTransitionMaxAggregateInputType
+  }
+
+  export type TeamJoinTransitionGroupByOutputType = {
+    id: string
+    applicationId: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName: string | null
+    reason: string | null
+    snapshot: JsonValue | null
+    idempotencyKey: string | null
+    createdAt: Date
+    _count: TeamJoinTransitionCountAggregateOutputType | null
+    _min: TeamJoinTransitionMinAggregateOutputType | null
+    _max: TeamJoinTransitionMaxAggregateOutputType | null
+  }
+
+  type GetTeamJoinTransitionGroupByPayload<T extends TeamJoinTransitionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<TeamJoinTransitionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof TeamJoinTransitionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], TeamJoinTransitionGroupByOutputType[P]>
+            : GetScalarType<T[P], TeamJoinTransitionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type TeamJoinTransitionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    applicationId?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    action?: boolean
+    actorId?: boolean
+    actorRole?: boolean
+    actorName?: boolean
+    reason?: boolean
+    snapshot?: boolean
+    idempotencyKey?: boolean
+    createdAt?: boolean
+    application?: boolean | TeamJoinApplicationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["teamJoinTransition"]>
+
+  export type TeamJoinTransitionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    applicationId?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    action?: boolean
+    actorId?: boolean
+    actorRole?: boolean
+    actorName?: boolean
+    reason?: boolean
+    snapshot?: boolean
+    idempotencyKey?: boolean
+    createdAt?: boolean
+    application?: boolean | TeamJoinApplicationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["teamJoinTransition"]>
+
+  export type TeamJoinTransitionSelectScalar = {
+    id?: boolean
+    applicationId?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    action?: boolean
+    actorId?: boolean
+    actorRole?: boolean
+    actorName?: boolean
+    reason?: boolean
+    snapshot?: boolean
+    idempotencyKey?: boolean
+    createdAt?: boolean
+  }
+
+  export type TeamJoinTransitionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    application?: boolean | TeamJoinApplicationDefaultArgs<ExtArgs>
+  }
+  export type TeamJoinTransitionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    application?: boolean | TeamJoinApplicationDefaultArgs<ExtArgs>
+  }
+
+  export type $TeamJoinTransitionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "TeamJoinTransition"
+    objects: {
+      application: Prisma.$TeamJoinApplicationPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      applicationId: string
+      fromStatus: string
+      toStatus: string
+      action: string
+      actorId: string
+      actorRole: string
+      actorName: string | null
+      reason: string | null
+      snapshot: Prisma.JsonValue | null
+      idempotencyKey: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["teamJoinTransition"]>
+    composites: {}
+  }
+
+  type TeamJoinTransitionGetPayload<S extends boolean | null | undefined | TeamJoinTransitionDefaultArgs> = $Result.GetResult<Prisma.$TeamJoinTransitionPayload, S>
+
+  type TeamJoinTransitionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<TeamJoinTransitionFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: TeamJoinTransitionCountAggregateInputType | true
+    }
+
+  export interface TeamJoinTransitionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['TeamJoinTransition'], meta: { name: 'TeamJoinTransition' } }
+    /**
+     * Find zero or one TeamJoinTransition that matches the filter.
+     * @param {TeamJoinTransitionFindUniqueArgs} args - Arguments to find a TeamJoinTransition
+     * @example
+     * // Get one TeamJoinTransition
+     * const teamJoinTransition = await prisma.teamJoinTransition.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends TeamJoinTransitionFindUniqueArgs>(args: SelectSubset<T, TeamJoinTransitionFindUniqueArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one TeamJoinTransition that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {TeamJoinTransitionFindUniqueOrThrowArgs} args - Arguments to find a TeamJoinTransition
+     * @example
+     * // Get one TeamJoinTransition
+     * const teamJoinTransition = await prisma.teamJoinTransition.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends TeamJoinTransitionFindUniqueOrThrowArgs>(args: SelectSubset<T, TeamJoinTransitionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first TeamJoinTransition that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionFindFirstArgs} args - Arguments to find a TeamJoinTransition
+     * @example
+     * // Get one TeamJoinTransition
+     * const teamJoinTransition = await prisma.teamJoinTransition.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends TeamJoinTransitionFindFirstArgs>(args?: SelectSubset<T, TeamJoinTransitionFindFirstArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first TeamJoinTransition that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionFindFirstOrThrowArgs} args - Arguments to find a TeamJoinTransition
+     * @example
+     * // Get one TeamJoinTransition
+     * const teamJoinTransition = await prisma.teamJoinTransition.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends TeamJoinTransitionFindFirstOrThrowArgs>(args?: SelectSubset<T, TeamJoinTransitionFindFirstOrThrowArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more TeamJoinTransitions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all TeamJoinTransitions
+     * const teamJoinTransitions = await prisma.teamJoinTransition.findMany()
+     * 
+     * // Get first 10 TeamJoinTransitions
+     * const teamJoinTransitions = await prisma.teamJoinTransition.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const teamJoinTransitionWithIdOnly = await prisma.teamJoinTransition.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends TeamJoinTransitionFindManyArgs>(args?: SelectSubset<T, TeamJoinTransitionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a TeamJoinTransition.
+     * @param {TeamJoinTransitionCreateArgs} args - Arguments to create a TeamJoinTransition.
+     * @example
+     * // Create one TeamJoinTransition
+     * const TeamJoinTransition = await prisma.teamJoinTransition.create({
+     *   data: {
+     *     // ... data to create a TeamJoinTransition
+     *   }
+     * })
+     * 
+     */
+    create<T extends TeamJoinTransitionCreateArgs>(args: SelectSubset<T, TeamJoinTransitionCreateArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many TeamJoinTransitions.
+     * @param {TeamJoinTransitionCreateManyArgs} args - Arguments to create many TeamJoinTransitions.
+     * @example
+     * // Create many TeamJoinTransitions
+     * const teamJoinTransition = await prisma.teamJoinTransition.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends TeamJoinTransitionCreateManyArgs>(args?: SelectSubset<T, TeamJoinTransitionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many TeamJoinTransitions and returns the data saved in the database.
+     * @param {TeamJoinTransitionCreateManyAndReturnArgs} args - Arguments to create many TeamJoinTransitions.
+     * @example
+     * // Create many TeamJoinTransitions
+     * const teamJoinTransition = await prisma.teamJoinTransition.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many TeamJoinTransitions and only return the `id`
+     * const teamJoinTransitionWithIdOnly = await prisma.teamJoinTransition.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends TeamJoinTransitionCreateManyAndReturnArgs>(args?: SelectSubset<T, TeamJoinTransitionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a TeamJoinTransition.
+     * @param {TeamJoinTransitionDeleteArgs} args - Arguments to delete one TeamJoinTransition.
+     * @example
+     * // Delete one TeamJoinTransition
+     * const TeamJoinTransition = await prisma.teamJoinTransition.delete({
+     *   where: {
+     *     // ... filter to delete one TeamJoinTransition
+     *   }
+     * })
+     * 
+     */
+    delete<T extends TeamJoinTransitionDeleteArgs>(args: SelectSubset<T, TeamJoinTransitionDeleteArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one TeamJoinTransition.
+     * @param {TeamJoinTransitionUpdateArgs} args - Arguments to update one TeamJoinTransition.
+     * @example
+     * // Update one TeamJoinTransition
+     * const teamJoinTransition = await prisma.teamJoinTransition.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends TeamJoinTransitionUpdateArgs>(args: SelectSubset<T, TeamJoinTransitionUpdateArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more TeamJoinTransitions.
+     * @param {TeamJoinTransitionDeleteManyArgs} args - Arguments to filter TeamJoinTransitions to delete.
+     * @example
+     * // Delete a few TeamJoinTransitions
+     * const { count } = await prisma.teamJoinTransition.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends TeamJoinTransitionDeleteManyArgs>(args?: SelectSubset<T, TeamJoinTransitionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more TeamJoinTransitions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many TeamJoinTransitions
+     * const teamJoinTransition = await prisma.teamJoinTransition.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends TeamJoinTransitionUpdateManyArgs>(args: SelectSubset<T, TeamJoinTransitionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one TeamJoinTransition.
+     * @param {TeamJoinTransitionUpsertArgs} args - Arguments to update or create a TeamJoinTransition.
+     * @example
+     * // Update or create a TeamJoinTransition
+     * const teamJoinTransition = await prisma.teamJoinTransition.upsert({
+     *   create: {
+     *     // ... data to create a TeamJoinTransition
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the TeamJoinTransition we want to update
+     *   }
+     * })
+     */
+    upsert<T extends TeamJoinTransitionUpsertArgs>(args: SelectSubset<T, TeamJoinTransitionUpsertArgs<ExtArgs>>): Prisma__TeamJoinTransitionClient<$Result.GetResult<Prisma.$TeamJoinTransitionPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of TeamJoinTransitions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionCountArgs} args - Arguments to filter TeamJoinTransitions to count.
+     * @example
+     * // Count the number of TeamJoinTransitions
+     * const count = await prisma.teamJoinTransition.count({
+     *   where: {
+     *     // ... the filter for the TeamJoinTransitions we want to count
+     *   }
+     * })
+    **/
+    count<T extends TeamJoinTransitionCountArgs>(
+      args?: Subset<T, TeamJoinTransitionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], TeamJoinTransitionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a TeamJoinTransition.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends TeamJoinTransitionAggregateArgs>(args: Subset<T, TeamJoinTransitionAggregateArgs>): Prisma.PrismaPromise<GetTeamJoinTransitionAggregateType<T>>
+
+    /**
+     * Group by TeamJoinTransition.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {TeamJoinTransitionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends TeamJoinTransitionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: TeamJoinTransitionGroupByArgs['orderBy'] }
+        : { orderBy?: TeamJoinTransitionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, TeamJoinTransitionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetTeamJoinTransitionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the TeamJoinTransition model
+   */
+  readonly fields: TeamJoinTransitionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for TeamJoinTransition.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__TeamJoinTransitionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    application<T extends TeamJoinApplicationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, TeamJoinApplicationDefaultArgs<ExtArgs>>): Prisma__TeamJoinApplicationClient<$Result.GetResult<Prisma.$TeamJoinApplicationPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the TeamJoinTransition model
+   */ 
+  interface TeamJoinTransitionFieldRefs {
+    readonly id: FieldRef<"TeamJoinTransition", 'String'>
+    readonly applicationId: FieldRef<"TeamJoinTransition", 'String'>
+    readonly fromStatus: FieldRef<"TeamJoinTransition", 'String'>
+    readonly toStatus: FieldRef<"TeamJoinTransition", 'String'>
+    readonly action: FieldRef<"TeamJoinTransition", 'String'>
+    readonly actorId: FieldRef<"TeamJoinTransition", 'String'>
+    readonly actorRole: FieldRef<"TeamJoinTransition", 'String'>
+    readonly actorName: FieldRef<"TeamJoinTransition", 'String'>
+    readonly reason: FieldRef<"TeamJoinTransition", 'String'>
+    readonly snapshot: FieldRef<"TeamJoinTransition", 'Json'>
+    readonly idempotencyKey: FieldRef<"TeamJoinTransition", 'String'>
+    readonly createdAt: FieldRef<"TeamJoinTransition", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * TeamJoinTransition findUnique
+   */
+  export type TeamJoinTransitionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * Filter, which TeamJoinTransition to fetch.
+     */
+    where: TeamJoinTransitionWhereUniqueInput
+  }
+
+  /**
+   * TeamJoinTransition findUniqueOrThrow
+   */
+  export type TeamJoinTransitionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * Filter, which TeamJoinTransition to fetch.
+     */
+    where: TeamJoinTransitionWhereUniqueInput
+  }
+
+  /**
+   * TeamJoinTransition findFirst
+   */
+  export type TeamJoinTransitionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * Filter, which TeamJoinTransition to fetch.
+     */
+    where?: TeamJoinTransitionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of TeamJoinTransitions to fetch.
+     */
+    orderBy?: TeamJoinTransitionOrderByWithRelationInput | TeamJoinTransitionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for TeamJoinTransitions.
+     */
+    cursor?: TeamJoinTransitionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` TeamJoinTransitions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` TeamJoinTransitions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of TeamJoinTransitions.
+     */
+    distinct?: TeamJoinTransitionScalarFieldEnum | TeamJoinTransitionScalarFieldEnum[]
+  }
+
+  /**
+   * TeamJoinTransition findFirstOrThrow
+   */
+  export type TeamJoinTransitionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * Filter, which TeamJoinTransition to fetch.
+     */
+    where?: TeamJoinTransitionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of TeamJoinTransitions to fetch.
+     */
+    orderBy?: TeamJoinTransitionOrderByWithRelationInput | TeamJoinTransitionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for TeamJoinTransitions.
+     */
+    cursor?: TeamJoinTransitionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` TeamJoinTransitions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` TeamJoinTransitions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of TeamJoinTransitions.
+     */
+    distinct?: TeamJoinTransitionScalarFieldEnum | TeamJoinTransitionScalarFieldEnum[]
+  }
+
+  /**
+   * TeamJoinTransition findMany
+   */
+  export type TeamJoinTransitionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * Filter, which TeamJoinTransitions to fetch.
+     */
+    where?: TeamJoinTransitionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of TeamJoinTransitions to fetch.
+     */
+    orderBy?: TeamJoinTransitionOrderByWithRelationInput | TeamJoinTransitionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing TeamJoinTransitions.
+     */
+    cursor?: TeamJoinTransitionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` TeamJoinTransitions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` TeamJoinTransitions.
+     */
+    skip?: number
+    distinct?: TeamJoinTransitionScalarFieldEnum | TeamJoinTransitionScalarFieldEnum[]
+  }
+
+  /**
+   * TeamJoinTransition create
+   */
+  export type TeamJoinTransitionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a TeamJoinTransition.
+     */
+    data: XOR<TeamJoinTransitionCreateInput, TeamJoinTransitionUncheckedCreateInput>
+  }
+
+  /**
+   * TeamJoinTransition createMany
+   */
+  export type TeamJoinTransitionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many TeamJoinTransitions.
+     */
+    data: TeamJoinTransitionCreateManyInput | TeamJoinTransitionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * TeamJoinTransition createManyAndReturn
+   */
+  export type TeamJoinTransitionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many TeamJoinTransitions.
+     */
+    data: TeamJoinTransitionCreateManyInput | TeamJoinTransitionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * TeamJoinTransition update
+   */
+  export type TeamJoinTransitionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a TeamJoinTransition.
+     */
+    data: XOR<TeamJoinTransitionUpdateInput, TeamJoinTransitionUncheckedUpdateInput>
+    /**
+     * Choose, which TeamJoinTransition to update.
+     */
+    where: TeamJoinTransitionWhereUniqueInput
+  }
+
+  /**
+   * TeamJoinTransition updateMany
+   */
+  export type TeamJoinTransitionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update TeamJoinTransitions.
+     */
+    data: XOR<TeamJoinTransitionUpdateManyMutationInput, TeamJoinTransitionUncheckedUpdateManyInput>
+    /**
+     * Filter which TeamJoinTransitions to update
+     */
+    where?: TeamJoinTransitionWhereInput
+  }
+
+  /**
+   * TeamJoinTransition upsert
+   */
+  export type TeamJoinTransitionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the TeamJoinTransition to update in case it exists.
+     */
+    where: TeamJoinTransitionWhereUniqueInput
+    /**
+     * In case the TeamJoinTransition found by the `where` argument doesn't exist, create a new TeamJoinTransition with this data.
+     */
+    create: XOR<TeamJoinTransitionCreateInput, TeamJoinTransitionUncheckedCreateInput>
+    /**
+     * In case the TeamJoinTransition was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<TeamJoinTransitionUpdateInput, TeamJoinTransitionUncheckedUpdateInput>
+  }
+
+  /**
+   * TeamJoinTransition delete
+   */
+  export type TeamJoinTransitionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
+    /**
+     * Filter which TeamJoinTransition to delete.
+     */
+    where: TeamJoinTransitionWhereUniqueInput
+  }
+
+  /**
+   * TeamJoinTransition deleteMany
+   */
+  export type TeamJoinTransitionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which TeamJoinTransitions to delete
+     */
+    where?: TeamJoinTransitionWhereInput
+  }
+
+  /**
+   * TeamJoinTransition without action
+   */
+  export type TeamJoinTransitionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the TeamJoinTransition
+     */
+    select?: TeamJoinTransitionSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: TeamJoinTransitionInclude<ExtArgs> | null
   }
 
 
@@ -68059,6 +72721,7 @@ export namespace Prisma {
     defVersion: number | null
     version: number | null
     title: string | null
+    titleKey: string | null
     summary: string | null
     initiatorId: string | null
     initiatorRole: $Enums.Role | null
@@ -68086,6 +72749,7 @@ export namespace Prisma {
     defVersion: number | null
     version: number | null
     title: string | null
+    titleKey: string | null
     summary: string | null
     initiatorId: string | null
     initiatorRole: $Enums.Role | null
@@ -68113,6 +72777,8 @@ export namespace Prisma {
     defVersion: number
     version: number
     title: number
+    titleKey: number
+    titleParams: number
     summary: number
     initiatorId: number
     initiatorRole: number
@@ -68159,6 +72825,7 @@ export namespace Prisma {
     defVersion?: true
     version?: true
     title?: true
+    titleKey?: true
     summary?: true
     initiatorId?: true
     initiatorRole?: true
@@ -68186,6 +72853,7 @@ export namespace Prisma {
     defVersion?: true
     version?: true
     title?: true
+    titleKey?: true
     summary?: true
     initiatorId?: true
     initiatorRole?: true
@@ -68213,6 +72881,8 @@ export namespace Prisma {
     defVersion?: true
     version?: true
     title?: true
+    titleKey?: true
+    titleParams?: true
     summary?: true
     initiatorId?: true
     initiatorRole?: true
@@ -68328,6 +72998,8 @@ export namespace Prisma {
     defVersion: number
     version: number
     title: string
+    titleKey: string | null
+    titleParams: JsonValue | null
     summary: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -68375,6 +73047,8 @@ export namespace Prisma {
     defVersion?: boolean
     version?: boolean
     title?: boolean
+    titleKey?: boolean
+    titleParams?: boolean
     summary?: boolean
     initiatorId?: boolean
     initiatorRole?: boolean
@@ -68408,6 +73082,8 @@ export namespace Prisma {
     defVersion?: boolean
     version?: boolean
     title?: boolean
+    titleKey?: boolean
+    titleParams?: boolean
     summary?: boolean
     initiatorId?: boolean
     initiatorRole?: boolean
@@ -68436,6 +73112,8 @@ export namespace Prisma {
     defVersion?: boolean
     version?: boolean
     title?: boolean
+    titleKey?: boolean
+    titleParams?: boolean
     summary?: boolean
     initiatorId?: boolean
     initiatorRole?: boolean
@@ -68481,6 +73159,8 @@ export namespace Prisma {
       defVersion: number
       version: number
       title: string
+      titleKey: string | null
+      titleParams: Prisma.JsonValue | null
       summary: string | null
       initiatorId: string
       initiatorRole: $Enums.Role
@@ -68903,6 +73583,8 @@ export namespace Prisma {
     readonly defVersion: FieldRef<"FlowTicket", 'Int'>
     readonly version: FieldRef<"FlowTicket", 'Int'>
     readonly title: FieldRef<"FlowTicket", 'String'>
+    readonly titleKey: FieldRef<"FlowTicket", 'String'>
+    readonly titleParams: FieldRef<"FlowTicket", 'Json'>
     readonly summary: FieldRef<"FlowTicket", 'String'>
     readonly initiatorId: FieldRef<"FlowTicket", 'String'>
     readonly initiatorRole: FieldRef<"FlowTicket", 'Role'>
@@ -74643,10 +79325,40 @@ export namespace Prisma {
     gender: 'gender',
     contactAddress: 'contactAddress',
     birthday: 'birthday',
-    formalizedAt: 'formalizedAt'
+    formalizedAt: 'formalizedAt',
+    memberState: 'memberState',
+    memberStateUpdatedAt: 'memberStateUpdatedAt',
+    stateVersion: 'stateVersion',
+    registrationRole: 'registrationRole',
+    nation: 'nation',
+    idCardBirthDate: 'idCardBirthDate',
+    idCardAddress: 'idCardAddress',
+    idCardExpire: 'idCardExpire',
+    idCardLongTerm: 'idCardLongTerm',
+    identityMaterialVerified: 'identityMaterialVerified',
+    identityMaterialVerifiedAt: 'identityMaterialVerifiedAt',
+    identityMaterialCheckStatus: 'identityMaterialCheckStatus',
+    identityMaterialCheckMessage: 'identityMaterialCheckMessage'
   };
 
   export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
+
+
+  export const IdentityMaterialCheckScalarFieldEnum: {
+    id: 'id',
+    userId: 'userId',
+    frontKey: 'frontKey',
+    backKey: 'backKey',
+    result: 'result',
+    confidence: 'confidence',
+    simulated: 'simulated',
+    frontFields: 'frontFields',
+    backFields: 'backFields',
+    message: 'message',
+    createdAt: 'createdAt'
+  };
+
+  export type IdentityMaterialCheckScalarFieldEnum = (typeof IdentityMaterialCheckScalarFieldEnum)[keyof typeof IdentityMaterialCheckScalarFieldEnum]
 
 
   export const ProjectScalarFieldEnum: {
@@ -74763,6 +79475,29 @@ export namespace Prisma {
   export type AssetScalarFieldEnum = (typeof AssetScalarFieldEnum)[keyof typeof AssetScalarFieldEnum]
 
 
+  export const AssetShareScalarFieldEnum: {
+    id: 'id',
+    assetId: 'assetId',
+    targetType: 'targetType',
+    targetId: 'targetId',
+    ownerId: 'ownerId',
+    sharedAt: 'sharedAt',
+    revokedAt: 'revokedAt'
+  };
+
+  export type AssetShareScalarFieldEnum = (typeof AssetShareScalarFieldEnum)[keyof typeof AssetShareScalarFieldEnum]
+
+
+  export const AssetShareHideScalarFieldEnum: {
+    id: 'id',
+    shareId: 'shareId',
+    userId: 'userId',
+    hiddenAt: 'hiddenAt'
+  };
+
+  export type AssetShareHideScalarFieldEnum = (typeof AssetShareHideScalarFieldEnum)[keyof typeof AssetShareHideScalarFieldEnum]
+
+
   export const WorkImageRefScalarFieldEnum: {
     id: 'id',
     workId: 'workId',
@@ -74820,7 +79555,8 @@ export namespace Prisma {
     agentReviewedById: 'agentReviewedById',
     agentReviewedAt: 'agentReviewedAt',
     createdAt: 'createdAt',
-    updatedAt: 'updatedAt'
+    updatedAt: 'updatedAt',
+    flowTicketId: 'flowTicketId'
   };
 
   export type WithdrawalScalarFieldEnum = (typeof WithdrawalScalarFieldEnum)[keyof typeof WithdrawalScalarFieldEnum]
@@ -74946,6 +79682,7 @@ export namespace Prisma {
     settleError: 'settleError',
     settledAt: 'settledAt',
     stageEnteredAt: 'stageEnteredAt',
+    flowTicketId: 'flowTicketId',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',
     applicantRoleAtSubmission: 'applicantRoleAtSubmission',
@@ -74997,7 +79734,8 @@ export namespace Prisma {
     stage: 'stage',
     ownerAgentId: 'ownerAgentId',
     createdAt: 'createdAt',
-    updatedAt: 'updatedAt'
+    updatedAt: 'updatedAt',
+    flowTicketId: 'flowTicketId'
   };
 
   export type RecruitLeadScalarFieldEnum = (typeof RecruitLeadScalarFieldEnum)[keyof typeof RecruitLeadScalarFieldEnum]
@@ -75154,10 +79892,29 @@ export namespace Prisma {
     staffId: 'staffId',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',
-    applicantRoleAtSubmission: 'applicantRoleAtSubmission'
+    applicantRoleAtSubmission: 'applicantRoleAtSubmission',
+    flowTicketId: 'flowTicketId'
   };
 
   export type TeamJoinApplicationScalarFieldEnum = (typeof TeamJoinApplicationScalarFieldEnum)[keyof typeof TeamJoinApplicationScalarFieldEnum]
+
+
+  export const TeamJoinTransitionScalarFieldEnum: {
+    id: 'id',
+    applicationId: 'applicationId',
+    fromStatus: 'fromStatus',
+    toStatus: 'toStatus',
+    action: 'action',
+    actorId: 'actorId',
+    actorRole: 'actorRole',
+    actorName: 'actorName',
+    reason: 'reason',
+    snapshot: 'snapshot',
+    idempotencyKey: 'idempotencyKey',
+    createdAt: 'createdAt'
+  };
+
+  export type TeamJoinTransitionScalarFieldEnum = (typeof TeamJoinTransitionScalarFieldEnum)[keyof typeof TeamJoinTransitionScalarFieldEnum]
 
 
   export const RoleDowngradeApplicationScalarFieldEnum: {
@@ -75686,6 +80443,8 @@ export namespace Prisma {
     defVersion: 'defVersion',
     version: 'version',
     title: 'title',
+    titleKey: 'titleKey',
+    titleParams: 'titleParams',
     summary: 'summary',
     initiatorId: 'initiatorId',
     initiatorRole: 'initiatorRole',
@@ -75807,19 +80566,19 @@ export namespace Prisma {
   export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
-  export const JsonNullValueInput: {
-    JsonNull: typeof JsonNull
-  };
-
-  export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
-
-
   export const NullableJsonNullValueInput: {
     DbNull: typeof DbNull,
     JsonNull: typeof JsonNull
   };
 
   export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+  export const JsonNullValueInput: {
+    JsonNull: typeof JsonNull
+  };
+
+  export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
   export const QueryMode: {
@@ -75986,6 +80745,20 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'Float'
+   */
+  export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
+    
+
+
+  /**
+   * Reference to a field of type 'Float[]'
+   */
+  export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+  /**
    * Reference to a field of type 'Json'
    */
   export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
@@ -76073,20 +80846,6 @@ export namespace Prisma {
    * Reference to a field of type 'MessageStatus[]'
    */
   export type ListEnumMessageStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MessageStatus[]'>
-    
-
-
-  /**
-   * Reference to a field of type 'Float'
-   */
-  export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
-    
-
-
-  /**
-   * Reference to a field of type 'Float[]'
-   */
-  export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
     
 
 
@@ -76285,6 +81044,19 @@ export namespace Prisma {
     contactAddress?: StringNullableFilter<"User"> | string | null
     birthday?: DateTimeNullableFilter<"User"> | Date | string | null
     formalizedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    memberState?: IntFilter<"User"> | number
+    memberStateUpdatedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    stateVersion?: IntFilter<"User"> | number
+    registrationRole?: EnumRoleNullableFilter<"User"> | $Enums.Role | null
+    nation?: StringNullableFilter<"User"> | string | null
+    idCardBirthDate?: StringNullableFilter<"User"> | string | null
+    idCardAddress?: StringNullableFilter<"User"> | string | null
+    idCardExpire?: StringNullableFilter<"User"> | string | null
+    idCardLongTerm?: BoolFilter<"User"> | boolean
+    identityMaterialVerified?: BoolFilter<"User"> | boolean
+    identityMaterialVerifiedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    identityMaterialCheckStatus?: StringNullableFilter<"User"> | string | null
+    identityMaterialCheckMessage?: StringNullableFilter<"User"> | string | null
     projects?: ProjectListRelationFilter
     assets?: AssetListRelationFilter
     templates?: TemplateListRelationFilter
@@ -76295,6 +81067,7 @@ export namespace Prisma {
     region?: XOR<RegionNullableRelationFilter, RegionWhereInput> | null
     agent?: XOR<UserNullableRelationFilter, UserWhereInput> | null
     agentOf?: UserListRelationFilter
+    identityMaterialChecks?: IdentityMaterialCheckListRelationFilter
     ticketsReporter?: TicketListRelationFilter
     ticketsTarget?: TicketListRelationFilter
     ticketsAssignee?: TicketListRelationFilter
@@ -76363,6 +81136,19 @@ export namespace Prisma {
     contactAddress?: SortOrderInput | SortOrder
     birthday?: SortOrderInput | SortOrder
     formalizedAt?: SortOrderInput | SortOrder
+    memberState?: SortOrder
+    memberStateUpdatedAt?: SortOrderInput | SortOrder
+    stateVersion?: SortOrder
+    registrationRole?: SortOrderInput | SortOrder
+    nation?: SortOrderInput | SortOrder
+    idCardBirthDate?: SortOrderInput | SortOrder
+    idCardAddress?: SortOrderInput | SortOrder
+    idCardExpire?: SortOrderInput | SortOrder
+    idCardLongTerm?: SortOrder
+    identityMaterialVerified?: SortOrder
+    identityMaterialVerifiedAt?: SortOrderInput | SortOrder
+    identityMaterialCheckStatus?: SortOrderInput | SortOrder
+    identityMaterialCheckMessage?: SortOrderInput | SortOrder
     projects?: ProjectOrderByRelationAggregateInput
     assets?: AssetOrderByRelationAggregateInput
     templates?: TemplateOrderByRelationAggregateInput
@@ -76373,6 +81159,7 @@ export namespace Prisma {
     region?: RegionOrderByWithRelationInput
     agent?: UserOrderByWithRelationInput
     agentOf?: UserOrderByRelationAggregateInput
+    identityMaterialChecks?: IdentityMaterialCheckOrderByRelationAggregateInput
     ticketsReporter?: TicketOrderByRelationAggregateInput
     ticketsTarget?: TicketOrderByRelationAggregateInput
     ticketsAssignee?: TicketOrderByRelationAggregateInput
@@ -76444,6 +81231,19 @@ export namespace Prisma {
     contactAddress?: StringNullableFilter<"User"> | string | null
     birthday?: DateTimeNullableFilter<"User"> | Date | string | null
     formalizedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    memberState?: IntFilter<"User"> | number
+    memberStateUpdatedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    stateVersion?: IntFilter<"User"> | number
+    registrationRole?: EnumRoleNullableFilter<"User"> | $Enums.Role | null
+    nation?: StringNullableFilter<"User"> | string | null
+    idCardBirthDate?: StringNullableFilter<"User"> | string | null
+    idCardAddress?: StringNullableFilter<"User"> | string | null
+    idCardExpire?: StringNullableFilter<"User"> | string | null
+    idCardLongTerm?: BoolFilter<"User"> | boolean
+    identityMaterialVerified?: BoolFilter<"User"> | boolean
+    identityMaterialVerifiedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    identityMaterialCheckStatus?: StringNullableFilter<"User"> | string | null
+    identityMaterialCheckMessage?: StringNullableFilter<"User"> | string | null
     projects?: ProjectListRelationFilter
     assets?: AssetListRelationFilter
     templates?: TemplateListRelationFilter
@@ -76454,6 +81254,7 @@ export namespace Prisma {
     region?: XOR<RegionNullableRelationFilter, RegionWhereInput> | null
     agent?: XOR<UserNullableRelationFilter, UserWhereInput> | null
     agentOf?: UserListRelationFilter
+    identityMaterialChecks?: IdentityMaterialCheckListRelationFilter
     ticketsReporter?: TicketListRelationFilter
     ticketsTarget?: TicketListRelationFilter
     ticketsAssignee?: TicketListRelationFilter
@@ -76522,6 +81323,19 @@ export namespace Prisma {
     contactAddress?: SortOrderInput | SortOrder
     birthday?: SortOrderInput | SortOrder
     formalizedAt?: SortOrderInput | SortOrder
+    memberState?: SortOrder
+    memberStateUpdatedAt?: SortOrderInput | SortOrder
+    stateVersion?: SortOrder
+    registrationRole?: SortOrderInput | SortOrder
+    nation?: SortOrderInput | SortOrder
+    idCardBirthDate?: SortOrderInput | SortOrder
+    idCardAddress?: SortOrderInput | SortOrder
+    idCardExpire?: SortOrderInput | SortOrder
+    idCardLongTerm?: SortOrder
+    identityMaterialVerified?: SortOrder
+    identityMaterialVerifiedAt?: SortOrderInput | SortOrder
+    identityMaterialCheckStatus?: SortOrderInput | SortOrder
+    identityMaterialCheckMessage?: SortOrderInput | SortOrder
     _count?: UserCountOrderByAggregateInput
     _avg?: UserAvgOrderByAggregateInput
     _max?: UserMaxOrderByAggregateInput
@@ -76583,6 +81397,106 @@ export namespace Prisma {
     contactAddress?: StringNullableWithAggregatesFilter<"User"> | string | null
     birthday?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
     formalizedAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    memberState?: IntWithAggregatesFilter<"User"> | number
+    memberStateUpdatedAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    stateVersion?: IntWithAggregatesFilter<"User"> | number
+    registrationRole?: EnumRoleNullableWithAggregatesFilter<"User"> | $Enums.Role | null
+    nation?: StringNullableWithAggregatesFilter<"User"> | string | null
+    idCardBirthDate?: StringNullableWithAggregatesFilter<"User"> | string | null
+    idCardAddress?: StringNullableWithAggregatesFilter<"User"> | string | null
+    idCardExpire?: StringNullableWithAggregatesFilter<"User"> | string | null
+    idCardLongTerm?: BoolWithAggregatesFilter<"User"> | boolean
+    identityMaterialVerified?: BoolWithAggregatesFilter<"User"> | boolean
+    identityMaterialVerifiedAt?: DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+    identityMaterialCheckStatus?: StringNullableWithAggregatesFilter<"User"> | string | null
+    identityMaterialCheckMessage?: StringNullableWithAggregatesFilter<"User"> | string | null
+  }
+
+  export type IdentityMaterialCheckWhereInput = {
+    AND?: IdentityMaterialCheckWhereInput | IdentityMaterialCheckWhereInput[]
+    OR?: IdentityMaterialCheckWhereInput[]
+    NOT?: IdentityMaterialCheckWhereInput | IdentityMaterialCheckWhereInput[]
+    id?: StringFilter<"IdentityMaterialCheck"> | string
+    userId?: StringFilter<"IdentityMaterialCheck"> | string
+    frontKey?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    backKey?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    result?: StringFilter<"IdentityMaterialCheck"> | string
+    confidence?: FloatNullableFilter<"IdentityMaterialCheck"> | number | null
+    simulated?: BoolFilter<"IdentityMaterialCheck"> | boolean
+    frontFields?: JsonNullableFilter<"IdentityMaterialCheck">
+    backFields?: JsonNullableFilter<"IdentityMaterialCheck">
+    message?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    createdAt?: DateTimeFilter<"IdentityMaterialCheck"> | Date | string
+    user?: XOR<UserRelationFilter, UserWhereInput>
+  }
+
+  export type IdentityMaterialCheckOrderByWithRelationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    frontKey?: SortOrderInput | SortOrder
+    backKey?: SortOrderInput | SortOrder
+    result?: SortOrder
+    confidence?: SortOrderInput | SortOrder
+    simulated?: SortOrder
+    frontFields?: SortOrderInput | SortOrder
+    backFields?: SortOrderInput | SortOrder
+    message?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type IdentityMaterialCheckWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: IdentityMaterialCheckWhereInput | IdentityMaterialCheckWhereInput[]
+    OR?: IdentityMaterialCheckWhereInput[]
+    NOT?: IdentityMaterialCheckWhereInput | IdentityMaterialCheckWhereInput[]
+    userId?: StringFilter<"IdentityMaterialCheck"> | string
+    frontKey?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    backKey?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    result?: StringFilter<"IdentityMaterialCheck"> | string
+    confidence?: FloatNullableFilter<"IdentityMaterialCheck"> | number | null
+    simulated?: BoolFilter<"IdentityMaterialCheck"> | boolean
+    frontFields?: JsonNullableFilter<"IdentityMaterialCheck">
+    backFields?: JsonNullableFilter<"IdentityMaterialCheck">
+    message?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    createdAt?: DateTimeFilter<"IdentityMaterialCheck"> | Date | string
+    user?: XOR<UserRelationFilter, UserWhereInput>
+  }, "id">
+
+  export type IdentityMaterialCheckOrderByWithAggregationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    frontKey?: SortOrderInput | SortOrder
+    backKey?: SortOrderInput | SortOrder
+    result?: SortOrder
+    confidence?: SortOrderInput | SortOrder
+    simulated?: SortOrder
+    frontFields?: SortOrderInput | SortOrder
+    backFields?: SortOrderInput | SortOrder
+    message?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: IdentityMaterialCheckCountOrderByAggregateInput
+    _avg?: IdentityMaterialCheckAvgOrderByAggregateInput
+    _max?: IdentityMaterialCheckMaxOrderByAggregateInput
+    _min?: IdentityMaterialCheckMinOrderByAggregateInput
+    _sum?: IdentityMaterialCheckSumOrderByAggregateInput
+  }
+
+  export type IdentityMaterialCheckScalarWhereWithAggregatesInput = {
+    AND?: IdentityMaterialCheckScalarWhereWithAggregatesInput | IdentityMaterialCheckScalarWhereWithAggregatesInput[]
+    OR?: IdentityMaterialCheckScalarWhereWithAggregatesInput[]
+    NOT?: IdentityMaterialCheckScalarWhereWithAggregatesInput | IdentityMaterialCheckScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"IdentityMaterialCheck"> | string
+    userId?: StringWithAggregatesFilter<"IdentityMaterialCheck"> | string
+    frontKey?: StringNullableWithAggregatesFilter<"IdentityMaterialCheck"> | string | null
+    backKey?: StringNullableWithAggregatesFilter<"IdentityMaterialCheck"> | string | null
+    result?: StringWithAggregatesFilter<"IdentityMaterialCheck"> | string
+    confidence?: FloatNullableWithAggregatesFilter<"IdentityMaterialCheck"> | number | null
+    simulated?: BoolWithAggregatesFilter<"IdentityMaterialCheck"> | boolean
+    frontFields?: JsonNullableWithAggregatesFilter<"IdentityMaterialCheck">
+    backFields?: JsonNullableWithAggregatesFilter<"IdentityMaterialCheck">
+    message?: StringNullableWithAggregatesFilter<"IdentityMaterialCheck"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"IdentityMaterialCheck"> | Date | string
   }
 
   export type ProjectWhereInput = {
@@ -77075,6 +81989,7 @@ export namespace Prisma {
     user?: XOR<UserRelationFilter, UserWhereInput>
     refs?: WorkImageRefListRelationFilter
     flowAttachments?: FlowAttachmentListRelationFilter
+    shares?: AssetShareListRelationFilter
   }
 
   export type AssetOrderByWithRelationInput = {
@@ -77099,6 +82014,7 @@ export namespace Prisma {
     user?: UserOrderByWithRelationInput
     refs?: WorkImageRefOrderByRelationAggregateInput
     flowAttachments?: FlowAttachmentOrderByRelationAggregateInput
+    shares?: AssetShareOrderByRelationAggregateInput
   }
 
   export type AssetWhereUniqueInput = Prisma.AtLeast<{
@@ -77126,6 +82042,7 @@ export namespace Prisma {
     user?: XOR<UserRelationFilter, UserWhereInput>
     refs?: WorkImageRefListRelationFilter
     flowAttachments?: FlowAttachmentListRelationFilter
+    shares?: AssetShareListRelationFilter
   }, "id">
 
   export type AssetOrderByWithAggregationInput = {
@@ -77176,6 +82093,126 @@ export namespace Prisma {
     width?: IntNullableWithAggregatesFilter<"Asset"> | number | null
     height?: IntNullableWithAggregatesFilter<"Asset"> | number | null
     createdAt?: DateTimeWithAggregatesFilter<"Asset"> | Date | string
+  }
+
+  export type AssetShareWhereInput = {
+    AND?: AssetShareWhereInput | AssetShareWhereInput[]
+    OR?: AssetShareWhereInput[]
+    NOT?: AssetShareWhereInput | AssetShareWhereInput[]
+    id?: StringFilter<"AssetShare"> | string
+    assetId?: StringFilter<"AssetShare"> | string
+    targetType?: StringFilter<"AssetShare"> | string
+    targetId?: StringFilter<"AssetShare"> | string
+    ownerId?: StringFilter<"AssetShare"> | string
+    sharedAt?: DateTimeFilter<"AssetShare"> | Date | string
+    revokedAt?: DateTimeNullableFilter<"AssetShare"> | Date | string | null
+    asset?: XOR<AssetRelationFilter, AssetWhereInput>
+    hides?: AssetShareHideListRelationFilter
+  }
+
+  export type AssetShareOrderByWithRelationInput = {
+    id?: SortOrder
+    assetId?: SortOrder
+    targetType?: SortOrder
+    targetId?: SortOrder
+    ownerId?: SortOrder
+    sharedAt?: SortOrder
+    revokedAt?: SortOrderInput | SortOrder
+    asset?: AssetOrderByWithRelationInput
+    hides?: AssetShareHideOrderByRelationAggregateInput
+  }
+
+  export type AssetShareWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    assetId_targetType_targetId?: AssetShareAssetIdTargetTypeTargetIdCompoundUniqueInput
+    AND?: AssetShareWhereInput | AssetShareWhereInput[]
+    OR?: AssetShareWhereInput[]
+    NOT?: AssetShareWhereInput | AssetShareWhereInput[]
+    assetId?: StringFilter<"AssetShare"> | string
+    targetType?: StringFilter<"AssetShare"> | string
+    targetId?: StringFilter<"AssetShare"> | string
+    ownerId?: StringFilter<"AssetShare"> | string
+    sharedAt?: DateTimeFilter<"AssetShare"> | Date | string
+    revokedAt?: DateTimeNullableFilter<"AssetShare"> | Date | string | null
+    asset?: XOR<AssetRelationFilter, AssetWhereInput>
+    hides?: AssetShareHideListRelationFilter
+  }, "id" | "assetId_targetType_targetId">
+
+  export type AssetShareOrderByWithAggregationInput = {
+    id?: SortOrder
+    assetId?: SortOrder
+    targetType?: SortOrder
+    targetId?: SortOrder
+    ownerId?: SortOrder
+    sharedAt?: SortOrder
+    revokedAt?: SortOrderInput | SortOrder
+    _count?: AssetShareCountOrderByAggregateInput
+    _max?: AssetShareMaxOrderByAggregateInput
+    _min?: AssetShareMinOrderByAggregateInput
+  }
+
+  export type AssetShareScalarWhereWithAggregatesInput = {
+    AND?: AssetShareScalarWhereWithAggregatesInput | AssetShareScalarWhereWithAggregatesInput[]
+    OR?: AssetShareScalarWhereWithAggregatesInput[]
+    NOT?: AssetShareScalarWhereWithAggregatesInput | AssetShareScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AssetShare"> | string
+    assetId?: StringWithAggregatesFilter<"AssetShare"> | string
+    targetType?: StringWithAggregatesFilter<"AssetShare"> | string
+    targetId?: StringWithAggregatesFilter<"AssetShare"> | string
+    ownerId?: StringWithAggregatesFilter<"AssetShare"> | string
+    sharedAt?: DateTimeWithAggregatesFilter<"AssetShare"> | Date | string
+    revokedAt?: DateTimeNullableWithAggregatesFilter<"AssetShare"> | Date | string | null
+  }
+
+  export type AssetShareHideWhereInput = {
+    AND?: AssetShareHideWhereInput | AssetShareHideWhereInput[]
+    OR?: AssetShareHideWhereInput[]
+    NOT?: AssetShareHideWhereInput | AssetShareHideWhereInput[]
+    id?: StringFilter<"AssetShareHide"> | string
+    shareId?: StringFilter<"AssetShareHide"> | string
+    userId?: StringFilter<"AssetShareHide"> | string
+    hiddenAt?: DateTimeFilter<"AssetShareHide"> | Date | string
+    share?: XOR<AssetShareRelationFilter, AssetShareWhereInput>
+  }
+
+  export type AssetShareHideOrderByWithRelationInput = {
+    id?: SortOrder
+    shareId?: SortOrder
+    userId?: SortOrder
+    hiddenAt?: SortOrder
+    share?: AssetShareOrderByWithRelationInput
+  }
+
+  export type AssetShareHideWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    shareId_userId?: AssetShareHideShareIdUserIdCompoundUniqueInput
+    AND?: AssetShareHideWhereInput | AssetShareHideWhereInput[]
+    OR?: AssetShareHideWhereInput[]
+    NOT?: AssetShareHideWhereInput | AssetShareHideWhereInput[]
+    shareId?: StringFilter<"AssetShareHide"> | string
+    userId?: StringFilter<"AssetShareHide"> | string
+    hiddenAt?: DateTimeFilter<"AssetShareHide"> | Date | string
+    share?: XOR<AssetShareRelationFilter, AssetShareWhereInput>
+  }, "id" | "shareId_userId">
+
+  export type AssetShareHideOrderByWithAggregationInput = {
+    id?: SortOrder
+    shareId?: SortOrder
+    userId?: SortOrder
+    hiddenAt?: SortOrder
+    _count?: AssetShareHideCountOrderByAggregateInput
+    _max?: AssetShareHideMaxOrderByAggregateInput
+    _min?: AssetShareHideMinOrderByAggregateInput
+  }
+
+  export type AssetShareHideScalarWhereWithAggregatesInput = {
+    AND?: AssetShareHideScalarWhereWithAggregatesInput | AssetShareHideScalarWhereWithAggregatesInput[]
+    OR?: AssetShareHideScalarWhereWithAggregatesInput[]
+    NOT?: AssetShareHideScalarWhereWithAggregatesInput | AssetShareHideScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AssetShareHide"> | string
+    shareId?: StringWithAggregatesFilter<"AssetShareHide"> | string
+    userId?: StringWithAggregatesFilter<"AssetShareHide"> | string
+    hiddenAt?: DateTimeWithAggregatesFilter<"AssetShareHide"> | Date | string
   }
 
   export type WorkImageRefWhereInput = {
@@ -77424,6 +82461,7 @@ export namespace Prisma {
     agentReviewedAt?: DateTimeNullableFilter<"Withdrawal"> | Date | string | null
     createdAt?: DateTimeFilter<"Withdrawal"> | Date | string
     updatedAt?: DateTimeFilter<"Withdrawal"> | Date | string
+    flowTicketId?: StringNullableFilter<"Withdrawal"> | string | null
     provider?: XOR<UserNullableRelationFilter, UserWhereInput> | null
   }
 
@@ -77441,11 +82479,13 @@ export namespace Prisma {
     agentReviewedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     provider?: UserOrderByWithRelationInput
   }
 
   export type WithdrawalWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    flowTicketId?: string
     AND?: WithdrawalWhereInput | WithdrawalWhereInput[]
     OR?: WithdrawalWhereInput[]
     NOT?: WithdrawalWhereInput | WithdrawalWhereInput[]
@@ -77462,7 +82502,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"Withdrawal"> | Date | string
     updatedAt?: DateTimeFilter<"Withdrawal"> | Date | string
     provider?: XOR<UserNullableRelationFilter, UserWhereInput> | null
-  }, "id">
+  }, "id" | "flowTicketId">
 
   export type WithdrawalOrderByWithAggregationInput = {
     id?: SortOrder
@@ -77478,6 +82518,7 @@ export namespace Prisma {
     agentReviewedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     _count?: WithdrawalCountOrderByAggregateInput
     _avg?: WithdrawalAvgOrderByAggregateInput
     _max?: WithdrawalMaxOrderByAggregateInput
@@ -77502,6 +82543,7 @@ export namespace Prisma {
     agentReviewedAt?: DateTimeNullableWithAggregatesFilter<"Withdrawal"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"Withdrawal"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Withdrawal"> | Date | string
+    flowTicketId?: StringNullableWithAggregatesFilter<"Withdrawal"> | string | null
   }
 
   export type TemplateAppealWhereInput = {
@@ -78007,6 +83049,7 @@ export namespace Prisma {
     settleError?: StringNullableFilter<"QualificationApplication"> | string | null
     settledAt?: DateTimeNullableFilter<"QualificationApplication"> | Date | string | null
     stageEnteredAt?: DateTimeNullableFilter<"QualificationApplication"> | Date | string | null
+    flowTicketId?: StringNullableFilter<"QualificationApplication"> | string | null
     createdAt?: DateTimeFilter<"QualificationApplication"> | Date | string
     updatedAt?: DateTimeFilter<"QualificationApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableFilter<"QualificationApplication"> | string | null
@@ -78047,6 +83090,7 @@ export namespace Prisma {
     settleError?: SortOrderInput | SortOrder
     settledAt?: SortOrderInput | SortOrder
     stageEnteredAt?: SortOrderInput | SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrderInput | SortOrder
@@ -78059,6 +83103,7 @@ export namespace Prisma {
   export type QualificationApplicationWhereUniqueInput = Prisma.AtLeast<{
     id?: string
     code?: string
+    flowTicketId?: string
     AND?: QualificationApplicationWhereInput | QualificationApplicationWhereInput[]
     OR?: QualificationApplicationWhereInput[]
     NOT?: QualificationApplicationWhereInput | QualificationApplicationWhereInput[]
@@ -78097,7 +83142,7 @@ export namespace Prisma {
     user?: XOR<UserRelationFilter, UserWhereInput>
     transitions?: QualificationTransitionListRelationFilter
     stageChecks?: QualificationStageCheckListRelationFilter
-  }, "id" | "code">
+  }, "id" | "code" | "flowTicketId">
 
   export type QualificationApplicationOrderByWithAggregationInput = {
     id?: SortOrder
@@ -78130,6 +83175,7 @@ export namespace Prisma {
     settleError?: SortOrderInput | SortOrder
     settledAt?: SortOrderInput | SortOrder
     stageEnteredAt?: SortOrderInput | SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrderInput | SortOrder
@@ -78173,6 +83219,7 @@ export namespace Prisma {
     settleError?: StringNullableWithAggregatesFilter<"QualificationApplication"> | string | null
     settledAt?: DateTimeNullableWithAggregatesFilter<"QualificationApplication"> | Date | string | null
     stageEnteredAt?: DateTimeNullableWithAggregatesFilter<"QualificationApplication"> | Date | string | null
+    flowTicketId?: StringNullableWithAggregatesFilter<"QualificationApplication"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"QualificationApplication"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"QualificationApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableWithAggregatesFilter<"QualificationApplication"> | string | null
@@ -78354,6 +83401,7 @@ export namespace Prisma {
     ownerAgentId?: StringNullableFilter<"RecruitLead"> | string | null
     createdAt?: DateTimeFilter<"RecruitLead"> | Date | string
     updatedAt?: DateTimeFilter<"RecruitLead"> | Date | string
+    flowTicketId?: StringNullableFilter<"RecruitLead"> | string | null
   }
 
   export type RecruitLeadOrderByWithRelationInput = {
@@ -78367,10 +83415,12 @@ export namespace Prisma {
     ownerAgentId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
   }
 
   export type RecruitLeadWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    flowTicketId?: string
     AND?: RecruitLeadWhereInput | RecruitLeadWhereInput[]
     OR?: RecruitLeadWhereInput[]
     NOT?: RecruitLeadWhereInput | RecruitLeadWhereInput[]
@@ -78383,7 +83433,7 @@ export namespace Prisma {
     ownerAgentId?: StringNullableFilter<"RecruitLead"> | string | null
     createdAt?: DateTimeFilter<"RecruitLead"> | Date | string
     updatedAt?: DateTimeFilter<"RecruitLead"> | Date | string
-  }, "id">
+  }, "id" | "flowTicketId">
 
   export type RecruitLeadOrderByWithAggregationInput = {
     id?: SortOrder
@@ -78396,6 +83446,7 @@ export namespace Prisma {
     ownerAgentId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     _count?: RecruitLeadCountOrderByAggregateInput
     _max?: RecruitLeadMaxOrderByAggregateInput
     _min?: RecruitLeadMinOrderByAggregateInput
@@ -78415,6 +83466,7 @@ export namespace Prisma {
     ownerAgentId?: StringNullableWithAggregatesFilter<"RecruitLead"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"RecruitLead"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"RecruitLead"> | Date | string
+    flowTicketId?: StringNullableWithAggregatesFilter<"RecruitLead"> | string | null
   }
 
   export type WalletLogWhereInput = {
@@ -79125,7 +84177,9 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"TeamJoinApplication"> | Date | string
     updatedAt?: DateTimeFilter<"TeamJoinApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableFilter<"TeamJoinApplication"> | string | null
+    flowTicketId?: StringNullableFilter<"TeamJoinApplication"> | string | null
     user?: XOR<UserRelationFilter, UserWhereInput>
+    transitions?: TeamJoinTransitionListRelationFilter
   }
 
   export type TeamJoinApplicationOrderByWithRelationInput = {
@@ -79144,11 +84198,14 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrderInput | SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     user?: UserOrderByWithRelationInput
+    transitions?: TeamJoinTransitionOrderByRelationAggregateInput
   }
 
   export type TeamJoinApplicationWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    flowTicketId?: string
     AND?: TeamJoinApplicationWhereInput | TeamJoinApplicationWhereInput[]
     OR?: TeamJoinApplicationWhereInput[]
     NOT?: TeamJoinApplicationWhereInput | TeamJoinApplicationWhereInput[]
@@ -79167,7 +84224,8 @@ export namespace Prisma {
     updatedAt?: DateTimeFilter<"TeamJoinApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableFilter<"TeamJoinApplication"> | string | null
     user?: XOR<UserRelationFilter, UserWhereInput>
-  }, "id">
+    transitions?: TeamJoinTransitionListRelationFilter
+  }, "id" | "flowTicketId">
 
   export type TeamJoinApplicationOrderByWithAggregationInput = {
     id?: SortOrder
@@ -79185,6 +84243,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrderInput | SortOrder
+    flowTicketId?: SortOrderInput | SortOrder
     _count?: TeamJoinApplicationCountOrderByAggregateInput
     _max?: TeamJoinApplicationMaxOrderByAggregateInput
     _min?: TeamJoinApplicationMinOrderByAggregateInput
@@ -79209,6 +84268,98 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"TeamJoinApplication"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"TeamJoinApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableWithAggregatesFilter<"TeamJoinApplication"> | string | null
+    flowTicketId?: StringNullableWithAggregatesFilter<"TeamJoinApplication"> | string | null
+  }
+
+  export type TeamJoinTransitionWhereInput = {
+    AND?: TeamJoinTransitionWhereInput | TeamJoinTransitionWhereInput[]
+    OR?: TeamJoinTransitionWhereInput[]
+    NOT?: TeamJoinTransitionWhereInput | TeamJoinTransitionWhereInput[]
+    id?: StringFilter<"TeamJoinTransition"> | string
+    applicationId?: StringFilter<"TeamJoinTransition"> | string
+    fromStatus?: StringFilter<"TeamJoinTransition"> | string
+    toStatus?: StringFilter<"TeamJoinTransition"> | string
+    action?: StringFilter<"TeamJoinTransition"> | string
+    actorId?: StringFilter<"TeamJoinTransition"> | string
+    actorRole?: StringFilter<"TeamJoinTransition"> | string
+    actorName?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    reason?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    snapshot?: JsonNullableFilter<"TeamJoinTransition">
+    idempotencyKey?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    createdAt?: DateTimeFilter<"TeamJoinTransition"> | Date | string
+    application?: XOR<TeamJoinApplicationRelationFilter, TeamJoinApplicationWhereInput>
+  }
+
+  export type TeamJoinTransitionOrderByWithRelationInput = {
+    id?: SortOrder
+    applicationId?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    action?: SortOrder
+    actorId?: SortOrder
+    actorRole?: SortOrder
+    actorName?: SortOrderInput | SortOrder
+    reason?: SortOrderInput | SortOrder
+    snapshot?: SortOrderInput | SortOrder
+    idempotencyKey?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    application?: TeamJoinApplicationOrderByWithRelationInput
+  }
+
+  export type TeamJoinTransitionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    applicationId_idempotencyKey?: TeamJoinTransitionApplicationIdIdempotencyKeyCompoundUniqueInput
+    AND?: TeamJoinTransitionWhereInput | TeamJoinTransitionWhereInput[]
+    OR?: TeamJoinTransitionWhereInput[]
+    NOT?: TeamJoinTransitionWhereInput | TeamJoinTransitionWhereInput[]
+    applicationId?: StringFilter<"TeamJoinTransition"> | string
+    fromStatus?: StringFilter<"TeamJoinTransition"> | string
+    toStatus?: StringFilter<"TeamJoinTransition"> | string
+    action?: StringFilter<"TeamJoinTransition"> | string
+    actorId?: StringFilter<"TeamJoinTransition"> | string
+    actorRole?: StringFilter<"TeamJoinTransition"> | string
+    actorName?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    reason?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    snapshot?: JsonNullableFilter<"TeamJoinTransition">
+    idempotencyKey?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    createdAt?: DateTimeFilter<"TeamJoinTransition"> | Date | string
+    application?: XOR<TeamJoinApplicationRelationFilter, TeamJoinApplicationWhereInput>
+  }, "id" | "applicationId_idempotencyKey">
+
+  export type TeamJoinTransitionOrderByWithAggregationInput = {
+    id?: SortOrder
+    applicationId?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    action?: SortOrder
+    actorId?: SortOrder
+    actorRole?: SortOrder
+    actorName?: SortOrderInput | SortOrder
+    reason?: SortOrderInput | SortOrder
+    snapshot?: SortOrderInput | SortOrder
+    idempotencyKey?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: TeamJoinTransitionCountOrderByAggregateInput
+    _max?: TeamJoinTransitionMaxOrderByAggregateInput
+    _min?: TeamJoinTransitionMinOrderByAggregateInput
+  }
+
+  export type TeamJoinTransitionScalarWhereWithAggregatesInput = {
+    AND?: TeamJoinTransitionScalarWhereWithAggregatesInput | TeamJoinTransitionScalarWhereWithAggregatesInput[]
+    OR?: TeamJoinTransitionScalarWhereWithAggregatesInput[]
+    NOT?: TeamJoinTransitionScalarWhereWithAggregatesInput | TeamJoinTransitionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    applicationId?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    fromStatus?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    toStatus?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    action?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    actorId?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    actorRole?: StringWithAggregatesFilter<"TeamJoinTransition"> | string
+    actorName?: StringNullableWithAggregatesFilter<"TeamJoinTransition"> | string | null
+    reason?: StringNullableWithAggregatesFilter<"TeamJoinTransition"> | string | null
+    snapshot?: JsonNullableWithAggregatesFilter<"TeamJoinTransition">
+    idempotencyKey?: StringNullableWithAggregatesFilter<"TeamJoinTransition"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"TeamJoinTransition"> | Date | string
   }
 
   export type RoleDowngradeApplicationWhereInput = {
@@ -81815,6 +86966,8 @@ export namespace Prisma {
     defVersion?: IntFilter<"FlowTicket"> | number
     version?: IntFilter<"FlowTicket"> | number
     title?: StringFilter<"FlowTicket"> | string
+    titleKey?: StringNullableFilter<"FlowTicket"> | string | null
+    titleParams?: JsonNullableFilter<"FlowTicket">
     summary?: StringNullableFilter<"FlowTicket"> | string | null
     initiatorId?: StringFilter<"FlowTicket"> | string
     initiatorRole?: EnumRoleFilter<"FlowTicket"> | $Enums.Role
@@ -81847,6 +87000,8 @@ export namespace Prisma {
     defVersion?: SortOrder
     version?: SortOrder
     title?: SortOrder
+    titleKey?: SortOrderInput | SortOrder
+    titleParams?: SortOrderInput | SortOrder
     summary?: SortOrderInput | SortOrder
     initiatorId?: SortOrder
     initiatorRole?: SortOrder
@@ -81883,6 +87038,8 @@ export namespace Prisma {
     defVersion?: IntFilter<"FlowTicket"> | number
     version?: IntFilter<"FlowTicket"> | number
     title?: StringFilter<"FlowTicket"> | string
+    titleKey?: StringNullableFilter<"FlowTicket"> | string | null
+    titleParams?: JsonNullableFilter<"FlowTicket">
     summary?: StringNullableFilter<"FlowTicket"> | string | null
     initiatorId?: StringFilter<"FlowTicket"> | string
     initiatorRole?: EnumRoleFilter<"FlowTicket"> | $Enums.Role
@@ -81915,6 +87072,8 @@ export namespace Prisma {
     defVersion?: SortOrder
     version?: SortOrder
     title?: SortOrder
+    titleKey?: SortOrderInput | SortOrder
+    titleParams?: SortOrderInput | SortOrder
     summary?: SortOrderInput | SortOrder
     initiatorId?: SortOrder
     initiatorRole?: SortOrder
@@ -81951,6 +87110,8 @@ export namespace Prisma {
     defVersion?: IntWithAggregatesFilter<"FlowTicket"> | number
     version?: IntWithAggregatesFilter<"FlowTicket"> | number
     title?: StringWithAggregatesFilter<"FlowTicket"> | string
+    titleKey?: StringNullableWithAggregatesFilter<"FlowTicket"> | string | null
+    titleParams?: JsonNullableWithAggregatesFilter<"FlowTicket">
     summary?: StringNullableWithAggregatesFilter<"FlowTicket"> | string | null
     initiatorId?: StringWithAggregatesFilter<"FlowTicket"> | string
     initiatorRole?: EnumRoleWithAggregatesFilter<"FlowTicket"> | $Enums.Role
@@ -82558,6 +87719,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -82568,6 +87742,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -82636,6 +87811,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -82644,6 +87832,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -82710,6 +87899,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -82720,6 +87922,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -82788,6 +87991,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -82796,6 +88012,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -82864,6 +88081,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
   }
 
   export type UserUpdateManyMutationInput = {
@@ -82915,6 +88145,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type UserUncheckedUpdateManyInput = {
@@ -82968,6 +88211,116 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type IdentityMaterialCheckCreateInput = {
+    id?: string
+    frontKey?: string | null
+    backKey?: string | null
+    result?: string
+    confidence?: number | null
+    simulated?: boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: string | null
+    createdAt?: Date | string
+    user: UserCreateNestedOneWithoutIdentityMaterialChecksInput
+  }
+
+  export type IdentityMaterialCheckUncheckedCreateInput = {
+    id?: string
+    userId: string
+    frontKey?: string | null
+    backKey?: string | null
+    result?: string
+    confidence?: number | null
+    simulated?: boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: string | null
+    createdAt?: Date | string
+  }
+
+  export type IdentityMaterialCheckUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutIdentityMaterialChecksNestedInput
+  }
+
+  export type IdentityMaterialCheckUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type IdentityMaterialCheckCreateManyInput = {
+    id?: string
+    userId: string
+    frontKey?: string | null
+    backKey?: string | null
+    result?: string
+    confidence?: number | null
+    simulated?: boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: string | null
+    createdAt?: Date | string
+  }
+
+  export type IdentityMaterialCheckUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type IdentityMaterialCheckUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type ProjectCreateInput = {
@@ -83528,6 +88881,7 @@ export namespace Prisma {
     user: UserCreateNestedOneWithoutAssetsInput
     refs?: WorkImageRefCreateNestedManyWithoutAssetInput
     flowAttachments?: FlowAttachmentCreateNestedManyWithoutAssetInput
+    shares?: AssetShareCreateNestedManyWithoutAssetInput
   }
 
   export type AssetUncheckedCreateInput = {
@@ -83551,6 +88905,7 @@ export namespace Prisma {
     createdAt?: Date | string
     refs?: WorkImageRefUncheckedCreateNestedManyWithoutAssetInput
     flowAttachments?: FlowAttachmentUncheckedCreateNestedManyWithoutAssetInput
+    shares?: AssetShareUncheckedCreateNestedManyWithoutAssetInput
   }
 
   export type AssetUpdateInput = {
@@ -83574,6 +88929,7 @@ export namespace Prisma {
     user?: UserUpdateOneRequiredWithoutAssetsNestedInput
     refs?: WorkImageRefUpdateManyWithoutAssetNestedInput
     flowAttachments?: FlowAttachmentUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateInput = {
@@ -83597,6 +88953,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     refs?: WorkImageRefUncheckedUpdateManyWithoutAssetNestedInput
     flowAttachments?: FlowAttachmentUncheckedUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUncheckedUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetCreateManyInput = {
@@ -83659,6 +89016,127 @@ export namespace Prisma {
     width?: NullableIntFieldUpdateOperationsInput | number | null
     height?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AssetShareCreateInput = {
+    id?: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+    asset: AssetCreateNestedOneWithoutSharesInput
+    hides?: AssetShareHideCreateNestedManyWithoutShareInput
+  }
+
+  export type AssetShareUncheckedCreateInput = {
+    id?: string
+    assetId: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+    hides?: AssetShareHideUncheckedCreateNestedManyWithoutShareInput
+  }
+
+  export type AssetShareUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    asset?: AssetUpdateOneRequiredWithoutSharesNestedInput
+    hides?: AssetShareHideUpdateManyWithoutShareNestedInput
+  }
+
+  export type AssetShareUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    assetId?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    hides?: AssetShareHideUncheckedUpdateManyWithoutShareNestedInput
+  }
+
+  export type AssetShareCreateManyInput = {
+    id?: string
+    assetId: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
+  export type AssetShareUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type AssetShareUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    assetId?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type AssetShareHideCreateInput = {
+    id?: string
+    userId: string
+    hiddenAt?: Date | string
+    share: AssetShareCreateNestedOneWithoutHidesInput
+  }
+
+  export type AssetShareHideUncheckedCreateInput = {
+    id?: string
+    shareId: string
+    userId: string
+    hiddenAt?: Date | string
+  }
+
+  export type AssetShareHideUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    share?: AssetShareUpdateOneRequiredWithoutHidesNestedInput
+  }
+
+  export type AssetShareHideUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    shareId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AssetShareHideCreateManyInput = {
+    id?: string
+    shareId: string
+    userId: string
+    hiddenAt?: Date | string
+  }
+
+  export type AssetShareHideUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AssetShareHideUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    shareId?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type WorkImageRefCreateInput = {
@@ -83915,6 +89393,7 @@ export namespace Prisma {
     agentReviewedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
     provider?: UserCreateNestedOneWithoutWithdrawalsInput
   }
 
@@ -83932,6 +89411,7 @@ export namespace Prisma {
     agentReviewedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type WithdrawalUpdateInput = {
@@ -83947,6 +89427,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     provider?: UserUpdateOneWithoutWithdrawalsNestedInput
   }
 
@@ -83964,6 +89445,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type WithdrawalCreateManyInput = {
@@ -83980,6 +89462,7 @@ export namespace Prisma {
     agentReviewedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type WithdrawalUpdateManyMutationInput = {
@@ -83995,6 +89478,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type WithdrawalUncheckedUpdateManyInput = {
@@ -84011,6 +89495,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type TemplateAppealCreateInput = {
@@ -84554,6 +90039,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -84594,6 +90080,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -84632,6 +90119,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -84672,6 +90160,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -84711,6 +90200,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -84747,6 +90237,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -84784,6 +90275,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -84981,6 +90473,7 @@ export namespace Prisma {
     ownerAgentId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type RecruitLeadUncheckedCreateInput = {
@@ -84994,6 +90487,7 @@ export namespace Prisma {
     ownerAgentId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type RecruitLeadUpdateInput = {
@@ -85007,6 +90501,7 @@ export namespace Prisma {
     ownerAgentId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type RecruitLeadUncheckedUpdateInput = {
@@ -85020,6 +90515,7 @@ export namespace Prisma {
     ownerAgentId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type RecruitLeadCreateManyInput = {
@@ -85033,6 +90529,7 @@ export namespace Prisma {
     ownerAgentId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type RecruitLeadUpdateManyMutationInput = {
@@ -85046,6 +90543,7 @@ export namespace Prisma {
     ownerAgentId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type RecruitLeadUncheckedUpdateManyInput = {
@@ -85059,6 +90557,7 @@ export namespace Prisma {
     ownerAgentId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type WalletLogCreateInput = {
@@ -85858,7 +91357,9 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
     user: UserCreateNestedOneWithoutJoinApplicationsInput
+    transitions?: TeamJoinTransitionCreateNestedManyWithoutApplicationInput
   }
 
   export type TeamJoinApplicationUncheckedCreateInput = {
@@ -85877,6 +91378,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
+    transitions?: TeamJoinTransitionUncheckedCreateNestedManyWithoutApplicationInput
   }
 
   export type TeamJoinApplicationUpdateInput = {
@@ -85894,7 +91397,9 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     user?: UserUpdateOneRequiredWithoutJoinApplicationsNestedInput
+    transitions?: TeamJoinTransitionUpdateManyWithoutApplicationNestedInput
   }
 
   export type TeamJoinApplicationUncheckedUpdateInput = {
@@ -85913,6 +91418,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
+    transitions?: TeamJoinTransitionUncheckedUpdateManyWithoutApplicationNestedInput
   }
 
   export type TeamJoinApplicationCreateManyInput = {
@@ -85931,6 +91438,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
   }
 
   export type TeamJoinApplicationUpdateManyMutationInput = {
@@ -85948,6 +91456,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type TeamJoinApplicationUncheckedUpdateManyInput = {
@@ -85966,6 +91475,111 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type TeamJoinTransitionCreateInput = {
+    id?: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName?: string | null
+    reason?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: string | null
+    createdAt?: Date | string
+    application: TeamJoinApplicationCreateNestedOneWithoutTransitionsInput
+  }
+
+  export type TeamJoinTransitionUncheckedCreateInput = {
+    id?: string
+    applicationId: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName?: string | null
+    reason?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: string | null
+    createdAt?: Date | string
+  }
+
+  export type TeamJoinTransitionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    application?: TeamJoinApplicationUpdateOneRequiredWithoutTransitionsNestedInput
+  }
+
+  export type TeamJoinTransitionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    applicationId?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type TeamJoinTransitionCreateManyInput = {
+    id?: string
+    applicationId: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName?: string | null
+    reason?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: string | null
+    createdAt?: Date | string
+  }
+
+  export type TeamJoinTransitionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type TeamJoinTransitionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    applicationId?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type RoleDowngradeApplicationCreateInput = {
@@ -89041,6 +94655,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -89073,6 +94689,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -89105,6 +94723,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -89137,6 +94757,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -89169,6 +94791,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -89197,6 +94821,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -89225,6 +94851,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -89996,6 +95624,13 @@ export namespace Prisma {
     not?: NestedEnumMemberLevelFilter<$PrismaModel> | $Enums.MemberLevel
   }
 
+  export type EnumRoleNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoleNullableFilter<$PrismaModel> | $Enums.Role | null
+  }
+
   export type ProjectListRelationFilter = {
     every?: ProjectWhereInput
     some?: ProjectWhereInput
@@ -90040,6 +95675,12 @@ export namespace Prisma {
   export type UserNullableRelationFilter = {
     is?: UserWhereInput | null
     isNot?: UserWhereInput | null
+  }
+
+  export type IdentityMaterialCheckListRelationFilter = {
+    every?: IdentityMaterialCheckWhereInput
+    some?: IdentityMaterialCheckWhereInput
+    none?: IdentityMaterialCheckWhereInput
   }
 
   export type TicketListRelationFilter = {
@@ -90128,6 +95769,10 @@ export namespace Prisma {
   }
 
   export type TemplateAppealOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type IdentityMaterialCheckOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -90222,6 +95867,19 @@ export namespace Prisma {
     contactAddress?: SortOrder
     birthday?: SortOrder
     formalizedAt?: SortOrder
+    memberState?: SortOrder
+    memberStateUpdatedAt?: SortOrder
+    stateVersion?: SortOrder
+    registrationRole?: SortOrder
+    nation?: SortOrder
+    idCardBirthDate?: SortOrder
+    idCardAddress?: SortOrder
+    idCardExpire?: SortOrder
+    idCardLongTerm?: SortOrder
+    identityMaterialVerified?: SortOrder
+    identityMaterialVerifiedAt?: SortOrder
+    identityMaterialCheckStatus?: SortOrder
+    identityMaterialCheckMessage?: SortOrder
   }
 
   export type UserAvgOrderByAggregateInput = {
@@ -90233,6 +95891,8 @@ export namespace Prisma {
     agentTier?: SortOrder
     providerTier?: SortOrder
     tierScore?: SortOrder
+    memberState?: SortOrder
+    stateVersion?: SortOrder
   }
 
   export type UserMaxOrderByAggregateInput = {
@@ -90284,6 +95944,19 @@ export namespace Prisma {
     contactAddress?: SortOrder
     birthday?: SortOrder
     formalizedAt?: SortOrder
+    memberState?: SortOrder
+    memberStateUpdatedAt?: SortOrder
+    stateVersion?: SortOrder
+    registrationRole?: SortOrder
+    nation?: SortOrder
+    idCardBirthDate?: SortOrder
+    idCardAddress?: SortOrder
+    idCardExpire?: SortOrder
+    idCardLongTerm?: SortOrder
+    identityMaterialVerified?: SortOrder
+    identityMaterialVerifiedAt?: SortOrder
+    identityMaterialCheckStatus?: SortOrder
+    identityMaterialCheckMessage?: SortOrder
   }
 
   export type UserMinOrderByAggregateInput = {
@@ -90335,6 +96008,19 @@ export namespace Prisma {
     contactAddress?: SortOrder
     birthday?: SortOrder
     formalizedAt?: SortOrder
+    memberState?: SortOrder
+    memberStateUpdatedAt?: SortOrder
+    stateVersion?: SortOrder
+    registrationRole?: SortOrder
+    nation?: SortOrder
+    idCardBirthDate?: SortOrder
+    idCardAddress?: SortOrder
+    idCardExpire?: SortOrder
+    idCardLongTerm?: SortOrder
+    identityMaterialVerified?: SortOrder
+    identityMaterialVerifiedAt?: SortOrder
+    identityMaterialCheckStatus?: SortOrder
+    identityMaterialCheckMessage?: SortOrder
   }
 
   export type UserSumOrderByAggregateInput = {
@@ -90346,6 +96032,8 @@ export namespace Prisma {
     agentTier?: SortOrder
     providerTier?: SortOrder
     tierScore?: SortOrder
+    memberState?: SortOrder
+    stateVersion?: SortOrder
   }
 
   export type EnumRealNameStatusWithAggregatesFilter<$PrismaModel = never> = {
@@ -90433,27 +96121,26 @@ export namespace Prisma {
     _min?: NestedEnumMemberLevelFilter<$PrismaModel>
     _max?: NestedEnumMemberLevelFilter<$PrismaModel>
   }
-  export type JsonFilter<$PrismaModel = never> = 
-    | PatchUndefined<
-        Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
-        Required<JsonFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<JsonFilterBase<$PrismaModel>>, 'path'>>
 
-  export type JsonFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  export type EnumRoleNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoleNullableWithAggregatesFilter<$PrismaModel> | $Enums.Role | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumRoleNullableFilter<$PrismaModel>
+    _max?: NestedEnumRoleNullableFilter<$PrismaModel>
+  }
+
+  export type FloatNullableFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
   }
   export type JsonNullableFilter<$PrismaModel = never> = 
     | PatchUndefined<
@@ -90481,6 +96168,115 @@ export namespace Prisma {
   export type UserRelationFilter = {
     is?: UserWhereInput
     isNot?: UserWhereInput
+  }
+
+  export type IdentityMaterialCheckCountOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    frontKey?: SortOrder
+    backKey?: SortOrder
+    result?: SortOrder
+    confidence?: SortOrder
+    simulated?: SortOrder
+    frontFields?: SortOrder
+    backFields?: SortOrder
+    message?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type IdentityMaterialCheckAvgOrderByAggregateInput = {
+    confidence?: SortOrder
+  }
+
+  export type IdentityMaterialCheckMaxOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    frontKey?: SortOrder
+    backKey?: SortOrder
+    result?: SortOrder
+    confidence?: SortOrder
+    simulated?: SortOrder
+    message?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type IdentityMaterialCheckMinOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    frontKey?: SortOrder
+    backKey?: SortOrder
+    result?: SortOrder
+    confidence?: SortOrder
+    simulated?: SortOrder
+    message?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type IdentityMaterialCheckSumOrderByAggregateInput = {
+    confidence?: SortOrder
+  }
+
+  export type FloatNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedFloatNullableFilter<$PrismaModel>
+    _min?: NestedFloatNullableFilter<$PrismaModel>
+    _max?: NestedFloatNullableFilter<$PrismaModel>
+  }
+  export type JsonNullableWithAggregatesFilter<$PrismaModel = never> = 
+    | PatchUndefined<
+        Either<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedJsonNullableFilter<$PrismaModel>
+    _max?: NestedJsonNullableFilter<$PrismaModel>
+  }
+  export type JsonFilter<$PrismaModel = never> = 
+    | PatchUndefined<
+        Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
 
   export type TemplateNullableRelationFilter = {
@@ -90596,31 +96392,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedJsonFilter<$PrismaModel>
     _max?: NestedJsonFilter<$PrismaModel>
-  }
-  export type JsonNullableWithAggregatesFilter<$PrismaModel = never> = 
-    | PatchUndefined<
-        Either<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
-        Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
-
-  export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedJsonNullableFilter<$PrismaModel>
-    _max?: NestedJsonNullableFilter<$PrismaModel>
   }
 
   export type StringNullableListFilter<$PrismaModel = never> = {
@@ -90840,11 +96611,21 @@ export namespace Prisma {
     none?: FlowAttachmentWhereInput
   }
 
+  export type AssetShareListRelationFilter = {
+    every?: AssetShareWhereInput
+    some?: AssetShareWhereInput
+    none?: AssetShareWhereInput
+  }
+
   export type WorkImageRefOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
   export type FlowAttachmentOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type AssetShareOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -90944,6 +96725,83 @@ export namespace Prisma {
   export type AssetRelationFilter = {
     is?: AssetWhereInput
     isNot?: AssetWhereInput
+  }
+
+  export type AssetShareHideListRelationFilter = {
+    every?: AssetShareHideWhereInput
+    some?: AssetShareHideWhereInput
+    none?: AssetShareHideWhereInput
+  }
+
+  export type AssetShareHideOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type AssetShareAssetIdTargetTypeTargetIdCompoundUniqueInput = {
+    assetId: string
+    targetType: string
+    targetId: string
+  }
+
+  export type AssetShareCountOrderByAggregateInput = {
+    id?: SortOrder
+    assetId?: SortOrder
+    targetType?: SortOrder
+    targetId?: SortOrder
+    ownerId?: SortOrder
+    sharedAt?: SortOrder
+    revokedAt?: SortOrder
+  }
+
+  export type AssetShareMaxOrderByAggregateInput = {
+    id?: SortOrder
+    assetId?: SortOrder
+    targetType?: SortOrder
+    targetId?: SortOrder
+    ownerId?: SortOrder
+    sharedAt?: SortOrder
+    revokedAt?: SortOrder
+  }
+
+  export type AssetShareMinOrderByAggregateInput = {
+    id?: SortOrder
+    assetId?: SortOrder
+    targetType?: SortOrder
+    targetId?: SortOrder
+    ownerId?: SortOrder
+    sharedAt?: SortOrder
+    revokedAt?: SortOrder
+  }
+
+  export type AssetShareRelationFilter = {
+    is?: AssetShareWhereInput
+    isNot?: AssetShareWhereInput
+  }
+
+  export type AssetShareHideShareIdUserIdCompoundUniqueInput = {
+    shareId: string
+    userId: string
+  }
+
+  export type AssetShareHideCountOrderByAggregateInput = {
+    id?: SortOrder
+    shareId?: SortOrder
+    userId?: SortOrder
+    hiddenAt?: SortOrder
+  }
+
+  export type AssetShareHideMaxOrderByAggregateInput = {
+    id?: SortOrder
+    shareId?: SortOrder
+    userId?: SortOrder
+    hiddenAt?: SortOrder
+  }
+
+  export type AssetShareHideMinOrderByAggregateInput = {
+    id?: SortOrder
+    shareId?: SortOrder
+    userId?: SortOrder
+    hiddenAt?: SortOrder
   }
 
   export type WorkImageRefCountOrderByAggregateInput = {
@@ -91104,6 +96962,7 @@ export namespace Prisma {
     agentReviewedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type WithdrawalAvgOrderByAggregateInput = {
@@ -91124,6 +96983,7 @@ export namespace Prisma {
     agentReviewedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type WithdrawalMinOrderByAggregateInput = {
@@ -91140,6 +97000,7 @@ export namespace Prisma {
     agentReviewedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type WithdrawalSumOrderByAggregateInput = {
@@ -91197,13 +97058,6 @@ export namespace Prisma {
     in?: $Enums.TicketStatus[] | ListEnumTicketStatusFieldRefInput<$PrismaModel>
     notIn?: $Enums.TicketStatus[] | ListEnumTicketStatusFieldRefInput<$PrismaModel>
     not?: NestedEnumTicketStatusFilter<$PrismaModel> | $Enums.TicketStatus
-  }
-
-  export type EnumRoleNullableFilter<$PrismaModel = never> = {
-    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
-    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    not?: NestedEnumRoleNullableFilter<$PrismaModel> | $Enums.Role | null
   }
 
   export type TicketCountOrderByAggregateInput = {
@@ -91281,16 +97135,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumTicketStatusFilter<$PrismaModel>
     _max?: NestedEnumTicketStatusFilter<$PrismaModel>
-  }
-
-  export type EnumRoleNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
-    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    not?: NestedEnumRoleNullableWithAggregatesFilter<$PrismaModel> | $Enums.Role | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedEnumRoleNullableFilter<$PrismaModel>
-    _max?: NestedEnumRoleNullableFilter<$PrismaModel>
   }
 
   export type EnumMessageTypeFilter<$PrismaModel = never> = {
@@ -91418,17 +97262,6 @@ export namespace Prisma {
     not?: NestedFloatFilter<$PrismaModel> | number
   }
 
-  export type FloatNullableFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
-  }
-
   export type ReviewCountOrderByAggregateInput = {
     id?: SortOrder
     userId?: SortOrder
@@ -91495,22 +97328,6 @@ export namespace Prisma {
     _sum?: NestedFloatFilter<$PrismaModel>
     _min?: NestedFloatFilter<$PrismaModel>
     _max?: NestedFloatFilter<$PrismaModel>
-  }
-
-  export type FloatNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _avg?: NestedFloatNullableFilter<$PrismaModel>
-    _sum?: NestedFloatNullableFilter<$PrismaModel>
-    _min?: NestedFloatNullableFilter<$PrismaModel>
-    _max?: NestedFloatNullableFilter<$PrismaModel>
   }
 
   export type MessageRelationFilter = {
@@ -91595,6 +97412,7 @@ export namespace Prisma {
     settleError?: SortOrder
     settledAt?: SortOrder
     stageEnteredAt?: SortOrder
+    flowTicketId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrder
@@ -91629,6 +97447,7 @@ export namespace Prisma {
     settleError?: SortOrder
     settledAt?: SortOrder
     stageEnteredAt?: SortOrder
+    flowTicketId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrder
@@ -91663,6 +97482,7 @@ export namespace Prisma {
     settleError?: SortOrder
     settledAt?: SortOrder
     stageEnteredAt?: SortOrder
+    flowTicketId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrder
@@ -91766,6 +97586,7 @@ export namespace Prisma {
     ownerAgentId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type RecruitLeadMaxOrderByAggregateInput = {
@@ -91779,6 +97600,7 @@ export namespace Prisma {
     ownerAgentId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type RecruitLeadMinOrderByAggregateInput = {
@@ -91792,6 +97614,7 @@ export namespace Prisma {
     ownerAgentId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type WalletLogCountOrderByAggregateInput = {
@@ -92194,6 +98017,16 @@ export namespace Prisma {
     updatedAt?: SortOrder
   }
 
+  export type TeamJoinTransitionListRelationFilter = {
+    every?: TeamJoinTransitionWhereInput
+    some?: TeamJoinTransitionWhereInput
+    none?: TeamJoinTransitionWhereInput
+  }
+
+  export type TeamJoinTransitionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type TeamJoinApplicationCountOrderByAggregateInput = {
     id?: SortOrder
     userId?: SortOrder
@@ -92210,6 +98043,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type TeamJoinApplicationMaxOrderByAggregateInput = {
@@ -92228,6 +98062,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrder
+    flowTicketId?: SortOrder
   }
 
   export type TeamJoinApplicationMinOrderByAggregateInput = {
@@ -92246,6 +98081,60 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     applicantRoleAtSubmission?: SortOrder
+    flowTicketId?: SortOrder
+  }
+
+  export type TeamJoinApplicationRelationFilter = {
+    is?: TeamJoinApplicationWhereInput
+    isNot?: TeamJoinApplicationWhereInput
+  }
+
+  export type TeamJoinTransitionApplicationIdIdempotencyKeyCompoundUniqueInput = {
+    applicationId: string
+    idempotencyKey: string
+  }
+
+  export type TeamJoinTransitionCountOrderByAggregateInput = {
+    id?: SortOrder
+    applicationId?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    action?: SortOrder
+    actorId?: SortOrder
+    actorRole?: SortOrder
+    actorName?: SortOrder
+    reason?: SortOrder
+    snapshot?: SortOrder
+    idempotencyKey?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type TeamJoinTransitionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    applicationId?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    action?: SortOrder
+    actorId?: SortOrder
+    actorRole?: SortOrder
+    actorName?: SortOrder
+    reason?: SortOrder
+    idempotencyKey?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type TeamJoinTransitionMinOrderByAggregateInput = {
+    id?: SortOrder
+    applicationId?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    action?: SortOrder
+    actorId?: SortOrder
+    actorRole?: SortOrder
+    actorName?: SortOrder
+    reason?: SortOrder
+    idempotencyKey?: SortOrder
+    createdAt?: SortOrder
   }
 
   export type RoleDowngradeTransitionListRelationFilter = {
@@ -93831,6 +99720,8 @@ export namespace Prisma {
     defVersion?: SortOrder
     version?: SortOrder
     title?: SortOrder
+    titleKey?: SortOrder
+    titleParams?: SortOrder
     summary?: SortOrder
     initiatorId?: SortOrder
     initiatorRole?: SortOrder
@@ -93867,6 +99758,7 @@ export namespace Prisma {
     defVersion?: SortOrder
     version?: SortOrder
     title?: SortOrder
+    titleKey?: SortOrder
     summary?: SortOrder
     initiatorId?: SortOrder
     initiatorRole?: SortOrder
@@ -93894,6 +99786,7 @@ export namespace Prisma {
     defVersion?: SortOrder
     version?: SortOrder
     title?: SortOrder
+    titleKey?: SortOrder
     summary?: SortOrder
     initiatorId?: SortOrder
     initiatorRole?: SortOrder
@@ -94478,6 +100371,13 @@ export namespace Prisma {
     connect?: UserWhereUniqueInput | UserWhereUniqueInput[]
   }
 
+  export type IdentityMaterialCheckCreateNestedManyWithoutUserInput = {
+    create?: XOR<IdentityMaterialCheckCreateWithoutUserInput, IdentityMaterialCheckUncheckedCreateWithoutUserInput> | IdentityMaterialCheckCreateWithoutUserInput[] | IdentityMaterialCheckUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: IdentityMaterialCheckCreateOrConnectWithoutUserInput | IdentityMaterialCheckCreateOrConnectWithoutUserInput[]
+    createMany?: IdentityMaterialCheckCreateManyUserInputEnvelope
+    connect?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+  }
+
   export type TicketCreateNestedManyWithoutReporterInput = {
     create?: XOR<TicketCreateWithoutReporterInput, TicketUncheckedCreateWithoutReporterInput> | TicketCreateWithoutReporterInput[] | TicketUncheckedCreateWithoutReporterInput[]
     connectOrCreate?: TicketCreateOrConnectWithoutReporterInput | TicketCreateOrConnectWithoutReporterInput[]
@@ -94637,6 +100537,13 @@ export namespace Prisma {
     connect?: UserWhereUniqueInput | UserWhereUniqueInput[]
   }
 
+  export type IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<IdentityMaterialCheckCreateWithoutUserInput, IdentityMaterialCheckUncheckedCreateWithoutUserInput> | IdentityMaterialCheckCreateWithoutUserInput[] | IdentityMaterialCheckUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: IdentityMaterialCheckCreateOrConnectWithoutUserInput | IdentityMaterialCheckCreateOrConnectWithoutUserInput[]
+    createMany?: IdentityMaterialCheckCreateManyUserInputEnvelope
+    connect?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+  }
+
   export type TicketUncheckedCreateNestedManyWithoutReporterInput = {
     create?: XOR<TicketCreateWithoutReporterInput, TicketUncheckedCreateWithoutReporterInput> | TicketCreateWithoutReporterInput[] | TicketUncheckedCreateWithoutReporterInput[]
     connectOrCreate?: TicketCreateOrConnectWithoutReporterInput | TicketCreateOrConnectWithoutReporterInput[]
@@ -94783,6 +100690,10 @@ export namespace Prisma {
     set?: $Enums.MemberLevel
   }
 
+  export type NullableEnumRoleFieldUpdateOperationsInput = {
+    set?: $Enums.Role | null
+  }
+
   export type ProjectUpdateManyWithoutUserNestedInput = {
     create?: XOR<ProjectCreateWithoutUserInput, ProjectUncheckedCreateWithoutUserInput> | ProjectCreateWithoutUserInput[] | ProjectUncheckedCreateWithoutUserInput[]
     connectOrCreate?: ProjectCreateOrConnectWithoutUserInput | ProjectCreateOrConnectWithoutUserInput[]
@@ -94909,6 +100820,20 @@ export namespace Prisma {
     update?: UserUpdateWithWhereUniqueWithoutAgentInput | UserUpdateWithWhereUniqueWithoutAgentInput[]
     updateMany?: UserUpdateManyWithWhereWithoutAgentInput | UserUpdateManyWithWhereWithoutAgentInput[]
     deleteMany?: UserScalarWhereInput | UserScalarWhereInput[]
+  }
+
+  export type IdentityMaterialCheckUpdateManyWithoutUserNestedInput = {
+    create?: XOR<IdentityMaterialCheckCreateWithoutUserInput, IdentityMaterialCheckUncheckedCreateWithoutUserInput> | IdentityMaterialCheckCreateWithoutUserInput[] | IdentityMaterialCheckUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: IdentityMaterialCheckCreateOrConnectWithoutUserInput | IdentityMaterialCheckCreateOrConnectWithoutUserInput[]
+    upsert?: IdentityMaterialCheckUpsertWithWhereUniqueWithoutUserInput | IdentityMaterialCheckUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: IdentityMaterialCheckCreateManyUserInputEnvelope
+    set?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    disconnect?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    delete?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    connect?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    update?: IdentityMaterialCheckUpdateWithWhereUniqueWithoutUserInput | IdentityMaterialCheckUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: IdentityMaterialCheckUpdateManyWithWhereWithoutUserInput | IdentityMaterialCheckUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: IdentityMaterialCheckScalarWhereInput | IdentityMaterialCheckScalarWhereInput[]
   }
 
   export type TicketUpdateManyWithoutReporterNestedInput = {
@@ -95225,6 +101150,20 @@ export namespace Prisma {
     deleteMany?: UserScalarWhereInput | UserScalarWhereInput[]
   }
 
+  export type IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<IdentityMaterialCheckCreateWithoutUserInput, IdentityMaterialCheckUncheckedCreateWithoutUserInput> | IdentityMaterialCheckCreateWithoutUserInput[] | IdentityMaterialCheckUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: IdentityMaterialCheckCreateOrConnectWithoutUserInput | IdentityMaterialCheckCreateOrConnectWithoutUserInput[]
+    upsert?: IdentityMaterialCheckUpsertWithWhereUniqueWithoutUserInput | IdentityMaterialCheckUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: IdentityMaterialCheckCreateManyUserInputEnvelope
+    set?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    disconnect?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    delete?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    connect?: IdentityMaterialCheckWhereUniqueInput | IdentityMaterialCheckWhereUniqueInput[]
+    update?: IdentityMaterialCheckUpdateWithWhereUniqueWithoutUserInput | IdentityMaterialCheckUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: IdentityMaterialCheckUpdateManyWithWhereWithoutUserInput | IdentityMaterialCheckUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: IdentityMaterialCheckScalarWhereInput | IdentityMaterialCheckScalarWhereInput[]
+  }
+
   export type TicketUncheckedUpdateManyWithoutReporterNestedInput = {
     create?: XOR<TicketCreateWithoutReporterInput, TicketUncheckedCreateWithoutReporterInput> | TicketCreateWithoutReporterInput[] | TicketUncheckedCreateWithoutReporterInput[]
     connectOrCreate?: TicketCreateOrConnectWithoutReporterInput | TicketCreateOrConnectWithoutReporterInput[]
@@ -95429,6 +101368,28 @@ export namespace Prisma {
     update?: TeamJoinApplicationUpdateWithWhereUniqueWithoutUserInput | TeamJoinApplicationUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: TeamJoinApplicationUpdateManyWithWhereWithoutUserInput | TeamJoinApplicationUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: TeamJoinApplicationScalarWhereInput | TeamJoinApplicationScalarWhereInput[]
+  }
+
+  export type UserCreateNestedOneWithoutIdentityMaterialChecksInput = {
+    create?: XOR<UserCreateWithoutIdentityMaterialChecksInput, UserUncheckedCreateWithoutIdentityMaterialChecksInput>
+    connectOrCreate?: UserCreateOrConnectWithoutIdentityMaterialChecksInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type NullableFloatFieldUpdateOperationsInput = {
+    set?: number | null
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
+  }
+
+  export type UserUpdateOneRequiredWithoutIdentityMaterialChecksNestedInput = {
+    create?: XOR<UserCreateWithoutIdentityMaterialChecksInput, UserUncheckedCreateWithoutIdentityMaterialChecksInput>
+    connectOrCreate?: UserCreateOrConnectWithoutIdentityMaterialChecksInput
+    upsert?: UserUpsertWithoutIdentityMaterialChecksInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutIdentityMaterialChecksInput, UserUpdateWithoutIdentityMaterialChecksInput>, UserUncheckedUpdateWithoutIdentityMaterialChecksInput>
   }
 
   export type UserCreateNestedOneWithoutProjectsInput = {
@@ -95701,6 +101662,13 @@ export namespace Prisma {
     connect?: FlowAttachmentWhereUniqueInput | FlowAttachmentWhereUniqueInput[]
   }
 
+  export type AssetShareCreateNestedManyWithoutAssetInput = {
+    create?: XOR<AssetShareCreateWithoutAssetInput, AssetShareUncheckedCreateWithoutAssetInput> | AssetShareCreateWithoutAssetInput[] | AssetShareUncheckedCreateWithoutAssetInput[]
+    connectOrCreate?: AssetShareCreateOrConnectWithoutAssetInput | AssetShareCreateOrConnectWithoutAssetInput[]
+    createMany?: AssetShareCreateManyAssetInputEnvelope
+    connect?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+  }
+
   export type WorkImageRefUncheckedCreateNestedManyWithoutAssetInput = {
     create?: XOR<WorkImageRefCreateWithoutAssetInput, WorkImageRefUncheckedCreateWithoutAssetInput> | WorkImageRefCreateWithoutAssetInput[] | WorkImageRefUncheckedCreateWithoutAssetInput[]
     connectOrCreate?: WorkImageRefCreateOrConnectWithoutAssetInput | WorkImageRefCreateOrConnectWithoutAssetInput[]
@@ -95713,6 +101681,13 @@ export namespace Prisma {
     connectOrCreate?: FlowAttachmentCreateOrConnectWithoutAssetInput | FlowAttachmentCreateOrConnectWithoutAssetInput[]
     createMany?: FlowAttachmentCreateManyAssetInputEnvelope
     connect?: FlowAttachmentWhereUniqueInput | FlowAttachmentWhereUniqueInput[]
+  }
+
+  export type AssetShareUncheckedCreateNestedManyWithoutAssetInput = {
+    create?: XOR<AssetShareCreateWithoutAssetInput, AssetShareUncheckedCreateWithoutAssetInput> | AssetShareCreateWithoutAssetInput[] | AssetShareUncheckedCreateWithoutAssetInput[]
+    connectOrCreate?: AssetShareCreateOrConnectWithoutAssetInput | AssetShareCreateOrConnectWithoutAssetInput[]
+    createMany?: AssetShareCreateManyAssetInputEnvelope
+    connect?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
   }
 
   export type NullableIntFieldUpdateOperationsInput = {
@@ -95759,6 +101734,20 @@ export namespace Prisma {
     deleteMany?: FlowAttachmentScalarWhereInput | FlowAttachmentScalarWhereInput[]
   }
 
+  export type AssetShareUpdateManyWithoutAssetNestedInput = {
+    create?: XOR<AssetShareCreateWithoutAssetInput, AssetShareUncheckedCreateWithoutAssetInput> | AssetShareCreateWithoutAssetInput[] | AssetShareUncheckedCreateWithoutAssetInput[]
+    connectOrCreate?: AssetShareCreateOrConnectWithoutAssetInput | AssetShareCreateOrConnectWithoutAssetInput[]
+    upsert?: AssetShareUpsertWithWhereUniqueWithoutAssetInput | AssetShareUpsertWithWhereUniqueWithoutAssetInput[]
+    createMany?: AssetShareCreateManyAssetInputEnvelope
+    set?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    disconnect?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    delete?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    connect?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    update?: AssetShareUpdateWithWhereUniqueWithoutAssetInput | AssetShareUpdateWithWhereUniqueWithoutAssetInput[]
+    updateMany?: AssetShareUpdateManyWithWhereWithoutAssetInput | AssetShareUpdateManyWithWhereWithoutAssetInput[]
+    deleteMany?: AssetShareScalarWhereInput | AssetShareScalarWhereInput[]
+  }
+
   export type WorkImageRefUncheckedUpdateManyWithoutAssetNestedInput = {
     create?: XOR<WorkImageRefCreateWithoutAssetInput, WorkImageRefUncheckedCreateWithoutAssetInput> | WorkImageRefCreateWithoutAssetInput[] | WorkImageRefUncheckedCreateWithoutAssetInput[]
     connectOrCreate?: WorkImageRefCreateOrConnectWithoutAssetInput | WorkImageRefCreateOrConnectWithoutAssetInput[]
@@ -95785,6 +101774,90 @@ export namespace Prisma {
     update?: FlowAttachmentUpdateWithWhereUniqueWithoutAssetInput | FlowAttachmentUpdateWithWhereUniqueWithoutAssetInput[]
     updateMany?: FlowAttachmentUpdateManyWithWhereWithoutAssetInput | FlowAttachmentUpdateManyWithWhereWithoutAssetInput[]
     deleteMany?: FlowAttachmentScalarWhereInput | FlowAttachmentScalarWhereInput[]
+  }
+
+  export type AssetShareUncheckedUpdateManyWithoutAssetNestedInput = {
+    create?: XOR<AssetShareCreateWithoutAssetInput, AssetShareUncheckedCreateWithoutAssetInput> | AssetShareCreateWithoutAssetInput[] | AssetShareUncheckedCreateWithoutAssetInput[]
+    connectOrCreate?: AssetShareCreateOrConnectWithoutAssetInput | AssetShareCreateOrConnectWithoutAssetInput[]
+    upsert?: AssetShareUpsertWithWhereUniqueWithoutAssetInput | AssetShareUpsertWithWhereUniqueWithoutAssetInput[]
+    createMany?: AssetShareCreateManyAssetInputEnvelope
+    set?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    disconnect?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    delete?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    connect?: AssetShareWhereUniqueInput | AssetShareWhereUniqueInput[]
+    update?: AssetShareUpdateWithWhereUniqueWithoutAssetInput | AssetShareUpdateWithWhereUniqueWithoutAssetInput[]
+    updateMany?: AssetShareUpdateManyWithWhereWithoutAssetInput | AssetShareUpdateManyWithWhereWithoutAssetInput[]
+    deleteMany?: AssetShareScalarWhereInput | AssetShareScalarWhereInput[]
+  }
+
+  export type AssetCreateNestedOneWithoutSharesInput = {
+    create?: XOR<AssetCreateWithoutSharesInput, AssetUncheckedCreateWithoutSharesInput>
+    connectOrCreate?: AssetCreateOrConnectWithoutSharesInput
+    connect?: AssetWhereUniqueInput
+  }
+
+  export type AssetShareHideCreateNestedManyWithoutShareInput = {
+    create?: XOR<AssetShareHideCreateWithoutShareInput, AssetShareHideUncheckedCreateWithoutShareInput> | AssetShareHideCreateWithoutShareInput[] | AssetShareHideUncheckedCreateWithoutShareInput[]
+    connectOrCreate?: AssetShareHideCreateOrConnectWithoutShareInput | AssetShareHideCreateOrConnectWithoutShareInput[]
+    createMany?: AssetShareHideCreateManyShareInputEnvelope
+    connect?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+  }
+
+  export type AssetShareHideUncheckedCreateNestedManyWithoutShareInput = {
+    create?: XOR<AssetShareHideCreateWithoutShareInput, AssetShareHideUncheckedCreateWithoutShareInput> | AssetShareHideCreateWithoutShareInput[] | AssetShareHideUncheckedCreateWithoutShareInput[]
+    connectOrCreate?: AssetShareHideCreateOrConnectWithoutShareInput | AssetShareHideCreateOrConnectWithoutShareInput[]
+    createMany?: AssetShareHideCreateManyShareInputEnvelope
+    connect?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+  }
+
+  export type AssetUpdateOneRequiredWithoutSharesNestedInput = {
+    create?: XOR<AssetCreateWithoutSharesInput, AssetUncheckedCreateWithoutSharesInput>
+    connectOrCreate?: AssetCreateOrConnectWithoutSharesInput
+    upsert?: AssetUpsertWithoutSharesInput
+    connect?: AssetWhereUniqueInput
+    update?: XOR<XOR<AssetUpdateToOneWithWhereWithoutSharesInput, AssetUpdateWithoutSharesInput>, AssetUncheckedUpdateWithoutSharesInput>
+  }
+
+  export type AssetShareHideUpdateManyWithoutShareNestedInput = {
+    create?: XOR<AssetShareHideCreateWithoutShareInput, AssetShareHideUncheckedCreateWithoutShareInput> | AssetShareHideCreateWithoutShareInput[] | AssetShareHideUncheckedCreateWithoutShareInput[]
+    connectOrCreate?: AssetShareHideCreateOrConnectWithoutShareInput | AssetShareHideCreateOrConnectWithoutShareInput[]
+    upsert?: AssetShareHideUpsertWithWhereUniqueWithoutShareInput | AssetShareHideUpsertWithWhereUniqueWithoutShareInput[]
+    createMany?: AssetShareHideCreateManyShareInputEnvelope
+    set?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    disconnect?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    delete?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    connect?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    update?: AssetShareHideUpdateWithWhereUniqueWithoutShareInput | AssetShareHideUpdateWithWhereUniqueWithoutShareInput[]
+    updateMany?: AssetShareHideUpdateManyWithWhereWithoutShareInput | AssetShareHideUpdateManyWithWhereWithoutShareInput[]
+    deleteMany?: AssetShareHideScalarWhereInput | AssetShareHideScalarWhereInput[]
+  }
+
+  export type AssetShareHideUncheckedUpdateManyWithoutShareNestedInput = {
+    create?: XOR<AssetShareHideCreateWithoutShareInput, AssetShareHideUncheckedCreateWithoutShareInput> | AssetShareHideCreateWithoutShareInput[] | AssetShareHideUncheckedCreateWithoutShareInput[]
+    connectOrCreate?: AssetShareHideCreateOrConnectWithoutShareInput | AssetShareHideCreateOrConnectWithoutShareInput[]
+    upsert?: AssetShareHideUpsertWithWhereUniqueWithoutShareInput | AssetShareHideUpsertWithWhereUniqueWithoutShareInput[]
+    createMany?: AssetShareHideCreateManyShareInputEnvelope
+    set?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    disconnect?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    delete?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    connect?: AssetShareHideWhereUniqueInput | AssetShareHideWhereUniqueInput[]
+    update?: AssetShareHideUpdateWithWhereUniqueWithoutShareInput | AssetShareHideUpdateWithWhereUniqueWithoutShareInput[]
+    updateMany?: AssetShareHideUpdateManyWithWhereWithoutShareInput | AssetShareHideUpdateManyWithWhereWithoutShareInput[]
+    deleteMany?: AssetShareHideScalarWhereInput | AssetShareHideScalarWhereInput[]
+  }
+
+  export type AssetShareCreateNestedOneWithoutHidesInput = {
+    create?: XOR<AssetShareCreateWithoutHidesInput, AssetShareUncheckedCreateWithoutHidesInput>
+    connectOrCreate?: AssetShareCreateOrConnectWithoutHidesInput
+    connect?: AssetShareWhereUniqueInput
+  }
+
+  export type AssetShareUpdateOneRequiredWithoutHidesNestedInput = {
+    create?: XOR<AssetShareCreateWithoutHidesInput, AssetShareUncheckedCreateWithoutHidesInput>
+    connectOrCreate?: AssetShareCreateOrConnectWithoutHidesInput
+    upsert?: AssetShareUpsertWithoutHidesInput
+    connect?: AssetShareWhereUniqueInput
+    update?: XOR<XOR<AssetShareUpdateToOneWithWhereWithoutHidesInput, AssetShareUpdateWithoutHidesInput>, AssetShareUncheckedUpdateWithoutHidesInput>
   }
 
   export type AssetCreateNestedOneWithoutRefsInput = {
@@ -95911,10 +101984,6 @@ export namespace Prisma {
 
   export type EnumTicketStatusFieldUpdateOperationsInput = {
     set?: $Enums.TicketStatus
-  }
-
-  export type NullableEnumRoleFieldUpdateOperationsInput = {
-    set?: $Enums.Role | null
   }
 
   export type UserUpdateOneRequiredWithoutTicketsReporterNestedInput = {
@@ -96045,14 +102114,6 @@ export namespace Prisma {
 
   export type FloatFieldUpdateOperationsInput = {
     set?: number
-    increment?: number
-    decrement?: number
-    multiply?: number
-    divide?: number
-  }
-
-  export type NullableFloatFieldUpdateOperationsInput = {
-    set?: number | null
     increment?: number
     decrement?: number
     multiply?: number
@@ -96426,12 +102487,68 @@ export namespace Prisma {
     connect?: UserWhereUniqueInput
   }
 
+  export type TeamJoinTransitionCreateNestedManyWithoutApplicationInput = {
+    create?: XOR<TeamJoinTransitionCreateWithoutApplicationInput, TeamJoinTransitionUncheckedCreateWithoutApplicationInput> | TeamJoinTransitionCreateWithoutApplicationInput[] | TeamJoinTransitionUncheckedCreateWithoutApplicationInput[]
+    connectOrCreate?: TeamJoinTransitionCreateOrConnectWithoutApplicationInput | TeamJoinTransitionCreateOrConnectWithoutApplicationInput[]
+    createMany?: TeamJoinTransitionCreateManyApplicationInputEnvelope
+    connect?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+  }
+
+  export type TeamJoinTransitionUncheckedCreateNestedManyWithoutApplicationInput = {
+    create?: XOR<TeamJoinTransitionCreateWithoutApplicationInput, TeamJoinTransitionUncheckedCreateWithoutApplicationInput> | TeamJoinTransitionCreateWithoutApplicationInput[] | TeamJoinTransitionUncheckedCreateWithoutApplicationInput[]
+    connectOrCreate?: TeamJoinTransitionCreateOrConnectWithoutApplicationInput | TeamJoinTransitionCreateOrConnectWithoutApplicationInput[]
+    createMany?: TeamJoinTransitionCreateManyApplicationInputEnvelope
+    connect?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+  }
+
   export type UserUpdateOneRequiredWithoutJoinApplicationsNestedInput = {
     create?: XOR<UserCreateWithoutJoinApplicationsInput, UserUncheckedCreateWithoutJoinApplicationsInput>
     connectOrCreate?: UserCreateOrConnectWithoutJoinApplicationsInput
     upsert?: UserUpsertWithoutJoinApplicationsInput
     connect?: UserWhereUniqueInput
     update?: XOR<XOR<UserUpdateToOneWithWhereWithoutJoinApplicationsInput, UserUpdateWithoutJoinApplicationsInput>, UserUncheckedUpdateWithoutJoinApplicationsInput>
+  }
+
+  export type TeamJoinTransitionUpdateManyWithoutApplicationNestedInput = {
+    create?: XOR<TeamJoinTransitionCreateWithoutApplicationInput, TeamJoinTransitionUncheckedCreateWithoutApplicationInput> | TeamJoinTransitionCreateWithoutApplicationInput[] | TeamJoinTransitionUncheckedCreateWithoutApplicationInput[]
+    connectOrCreate?: TeamJoinTransitionCreateOrConnectWithoutApplicationInput | TeamJoinTransitionCreateOrConnectWithoutApplicationInput[]
+    upsert?: TeamJoinTransitionUpsertWithWhereUniqueWithoutApplicationInput | TeamJoinTransitionUpsertWithWhereUniqueWithoutApplicationInput[]
+    createMany?: TeamJoinTransitionCreateManyApplicationInputEnvelope
+    set?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    disconnect?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    delete?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    connect?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    update?: TeamJoinTransitionUpdateWithWhereUniqueWithoutApplicationInput | TeamJoinTransitionUpdateWithWhereUniqueWithoutApplicationInput[]
+    updateMany?: TeamJoinTransitionUpdateManyWithWhereWithoutApplicationInput | TeamJoinTransitionUpdateManyWithWhereWithoutApplicationInput[]
+    deleteMany?: TeamJoinTransitionScalarWhereInput | TeamJoinTransitionScalarWhereInput[]
+  }
+
+  export type TeamJoinTransitionUncheckedUpdateManyWithoutApplicationNestedInput = {
+    create?: XOR<TeamJoinTransitionCreateWithoutApplicationInput, TeamJoinTransitionUncheckedCreateWithoutApplicationInput> | TeamJoinTransitionCreateWithoutApplicationInput[] | TeamJoinTransitionUncheckedCreateWithoutApplicationInput[]
+    connectOrCreate?: TeamJoinTransitionCreateOrConnectWithoutApplicationInput | TeamJoinTransitionCreateOrConnectWithoutApplicationInput[]
+    upsert?: TeamJoinTransitionUpsertWithWhereUniqueWithoutApplicationInput | TeamJoinTransitionUpsertWithWhereUniqueWithoutApplicationInput[]
+    createMany?: TeamJoinTransitionCreateManyApplicationInputEnvelope
+    set?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    disconnect?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    delete?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    connect?: TeamJoinTransitionWhereUniqueInput | TeamJoinTransitionWhereUniqueInput[]
+    update?: TeamJoinTransitionUpdateWithWhereUniqueWithoutApplicationInput | TeamJoinTransitionUpdateWithWhereUniqueWithoutApplicationInput[]
+    updateMany?: TeamJoinTransitionUpdateManyWithWhereWithoutApplicationInput | TeamJoinTransitionUpdateManyWithWhereWithoutApplicationInput[]
+    deleteMany?: TeamJoinTransitionScalarWhereInput | TeamJoinTransitionScalarWhereInput[]
+  }
+
+  export type TeamJoinApplicationCreateNestedOneWithoutTransitionsInput = {
+    create?: XOR<TeamJoinApplicationCreateWithoutTransitionsInput, TeamJoinApplicationUncheckedCreateWithoutTransitionsInput>
+    connectOrCreate?: TeamJoinApplicationCreateOrConnectWithoutTransitionsInput
+    connect?: TeamJoinApplicationWhereUniqueInput
+  }
+
+  export type TeamJoinApplicationUpdateOneRequiredWithoutTransitionsNestedInput = {
+    create?: XOR<TeamJoinApplicationCreateWithoutTransitionsInput, TeamJoinApplicationUncheckedCreateWithoutTransitionsInput>
+    connectOrCreate?: TeamJoinApplicationCreateOrConnectWithoutTransitionsInput
+    upsert?: TeamJoinApplicationUpsertWithoutTransitionsInput
+    connect?: TeamJoinApplicationWhereUniqueInput
+    update?: XOR<XOR<TeamJoinApplicationUpdateToOneWithWhereWithoutTransitionsInput, TeamJoinApplicationUpdateWithoutTransitionsInput>, TeamJoinApplicationUncheckedUpdateWithoutTransitionsInput>
   }
 
   export type RoleDowngradeTransitionCreateNestedManyWithoutApplicationInput = {
@@ -97501,6 +103618,13 @@ export namespace Prisma {
     not?: NestedEnumMemberLevelFilter<$PrismaModel> | $Enums.MemberLevel
   }
 
+  export type NestedEnumRoleNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoleNullableFilter<$PrismaModel> | $Enums.Role | null
+  }
+
   export type NestedEnumRealNameStatusWithAggregatesFilter<$PrismaModel = never> = {
     equals?: $Enums.RealNameStatus | EnumRealNameStatusFieldRefInput<$PrismaModel>
     in?: $Enums.RealNameStatus[] | ListEnumRealNameStatusFieldRefInput<$PrismaModel>
@@ -97586,14 +103710,51 @@ export namespace Prisma {
     _min?: NestedEnumMemberLevelFilter<$PrismaModel>
     _max?: NestedEnumMemberLevelFilter<$PrismaModel>
   }
-  export type NestedJsonFilter<$PrismaModel = never> = 
-    | PatchUndefined<
-        Either<Required<NestedJsonFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>,
-        Required<NestedJsonFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>
 
-  export type NestedJsonFilterBase<$PrismaModel = never> = {
+  export type NestedEnumRoleNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
+    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumRoleNullableWithAggregatesFilter<$PrismaModel> | $Enums.Role | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumRoleNullableFilter<$PrismaModel>
+    _max?: NestedEnumRoleNullableFilter<$PrismaModel>
+  }
+
+  export type NestedFloatNullableFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
+  }
+
+  export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedFloatNullableFilter<$PrismaModel>
+    _min?: NestedFloatNullableFilter<$PrismaModel>
+    _max?: NestedFloatNullableFilter<$PrismaModel>
+  }
+  export type NestedJsonNullableFilter<$PrismaModel = never> = 
+    | PatchUndefined<
+        Either<Required<NestedJsonNullableFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>,
+        Required<NestedJsonNullableFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>
+
+  export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
     equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
     path?: string[]
     string_contains?: string | StringFieldRefInput<$PrismaModel>
@@ -97608,14 +103769,14 @@ export namespace Prisma {
     gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
     not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
-  export type NestedJsonNullableFilter<$PrismaModel = never> = 
+  export type NestedJsonFilter<$PrismaModel = never> = 
     | PatchUndefined<
-        Either<Required<NestedJsonNullableFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>,
-        Required<NestedJsonNullableFilterBase<$PrismaModel>>
+        Either<Required<NestedJsonFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>,
+        Required<NestedJsonFilterBase<$PrismaModel>>
       >
-    | OptionalFlat<Omit<Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>
+    | OptionalFlat<Omit<Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>
 
-  export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
+  export type NestedJsonFilterBase<$PrismaModel = never> = {
     equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
     path?: string[]
     string_contains?: string | StringFieldRefInput<$PrismaModel>
@@ -97664,17 +103825,6 @@ export namespace Prisma {
     _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
-  export type NestedFloatNullableFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
-  }
-
   export type NestedEnumTicketTypeFilter<$PrismaModel = never> = {
     equals?: $Enums.TicketType | EnumTicketTypeFieldRefInput<$PrismaModel>
     in?: $Enums.TicketType[] | ListEnumTicketTypeFieldRefInput<$PrismaModel>
@@ -97687,13 +103837,6 @@ export namespace Prisma {
     in?: $Enums.TicketStatus[] | ListEnumTicketStatusFieldRefInput<$PrismaModel>
     notIn?: $Enums.TicketStatus[] | ListEnumTicketStatusFieldRefInput<$PrismaModel>
     not?: NestedEnumTicketStatusFilter<$PrismaModel> | $Enums.TicketStatus
-  }
-
-  export type NestedEnumRoleNullableFilter<$PrismaModel = never> = {
-    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
-    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    not?: NestedEnumRoleNullableFilter<$PrismaModel> | $Enums.Role | null
   }
 
   export type NestedEnumTicketTypeWithAggregatesFilter<$PrismaModel = never> = {
@@ -97714,16 +103857,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumTicketStatusFilter<$PrismaModel>
     _max?: NestedEnumTicketStatusFilter<$PrismaModel>
-  }
-
-  export type NestedEnumRoleNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: $Enums.Role | EnumRoleFieldRefInput<$PrismaModel> | null
-    in?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    notIn?: $Enums.Role[] | ListEnumRoleFieldRefInput<$PrismaModel> | null
-    not?: NestedEnumRoleNullableWithAggregatesFilter<$PrismaModel> | $Enums.Role | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedEnumRoleNullableFilter<$PrismaModel>
-    _max?: NestedEnumRoleNullableFilter<$PrismaModel>
   }
 
   export type NestedEnumMessageTypeFilter<$PrismaModel = never> = {
@@ -97791,22 +103924,6 @@ export namespace Prisma {
     _sum?: NestedFloatFilter<$PrismaModel>
     _min?: NestedFloatFilter<$PrismaModel>
     _max?: NestedFloatFilter<$PrismaModel>
-  }
-
-  export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _avg?: NestedFloatNullableFilter<$PrismaModel>
-    _sum?: NestedFloatNullableFilter<$PrismaModel>
-    _min?: NestedFloatNullableFilter<$PrismaModel>
-    _max?: NestedFloatNullableFilter<$PrismaModel>
   }
 
   export type NestedEnumFlowKindFilter<$PrismaModel = never> = {
@@ -97998,6 +104115,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -98007,6 +104137,7 @@ export namespace Prisma {
     appeals?: TemplateAppealCreateNestedManyWithoutProviderInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -98074,6 +104205,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -98082,6 +104226,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -98238,6 +104383,19 @@ export namespace Prisma {
     contactAddress?: StringNullableFilter<"User"> | string | null
     birthday?: DateTimeNullableFilter<"User"> | Date | string | null
     formalizedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    memberState?: IntFilter<"User"> | number
+    memberStateUpdatedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    stateVersion?: IntFilter<"User"> | number
+    registrationRole?: EnumRoleNullableFilter<"User"> | $Enums.Role | null
+    nation?: StringNullableFilter<"User"> | string | null
+    idCardBirthDate?: StringNullableFilter<"User"> | string | null
+    idCardAddress?: StringNullableFilter<"User"> | string | null
+    idCardExpire?: StringNullableFilter<"User"> | string | null
+    idCardLongTerm?: BoolFilter<"User"> | boolean
+    identityMaterialVerified?: BoolFilter<"User"> | boolean
+    identityMaterialVerifiedAt?: DateTimeNullableFilter<"User"> | Date | string | null
+    identityMaterialCheckStatus?: StringNullableFilter<"User"> | string | null
+    identityMaterialCheckMessage?: StringNullableFilter<"User"> | string | null
   }
 
   export type ProjectCreateWithoutUserInput = {
@@ -98316,6 +104474,7 @@ export namespace Prisma {
     createdAt?: Date | string
     refs?: WorkImageRefCreateNestedManyWithoutAssetInput
     flowAttachments?: FlowAttachmentCreateNestedManyWithoutAssetInput
+    shares?: AssetShareCreateNestedManyWithoutAssetInput
   }
 
   export type AssetUncheckedCreateWithoutUserInput = {
@@ -98338,6 +104497,7 @@ export namespace Prisma {
     createdAt?: Date | string
     refs?: WorkImageRefUncheckedCreateNestedManyWithoutAssetInput
     flowAttachments?: FlowAttachmentUncheckedCreateNestedManyWithoutAssetInput
+    shares?: AssetShareUncheckedCreateNestedManyWithoutAssetInput
   }
 
   export type AssetCreateOrConnectWithoutUserInput = {
@@ -98490,6 +104650,7 @@ export namespace Prisma {
     agentReviewedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type WithdrawalUncheckedCreateWithoutProviderInput = {
@@ -98505,6 +104666,7 @@ export namespace Prisma {
     agentReviewedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type WithdrawalCreateOrConnectWithoutProviderInput = {
@@ -98625,6 +104787,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -98634,6 +104809,7 @@ export namespace Prisma {
     appeals?: TemplateAppealCreateNestedManyWithoutProviderInput
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -98702,6 +104878,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -98709,6 +104898,7 @@ export namespace Prisma {
     providerWallet?: ProviderWalletUncheckedCreateNestedOneWithoutProviderInput
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -98780,6 +104970,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -98789,6 +104992,7 @@ export namespace Prisma {
     appeals?: TemplateAppealCreateNestedManyWithoutProviderInput
     region?: RegionCreateNestedOneWithoutUsersInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -98856,6 +105060,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -98864,6 +105081,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -98888,6 +105106,42 @@ export namespace Prisma {
 
   export type UserCreateManyAgentInputEnvelope = {
     data: UserCreateManyAgentInput | UserCreateManyAgentInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type IdentityMaterialCheckCreateWithoutUserInput = {
+    id?: string
+    frontKey?: string | null
+    backKey?: string | null
+    result?: string
+    confidence?: number | null
+    simulated?: boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: string | null
+    createdAt?: Date | string
+  }
+
+  export type IdentityMaterialCheckUncheckedCreateWithoutUserInput = {
+    id?: string
+    frontKey?: string | null
+    backKey?: string | null
+    result?: string
+    confidence?: number | null
+    simulated?: boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: string | null
+    createdAt?: Date | string
+  }
+
+  export type IdentityMaterialCheckCreateOrConnectWithoutUserInput = {
+    where: IdentityMaterialCheckWhereUniqueInput
+    create: XOR<IdentityMaterialCheckCreateWithoutUserInput, IdentityMaterialCheckUncheckedCreateWithoutUserInput>
+  }
+
+  export type IdentityMaterialCheckCreateManyUserInputEnvelope = {
+    data: IdentityMaterialCheckCreateManyUserInput | IdentityMaterialCheckCreateManyUserInput[]
     skipDuplicates?: boolean
   }
 
@@ -99257,6 +105511,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -99295,6 +105550,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -99493,6 +105749,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
+    transitions?: TeamJoinTransitionCreateNestedManyWithoutApplicationInput
   }
 
   export type TeamJoinApplicationUncheckedCreateWithoutUserInput = {
@@ -99510,6 +105768,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
+    transitions?: TeamJoinTransitionUncheckedCreateNestedManyWithoutApplicationInput
   }
 
   export type TeamJoinApplicationCreateOrConnectWithoutUserInput = {
@@ -99745,6 +106005,7 @@ export namespace Prisma {
     agentReviewedAt?: DateTimeNullableFilter<"Withdrawal"> | Date | string | null
     createdAt?: DateTimeFilter<"Withdrawal"> | Date | string
     updatedAt?: DateTimeFilter<"Withdrawal"> | Date | string
+    flowTicketId?: StringNullableFilter<"Withdrawal"> | string | null
   }
 
   export type TemplateAppealUpsertWithWhereUniqueWithoutProviderInput = {
@@ -99870,6 +106131,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -99879,6 +106153,7 @@ export namespace Prisma {
     appeals?: TemplateAppealUpdateManyWithoutProviderNestedInput
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -99947,6 +106222,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -99954,6 +106242,7 @@ export namespace Prisma {
     providerWallet?: ProviderWalletUncheckedUpdateOneWithoutProviderNestedInput
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -99985,6 +106274,39 @@ export namespace Prisma {
   export type UserUpdateManyWithWhereWithoutAgentInput = {
     where: UserScalarWhereInput
     data: XOR<UserUpdateManyMutationInput, UserUncheckedUpdateManyWithoutAgentInput>
+  }
+
+  export type IdentityMaterialCheckUpsertWithWhereUniqueWithoutUserInput = {
+    where: IdentityMaterialCheckWhereUniqueInput
+    update: XOR<IdentityMaterialCheckUpdateWithoutUserInput, IdentityMaterialCheckUncheckedUpdateWithoutUserInput>
+    create: XOR<IdentityMaterialCheckCreateWithoutUserInput, IdentityMaterialCheckUncheckedCreateWithoutUserInput>
+  }
+
+  export type IdentityMaterialCheckUpdateWithWhereUniqueWithoutUserInput = {
+    where: IdentityMaterialCheckWhereUniqueInput
+    data: XOR<IdentityMaterialCheckUpdateWithoutUserInput, IdentityMaterialCheckUncheckedUpdateWithoutUserInput>
+  }
+
+  export type IdentityMaterialCheckUpdateManyWithWhereWithoutUserInput = {
+    where: IdentityMaterialCheckScalarWhereInput
+    data: XOR<IdentityMaterialCheckUpdateManyMutationInput, IdentityMaterialCheckUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type IdentityMaterialCheckScalarWhereInput = {
+    AND?: IdentityMaterialCheckScalarWhereInput | IdentityMaterialCheckScalarWhereInput[]
+    OR?: IdentityMaterialCheckScalarWhereInput[]
+    NOT?: IdentityMaterialCheckScalarWhereInput | IdentityMaterialCheckScalarWhereInput[]
+    id?: StringFilter<"IdentityMaterialCheck"> | string
+    userId?: StringFilter<"IdentityMaterialCheck"> | string
+    frontKey?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    backKey?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    result?: StringFilter<"IdentityMaterialCheck"> | string
+    confidence?: FloatNullableFilter<"IdentityMaterialCheck"> | number | null
+    simulated?: BoolFilter<"IdentityMaterialCheck"> | boolean
+    frontFields?: JsonNullableFilter<"IdentityMaterialCheck">
+    backFields?: JsonNullableFilter<"IdentityMaterialCheck">
+    message?: StringNullableFilter<"IdentityMaterialCheck"> | string | null
+    createdAt?: DateTimeFilter<"IdentityMaterialCheck"> | Date | string
   }
 
   export type TicketUpsertWithWhereUniqueWithoutReporterInput = {
@@ -100238,6 +106560,7 @@ export namespace Prisma {
     settleError?: StringNullableFilter<"QualificationApplication"> | string | null
     settledAt?: DateTimeNullableFilter<"QualificationApplication"> | Date | string | null
     stageEnteredAt?: DateTimeNullableFilter<"QualificationApplication"> | Date | string | null
+    flowTicketId?: StringNullableFilter<"QualificationApplication"> | string | null
     createdAt?: DateTimeFilter<"QualificationApplication"> | Date | string
     updatedAt?: DateTimeFilter<"QualificationApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableFilter<"QualificationApplication"> | string | null
@@ -100439,6 +106762,379 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"TeamJoinApplication"> | Date | string
     updatedAt?: DateTimeFilter<"TeamJoinApplication"> | Date | string
     applicantRoleAtSubmission?: StringNullableFilter<"TeamJoinApplication"> | string | null
+    flowTicketId?: StringNullableFilter<"TeamJoinApplication"> | string | null
+  }
+
+  export type UserCreateWithoutIdentityMaterialChecksInput = {
+    id?: string
+    phone?: string | null
+    wxOpenid?: string | null
+    qqOpenid?: string | null
+    password?: string | null
+    nickname?: string | null
+    avatar?: string | null
+    realName?: string | null
+    idCard?: string | null
+    idCardFront?: string | null
+    idCardBack?: string | null
+    realNameStatus?: $Enums.RealNameStatus
+    realNameVerifiedAt?: Date | string | null
+    bio?: string | null
+    email?: string | null
+    vipLevel?: number
+    locale?: string
+    role?: $Enums.Role
+    lastLoginAt?: Date | string | null
+    points?: number
+    totalSpent?: number
+    userBalance?: number
+    followingProviderCount?: number
+    serviceRoles?: UserCreateserviceRolesInput | $Enums.ServiceRole[]
+    pendingServiceRoles?: UserCreatependingServiceRolesInput | $Enums.ServiceRole[]
+    providerStatus?: $Enums.ProviderStatus
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    resetTokenHash?: string | null
+    resetTokenExpiry?: Date | string | null
+    resetTokenUsed?: boolean
+    regionPath?: string | null
+    status?: $Enums.UserStatus
+    isZombie?: boolean
+    zombieAt?: Date | string | null
+    suspendedAt?: Date | string | null
+    suspendedReason?: string | null
+    pendingRoleChangeId?: string | null
+    agentTier?: number
+    providerTier?: number
+    tierScore?: number
+    tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
+    projects?: ProjectCreateNestedManyWithoutUserInput
+    assets?: AssetCreateNestedManyWithoutUserInput
+    templates?: TemplateCreateNestedManyWithoutAuthorInput
+    orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
+    providerWallet?: ProviderWalletCreateNestedOneWithoutProviderInput
+    withdrawals?: WithdrawalCreateNestedManyWithoutProviderInput
+    appeals?: TemplateAppealCreateNestedManyWithoutProviderInput
+    region?: RegionCreateNestedOneWithoutUsersInput
+    agent?: UserCreateNestedOneWithoutAgentOfInput
+    agentOf?: UserCreateNestedManyWithoutAgentInput
+    ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
+    ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
+    ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
+    messagesAuthor?: MessageCreateNestedManyWithoutAuthorInput
+    messagesReceived?: MessageCreateNestedManyWithoutRecipientInput
+    reviews?: ReviewCreateNestedManyWithoutUserInput
+    reviewsReceived?: ReviewCreateNestedManyWithoutProviderInput
+    messageReads?: MessageReadCreateNestedManyWithoutUserInput
+    qualifications?: QualificationApplicationCreateNestedManyWithoutUserInput
+    contracts?: ProviderContractCreateNestedManyWithoutProviderInput
+    walletLogs?: WalletLogCreateNestedManyWithoutUserInput
+    agentWallet?: AgentWalletCreateNestedOneWithoutAgentInput
+    agentWalletLogs?: AgentWalletLogCreateNestedManyWithoutAgentInput
+    coupons?: UserCouponCreateNestedManyWithoutUserInput
+    joinApplications?: TeamJoinApplicationCreateNestedManyWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutIdentityMaterialChecksInput = {
+    id?: string
+    phone?: string | null
+    wxOpenid?: string | null
+    qqOpenid?: string | null
+    password?: string | null
+    nickname?: string | null
+    avatar?: string | null
+    realName?: string | null
+    idCard?: string | null
+    idCardFront?: string | null
+    idCardBack?: string | null
+    realNameStatus?: $Enums.RealNameStatus
+    realNameVerifiedAt?: Date | string | null
+    bio?: string | null
+    email?: string | null
+    vipLevel?: number
+    locale?: string
+    role?: $Enums.Role
+    lastLoginAt?: Date | string | null
+    points?: number
+    totalSpent?: number
+    userBalance?: number
+    followingProviderCount?: number
+    serviceRoles?: UserCreateserviceRolesInput | $Enums.ServiceRole[]
+    pendingServiceRoles?: UserCreatependingServiceRolesInput | $Enums.ServiceRole[]
+    providerStatus?: $Enums.ProviderStatus
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    regionId?: string | null
+    resetTokenHash?: string | null
+    resetTokenExpiry?: Date | string | null
+    resetTokenUsed?: boolean
+    agentId?: string | null
+    regionPath?: string | null
+    status?: $Enums.UserStatus
+    isZombie?: boolean
+    zombieAt?: Date | string | null
+    suspendedAt?: Date | string | null
+    suspendedReason?: string | null
+    pendingRoleChangeId?: string | null
+    agentTier?: number
+    providerTier?: number
+    tierScore?: number
+    tierUpdatedAt?: Date | string | null
+    unionid?: string | null
+    memberLevel?: $Enums.MemberLevel
+    gender?: string | null
+    contactAddress?: string | null
+    birthday?: Date | string | null
+    formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
+    projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
+    assets?: AssetUncheckedCreateNestedManyWithoutUserInput
+    templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
+    orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
+    providerWallet?: ProviderWalletUncheckedCreateNestedOneWithoutProviderInput
+    withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
+    appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
+    agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
+    ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
+    ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
+    messagesAuthor?: MessageUncheckedCreateNestedManyWithoutAuthorInput
+    messagesReceived?: MessageUncheckedCreateNestedManyWithoutRecipientInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
+    reviewsReceived?: ReviewUncheckedCreateNestedManyWithoutProviderInput
+    messageReads?: MessageReadUncheckedCreateNestedManyWithoutUserInput
+    qualifications?: QualificationApplicationUncheckedCreateNestedManyWithoutUserInput
+    contracts?: ProviderContractUncheckedCreateNestedManyWithoutProviderInput
+    walletLogs?: WalletLogUncheckedCreateNestedManyWithoutUserInput
+    agentWallet?: AgentWalletUncheckedCreateNestedOneWithoutAgentInput
+    agentWalletLogs?: AgentWalletLogUncheckedCreateNestedManyWithoutAgentInput
+    coupons?: UserCouponUncheckedCreateNestedManyWithoutUserInput
+    joinApplications?: TeamJoinApplicationUncheckedCreateNestedManyWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutIdentityMaterialChecksInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutIdentityMaterialChecksInput, UserUncheckedCreateWithoutIdentityMaterialChecksInput>
+  }
+
+  export type UserUpsertWithoutIdentityMaterialChecksInput = {
+    update: XOR<UserUpdateWithoutIdentityMaterialChecksInput, UserUncheckedUpdateWithoutIdentityMaterialChecksInput>
+    create: XOR<UserCreateWithoutIdentityMaterialChecksInput, UserUncheckedCreateWithoutIdentityMaterialChecksInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutIdentityMaterialChecksInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutIdentityMaterialChecksInput, UserUncheckedUpdateWithoutIdentityMaterialChecksInput>
+  }
+
+  export type UserUpdateWithoutIdentityMaterialChecksInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    qqOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    nickname?: NullableStringFieldUpdateOperationsInput | string | null
+    avatar?: NullableStringFieldUpdateOperationsInput | string | null
+    realName?: NullableStringFieldUpdateOperationsInput | string | null
+    idCard?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardFront?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBack?: NullableStringFieldUpdateOperationsInput | string | null
+    realNameStatus?: EnumRealNameStatusFieldUpdateOperationsInput | $Enums.RealNameStatus
+    realNameVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    vipLevel?: IntFieldUpdateOperationsInput | number
+    locale?: StringFieldUpdateOperationsInput | string
+    role?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    points?: IntFieldUpdateOperationsInput | number
+    totalSpent?: IntFieldUpdateOperationsInput | number
+    userBalance?: IntFieldUpdateOperationsInput | number
+    followingProviderCount?: IntFieldUpdateOperationsInput | number
+    serviceRoles?: UserUpdateserviceRolesInput | $Enums.ServiceRole[]
+    pendingServiceRoles?: UserUpdatependingServiceRolesInput | $Enums.ServiceRole[]
+    providerStatus?: EnumProviderStatusFieldUpdateOperationsInput | $Enums.ProviderStatus
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    resetTokenHash?: NullableStringFieldUpdateOperationsInput | string | null
+    resetTokenExpiry?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resetTokenUsed?: BoolFieldUpdateOperationsInput | boolean
+    regionPath?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+    isZombie?: BoolFieldUpdateOperationsInput | boolean
+    zombieAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspendedReason?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingRoleChangeId?: NullableStringFieldUpdateOperationsInput | string | null
+    agentTier?: IntFieldUpdateOperationsInput | number
+    providerTier?: IntFieldUpdateOperationsInput | number
+    tierScore?: IntFieldUpdateOperationsInput | number
+    tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
+    projects?: ProjectUpdateManyWithoutUserNestedInput
+    assets?: AssetUpdateManyWithoutUserNestedInput
+    templates?: TemplateUpdateManyWithoutAuthorNestedInput
+    orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
+    providerWallet?: ProviderWalletUpdateOneWithoutProviderNestedInput
+    withdrawals?: WithdrawalUpdateManyWithoutProviderNestedInput
+    appeals?: TemplateAppealUpdateManyWithoutProviderNestedInput
+    region?: RegionUpdateOneWithoutUsersNestedInput
+    agent?: UserUpdateOneWithoutAgentOfNestedInput
+    agentOf?: UserUpdateManyWithoutAgentNestedInput
+    ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
+    ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
+    ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
+    messagesAuthor?: MessageUpdateManyWithoutAuthorNestedInput
+    messagesReceived?: MessageUpdateManyWithoutRecipientNestedInput
+    reviews?: ReviewUpdateManyWithoutUserNestedInput
+    reviewsReceived?: ReviewUpdateManyWithoutProviderNestedInput
+    messageReads?: MessageReadUpdateManyWithoutUserNestedInput
+    qualifications?: QualificationApplicationUpdateManyWithoutUserNestedInput
+    contracts?: ProviderContractUpdateManyWithoutProviderNestedInput
+    walletLogs?: WalletLogUpdateManyWithoutUserNestedInput
+    agentWallet?: AgentWalletUpdateOneWithoutAgentNestedInput
+    agentWalletLogs?: AgentWalletLogUpdateManyWithoutAgentNestedInput
+    coupons?: UserCouponUpdateManyWithoutUserNestedInput
+    joinApplications?: TeamJoinApplicationUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutIdentityMaterialChecksInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    wxOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    qqOpenid?: NullableStringFieldUpdateOperationsInput | string | null
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    nickname?: NullableStringFieldUpdateOperationsInput | string | null
+    avatar?: NullableStringFieldUpdateOperationsInput | string | null
+    realName?: NullableStringFieldUpdateOperationsInput | string | null
+    idCard?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardFront?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBack?: NullableStringFieldUpdateOperationsInput | string | null
+    realNameStatus?: EnumRealNameStatusFieldUpdateOperationsInput | $Enums.RealNameStatus
+    realNameVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    vipLevel?: IntFieldUpdateOperationsInput | number
+    locale?: StringFieldUpdateOperationsInput | string
+    role?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    points?: IntFieldUpdateOperationsInput | number
+    totalSpent?: IntFieldUpdateOperationsInput | number
+    userBalance?: IntFieldUpdateOperationsInput | number
+    followingProviderCount?: IntFieldUpdateOperationsInput | number
+    serviceRoles?: UserUpdateserviceRolesInput | $Enums.ServiceRole[]
+    pendingServiceRoles?: UserUpdatependingServiceRolesInput | $Enums.ServiceRole[]
+    providerStatus?: EnumProviderStatusFieldUpdateOperationsInput | $Enums.ProviderStatus
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    regionId?: NullableStringFieldUpdateOperationsInput | string | null
+    resetTokenHash?: NullableStringFieldUpdateOperationsInput | string | null
+    resetTokenExpiry?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    resetTokenUsed?: BoolFieldUpdateOperationsInput | boolean
+    agentId?: NullableStringFieldUpdateOperationsInput | string | null
+    regionPath?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+    isZombie?: BoolFieldUpdateOperationsInput | boolean
+    zombieAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspendedReason?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingRoleChangeId?: NullableStringFieldUpdateOperationsInput | string | null
+    agentTier?: IntFieldUpdateOperationsInput | number
+    providerTier?: IntFieldUpdateOperationsInput | number
+    tierScore?: IntFieldUpdateOperationsInput | number
+    tierUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    unionid?: NullableStringFieldUpdateOperationsInput | string | null
+    memberLevel?: EnumMemberLevelFieldUpdateOperationsInput | $Enums.MemberLevel
+    gender?: NullableStringFieldUpdateOperationsInput | string | null
+    contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
+    projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
+    assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
+    templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
+    orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
+    providerWallet?: ProviderWalletUncheckedUpdateOneWithoutProviderNestedInput
+    withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
+    appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
+    agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
+    ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
+    ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
+    messagesAuthor?: MessageUncheckedUpdateManyWithoutAuthorNestedInput
+    messagesReceived?: MessageUncheckedUpdateManyWithoutRecipientNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
+    reviewsReceived?: ReviewUncheckedUpdateManyWithoutProviderNestedInput
+    messageReads?: MessageReadUncheckedUpdateManyWithoutUserNestedInput
+    qualifications?: QualificationApplicationUncheckedUpdateManyWithoutUserNestedInput
+    contracts?: ProviderContractUncheckedUpdateManyWithoutProviderNestedInput
+    walletLogs?: WalletLogUncheckedUpdateManyWithoutUserNestedInput
+    agentWallet?: AgentWalletUncheckedUpdateOneWithoutAgentNestedInput
+    agentWalletLogs?: AgentWalletLogUncheckedUpdateManyWithoutAgentNestedInput
+    coupons?: UserCouponUncheckedUpdateManyWithoutUserNestedInput
+    joinApplications?: TeamJoinApplicationUncheckedUpdateManyWithoutUserNestedInput
   }
 
   export type UserCreateWithoutProjectsInput = {
@@ -100490,6 +107186,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
@@ -100499,6 +107208,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -100567,6 +107277,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
@@ -100574,6 +107297,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -100739,6 +107463,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
@@ -100748,6 +107485,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -100816,6 +107554,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
@@ -100823,6 +107574,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -100982,6 +107734,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
@@ -100991,6 +107756,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -101059,6 +107825,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
@@ -101066,6 +107845,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -101276,6 +108056,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
@@ -101285,6 +108078,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -101353,6 +108147,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
@@ -101360,6 +108167,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -101582,6 +108390,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderCreateNestedManyWithoutBuyerInput
@@ -101591,6 +108412,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -101659,6 +108481,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
     orders?: TemplateOrderUncheckedCreateNestedManyWithoutBuyerInput
@@ -101666,6 +108501,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -101748,6 +108584,36 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type AssetShareCreateWithoutAssetInput = {
+    id?: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+    hides?: AssetShareHideCreateNestedManyWithoutShareInput
+  }
+
+  export type AssetShareUncheckedCreateWithoutAssetInput = {
+    id?: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+    hides?: AssetShareHideUncheckedCreateNestedManyWithoutShareInput
+  }
+
+  export type AssetShareCreateOrConnectWithoutAssetInput = {
+    where: AssetShareWhereUniqueInput
+    create: XOR<AssetShareCreateWithoutAssetInput, AssetShareUncheckedCreateWithoutAssetInput>
+  }
+
+  export type AssetShareCreateManyAssetInputEnvelope = {
+    data: AssetShareCreateManyAssetInput | AssetShareCreateManyAssetInput[]
+    skipDuplicates?: boolean
+  }
+
   export type UserUpsertWithoutAssetsInput = {
     update: XOR<UserUpdateWithoutAssetsInput, UserUncheckedUpdateWithoutAssetsInput>
     create: XOR<UserCreateWithoutAssetsInput, UserUncheckedCreateWithoutAssetsInput>
@@ -101808,6 +108674,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUpdateManyWithoutBuyerNestedInput
@@ -101817,6 +108696,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -101885,6 +108765,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
     orders?: TemplateOrderUncheckedUpdateManyWithoutBuyerNestedInput
@@ -101892,6 +108785,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -101969,6 +108863,247 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"FlowAttachment"> | Date | string
   }
 
+  export type AssetShareUpsertWithWhereUniqueWithoutAssetInput = {
+    where: AssetShareWhereUniqueInput
+    update: XOR<AssetShareUpdateWithoutAssetInput, AssetShareUncheckedUpdateWithoutAssetInput>
+    create: XOR<AssetShareCreateWithoutAssetInput, AssetShareUncheckedCreateWithoutAssetInput>
+  }
+
+  export type AssetShareUpdateWithWhereUniqueWithoutAssetInput = {
+    where: AssetShareWhereUniqueInput
+    data: XOR<AssetShareUpdateWithoutAssetInput, AssetShareUncheckedUpdateWithoutAssetInput>
+  }
+
+  export type AssetShareUpdateManyWithWhereWithoutAssetInput = {
+    where: AssetShareScalarWhereInput
+    data: XOR<AssetShareUpdateManyMutationInput, AssetShareUncheckedUpdateManyWithoutAssetInput>
+  }
+
+  export type AssetShareScalarWhereInput = {
+    AND?: AssetShareScalarWhereInput | AssetShareScalarWhereInput[]
+    OR?: AssetShareScalarWhereInput[]
+    NOT?: AssetShareScalarWhereInput | AssetShareScalarWhereInput[]
+    id?: StringFilter<"AssetShare"> | string
+    assetId?: StringFilter<"AssetShare"> | string
+    targetType?: StringFilter<"AssetShare"> | string
+    targetId?: StringFilter<"AssetShare"> | string
+    ownerId?: StringFilter<"AssetShare"> | string
+    sharedAt?: DateTimeFilter<"AssetShare"> | Date | string
+    revokedAt?: DateTimeNullableFilter<"AssetShare"> | Date | string | null
+  }
+
+  export type AssetCreateWithoutSharesInput = {
+    id?: string
+    url: string
+    name?: string | null
+    type: string
+    storageKey?: string | null
+    mime?: string | null
+    compressed?: boolean
+    sha256?: string | null
+    derivedFrom?: string | null
+    status?: string
+    deletedAt?: Date | string | null
+    durationMs?: number | null
+    origin?: string | null
+    size: number
+    width?: number | null
+    height?: number | null
+    createdAt?: Date | string
+    user: UserCreateNestedOneWithoutAssetsInput
+    refs?: WorkImageRefCreateNestedManyWithoutAssetInput
+    flowAttachments?: FlowAttachmentCreateNestedManyWithoutAssetInput
+  }
+
+  export type AssetUncheckedCreateWithoutSharesInput = {
+    id?: string
+    userId: string
+    url: string
+    name?: string | null
+    type: string
+    storageKey?: string | null
+    mime?: string | null
+    compressed?: boolean
+    sha256?: string | null
+    derivedFrom?: string | null
+    status?: string
+    deletedAt?: Date | string | null
+    durationMs?: number | null
+    origin?: string | null
+    size: number
+    width?: number | null
+    height?: number | null
+    createdAt?: Date | string
+    refs?: WorkImageRefUncheckedCreateNestedManyWithoutAssetInput
+    flowAttachments?: FlowAttachmentUncheckedCreateNestedManyWithoutAssetInput
+  }
+
+  export type AssetCreateOrConnectWithoutSharesInput = {
+    where: AssetWhereUniqueInput
+    create: XOR<AssetCreateWithoutSharesInput, AssetUncheckedCreateWithoutSharesInput>
+  }
+
+  export type AssetShareHideCreateWithoutShareInput = {
+    id?: string
+    userId: string
+    hiddenAt?: Date | string
+  }
+
+  export type AssetShareHideUncheckedCreateWithoutShareInput = {
+    id?: string
+    userId: string
+    hiddenAt?: Date | string
+  }
+
+  export type AssetShareHideCreateOrConnectWithoutShareInput = {
+    where: AssetShareHideWhereUniqueInput
+    create: XOR<AssetShareHideCreateWithoutShareInput, AssetShareHideUncheckedCreateWithoutShareInput>
+  }
+
+  export type AssetShareHideCreateManyShareInputEnvelope = {
+    data: AssetShareHideCreateManyShareInput | AssetShareHideCreateManyShareInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type AssetUpsertWithoutSharesInput = {
+    update: XOR<AssetUpdateWithoutSharesInput, AssetUncheckedUpdateWithoutSharesInput>
+    create: XOR<AssetCreateWithoutSharesInput, AssetUncheckedCreateWithoutSharesInput>
+    where?: AssetWhereInput
+  }
+
+  export type AssetUpdateToOneWithWhereWithoutSharesInput = {
+    where?: AssetWhereInput
+    data: XOR<AssetUpdateWithoutSharesInput, AssetUncheckedUpdateWithoutSharesInput>
+  }
+
+  export type AssetUpdateWithoutSharesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    url?: StringFieldUpdateOperationsInput | string
+    name?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    storageKey?: NullableStringFieldUpdateOperationsInput | string | null
+    mime?: NullableStringFieldUpdateOperationsInput | string | null
+    compressed?: BoolFieldUpdateOperationsInput | boolean
+    sha256?: NullableStringFieldUpdateOperationsInput | string | null
+    derivedFrom?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMs?: NullableIntFieldUpdateOperationsInput | number | null
+    origin?: NullableStringFieldUpdateOperationsInput | string | null
+    size?: IntFieldUpdateOperationsInput | number
+    width?: NullableIntFieldUpdateOperationsInput | number | null
+    height?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutAssetsNestedInput
+    refs?: WorkImageRefUpdateManyWithoutAssetNestedInput
+    flowAttachments?: FlowAttachmentUpdateManyWithoutAssetNestedInput
+  }
+
+  export type AssetUncheckedUpdateWithoutSharesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    url?: StringFieldUpdateOperationsInput | string
+    name?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: StringFieldUpdateOperationsInput | string
+    storageKey?: NullableStringFieldUpdateOperationsInput | string | null
+    mime?: NullableStringFieldUpdateOperationsInput | string | null
+    compressed?: BoolFieldUpdateOperationsInput | boolean
+    sha256?: NullableStringFieldUpdateOperationsInput | string | null
+    derivedFrom?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMs?: NullableIntFieldUpdateOperationsInput | number | null
+    origin?: NullableStringFieldUpdateOperationsInput | string | null
+    size?: IntFieldUpdateOperationsInput | number
+    width?: NullableIntFieldUpdateOperationsInput | number | null
+    height?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    refs?: WorkImageRefUncheckedUpdateManyWithoutAssetNestedInput
+    flowAttachments?: FlowAttachmentUncheckedUpdateManyWithoutAssetNestedInput
+  }
+
+  export type AssetShareHideUpsertWithWhereUniqueWithoutShareInput = {
+    where: AssetShareHideWhereUniqueInput
+    update: XOR<AssetShareHideUpdateWithoutShareInput, AssetShareHideUncheckedUpdateWithoutShareInput>
+    create: XOR<AssetShareHideCreateWithoutShareInput, AssetShareHideUncheckedCreateWithoutShareInput>
+  }
+
+  export type AssetShareHideUpdateWithWhereUniqueWithoutShareInput = {
+    where: AssetShareHideWhereUniqueInput
+    data: XOR<AssetShareHideUpdateWithoutShareInput, AssetShareHideUncheckedUpdateWithoutShareInput>
+  }
+
+  export type AssetShareHideUpdateManyWithWhereWithoutShareInput = {
+    where: AssetShareHideScalarWhereInput
+    data: XOR<AssetShareHideUpdateManyMutationInput, AssetShareHideUncheckedUpdateManyWithoutShareInput>
+  }
+
+  export type AssetShareHideScalarWhereInput = {
+    AND?: AssetShareHideScalarWhereInput | AssetShareHideScalarWhereInput[]
+    OR?: AssetShareHideScalarWhereInput[]
+    NOT?: AssetShareHideScalarWhereInput | AssetShareHideScalarWhereInput[]
+    id?: StringFilter<"AssetShareHide"> | string
+    shareId?: StringFilter<"AssetShareHide"> | string
+    userId?: StringFilter<"AssetShareHide"> | string
+    hiddenAt?: DateTimeFilter<"AssetShareHide"> | Date | string
+  }
+
+  export type AssetShareCreateWithoutHidesInput = {
+    id?: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+    asset: AssetCreateNestedOneWithoutSharesInput
+  }
+
+  export type AssetShareUncheckedCreateWithoutHidesInput = {
+    id?: string
+    assetId: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
+  export type AssetShareCreateOrConnectWithoutHidesInput = {
+    where: AssetShareWhereUniqueInput
+    create: XOR<AssetShareCreateWithoutHidesInput, AssetShareUncheckedCreateWithoutHidesInput>
+  }
+
+  export type AssetShareUpsertWithoutHidesInput = {
+    update: XOR<AssetShareUpdateWithoutHidesInput, AssetShareUncheckedUpdateWithoutHidesInput>
+    create: XOR<AssetShareCreateWithoutHidesInput, AssetShareUncheckedCreateWithoutHidesInput>
+    where?: AssetShareWhereInput
+  }
+
+  export type AssetShareUpdateToOneWithWhereWithoutHidesInput = {
+    where?: AssetShareWhereInput
+    data: XOR<AssetShareUpdateWithoutHidesInput, AssetShareUncheckedUpdateWithoutHidesInput>
+  }
+
+  export type AssetShareUpdateWithoutHidesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    asset?: AssetUpdateOneRequiredWithoutSharesNestedInput
+  }
+
+  export type AssetShareUncheckedUpdateWithoutHidesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    assetId?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type AssetCreateWithoutRefsInput = {
     id?: string
     url: string
@@ -101989,6 +109124,7 @@ export namespace Prisma {
     createdAt?: Date | string
     user: UserCreateNestedOneWithoutAssetsInput
     flowAttachments?: FlowAttachmentCreateNestedManyWithoutAssetInput
+    shares?: AssetShareCreateNestedManyWithoutAssetInput
   }
 
   export type AssetUncheckedCreateWithoutRefsInput = {
@@ -102011,6 +109147,7 @@ export namespace Prisma {
     height?: number | null
     createdAt?: Date | string
     flowAttachments?: FlowAttachmentUncheckedCreateNestedManyWithoutAssetInput
+    shares?: AssetShareUncheckedCreateNestedManyWithoutAssetInput
   }
 
   export type AssetCreateOrConnectWithoutRefsInput = {
@@ -102049,6 +109186,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutAssetsNestedInput
     flowAttachments?: FlowAttachmentUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateWithoutRefsInput = {
@@ -102071,6 +109209,7 @@ export namespace Prisma {
     height?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     flowAttachments?: FlowAttachmentUncheckedUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUncheckedUpdateManyWithoutAssetNestedInput
   }
 
   export type UserCreateWithoutOrdersInput = {
@@ -102122,6 +109261,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -102131,6 +109283,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -102199,6 +109352,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -102206,6 +109372,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -102349,6 +109516,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -102358,6 +109538,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -102426,6 +109607,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -102433,6 +109627,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -102566,6 +109761,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -102575,6 +109783,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -102643,6 +109852,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -102650,6 +109872,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -102732,6 +109955,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -102741,6 +109977,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -102809,6 +110046,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -102816,6 +110066,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -102882,6 +110133,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -102891,6 +110155,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -102959,6 +110224,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -102966,6 +110244,7 @@ export namespace Prisma {
     providerWallet?: ProviderWalletUncheckedCreateNestedOneWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -103048,6 +110327,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -103057,6 +110349,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -103125,6 +110418,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -103132,6 +110438,7 @@ export namespace Prisma {
     providerWallet?: ProviderWalletUncheckedUpdateOneWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -103259,6 +110566,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -103268,6 +110588,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -103336,6 +110657,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -103343,6 +110677,7 @@ export namespace Prisma {
     providerWallet?: ProviderWalletUncheckedCreateNestedOneWithoutProviderInput
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -103492,6 +110827,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -103501,6 +110849,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -103569,6 +110918,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -103576,6 +110938,7 @@ export namespace Prisma {
     providerWallet?: ProviderWalletUncheckedUpdateOneWithoutProviderNestedInput
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -103642,6 +111005,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -103652,6 +111028,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
     messagesAuthor?: MessageCreateNestedManyWithoutAuthorInput
@@ -103719,6 +111096,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -103727,6 +111117,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
     messagesAuthor?: MessageUncheckedCreateNestedManyWithoutAuthorInput
@@ -103797,6 +111188,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -103807,6 +111211,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
     messagesAuthor?: MessageCreateNestedManyWithoutAuthorInput
@@ -103874,6 +111279,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -103882,6 +111300,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
     messagesAuthor?: MessageUncheckedCreateNestedManyWithoutAuthorInput
@@ -103952,6 +111371,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -103962,6 +111394,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     messagesAuthor?: MessageCreateNestedManyWithoutAuthorInput
@@ -104029,6 +111462,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -104037,6 +111483,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     messagesAuthor?: MessageUncheckedCreateNestedManyWithoutAuthorInput
@@ -104118,6 +111565,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -104128,6 +111588,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
     messagesAuthor?: MessageUpdateManyWithoutAuthorNestedInput
@@ -104195,6 +111656,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -104203,6 +111677,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
     messagesAuthor?: MessageUncheckedUpdateManyWithoutAuthorNestedInput
@@ -104279,6 +111754,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -104289,6 +111777,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
     messagesAuthor?: MessageUpdateManyWithoutAuthorNestedInput
@@ -104356,6 +111845,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -104364,6 +111866,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
     messagesAuthor?: MessageUncheckedUpdateManyWithoutAuthorNestedInput
@@ -104440,6 +111943,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -104450,6 +111966,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     messagesAuthor?: MessageUpdateManyWithoutAuthorNestedInput
@@ -104517,6 +112034,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -104525,6 +112055,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     messagesAuthor?: MessageUncheckedUpdateManyWithoutAuthorNestedInput
@@ -104590,6 +112121,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -104600,6 +112144,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -104667,6 +112212,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -104675,6 +112233,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -104767,6 +112326,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -104777,6 +112349,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -104844,6 +112417,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -104852,6 +112438,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -104933,6 +112520,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -104943,6 +112543,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -105010,6 +112611,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -105018,6 +112632,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -105110,6 +112725,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -105120,6 +112748,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -105187,6 +112816,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -105195,6 +112837,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -105260,6 +112903,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -105270,6 +112926,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -105337,6 +112994,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -105345,6 +113015,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -105415,6 +113086,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -105425,6 +113109,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -105492,6 +113177,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -105500,6 +113198,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -105581,6 +113280,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -105591,6 +113303,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -105658,6 +113371,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -105666,6 +113392,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -105742,6 +113469,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -105752,6 +113492,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -105819,6 +113560,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -105827,6 +113581,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -105939,6 +113694,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -105949,6 +113717,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -106016,6 +113785,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -106024,6 +113806,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -106158,6 +113941,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -106168,6 +113964,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -106235,6 +114032,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -106243,6 +114053,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -106308,6 +114119,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -106318,6 +114142,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -106385,6 +114210,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -106393,6 +114231,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -106542,6 +114381,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -106552,6 +114404,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -106619,6 +114472,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -106627,6 +114493,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -106737,6 +114604,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -106776,6 +114644,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -106829,6 +114698,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106868,6 +114738,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106905,6 +114776,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -106944,6 +114816,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -106997,6 +114870,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -107036,6 +114910,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -107092,6 +114967,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -107102,6 +114990,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -107169,6 +115058,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -107177,6 +115079,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -107258,6 +115161,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -107268,6 +115184,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -107335,6 +115252,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -107343,6 +115273,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -107408,6 +115339,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -107418,6 +115362,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -107485,6 +115430,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -107493,6 +115451,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -107574,6 +115533,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -107584,6 +115556,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -107651,6 +115624,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -107659,6 +115645,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -107724,6 +115711,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -107734,6 +115734,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -107801,6 +115802,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -107809,6 +115823,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -107890,6 +115905,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -107900,6 +115928,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -107967,6 +115996,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -107975,6 +116017,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -108082,6 +116125,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -108092,6 +116148,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -108159,6 +116216,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -108167,6 +116237,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -108281,6 +116352,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -108291,6 +116375,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -108358,6 +116443,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -108366,6 +116464,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -108470,6 +116569,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -108480,6 +116592,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -108547,6 +116660,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -108555,6 +116681,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -108636,6 +116763,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -108646,6 +116786,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -108713,6 +116854,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -108721,6 +116875,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -108786,6 +116941,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectCreateNestedManyWithoutUserInput
     assets?: AssetCreateNestedManyWithoutUserInput
     templates?: TemplateCreateNestedManyWithoutAuthorInput
@@ -108796,6 +116964,7 @@ export namespace Prisma {
     region?: RegionCreateNestedOneWithoutUsersInput
     agent?: UserCreateNestedOneWithoutAgentOfInput
     agentOf?: UserCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketCreateNestedManyWithoutAssigneeInput
@@ -108863,6 +117032,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
     projects?: ProjectUncheckedCreateNestedManyWithoutUserInput
     assets?: AssetUncheckedCreateNestedManyWithoutUserInput
     templates?: TemplateUncheckedCreateNestedManyWithoutAuthorInput
@@ -108871,6 +117053,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedCreateNestedManyWithoutProviderInput
     appeals?: TemplateAppealUncheckedCreateNestedManyWithoutProviderInput
     agentOf?: UserUncheckedCreateNestedManyWithoutAgentInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedCreateNestedManyWithoutUserInput
     ticketsReporter?: TicketUncheckedCreateNestedManyWithoutReporterInput
     ticketsTarget?: TicketUncheckedCreateNestedManyWithoutTargetInput
     ticketsAssignee?: TicketUncheckedCreateNestedManyWithoutAssigneeInput
@@ -108890,6 +117073,44 @@ export namespace Prisma {
   export type UserCreateOrConnectWithoutJoinApplicationsInput = {
     where: UserWhereUniqueInput
     create: XOR<UserCreateWithoutJoinApplicationsInput, UserUncheckedCreateWithoutJoinApplicationsInput>
+  }
+
+  export type TeamJoinTransitionCreateWithoutApplicationInput = {
+    id?: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName?: string | null
+    reason?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: string | null
+    createdAt?: Date | string
+  }
+
+  export type TeamJoinTransitionUncheckedCreateWithoutApplicationInput = {
+    id?: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName?: string | null
+    reason?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: string | null
+    createdAt?: Date | string
+  }
+
+  export type TeamJoinTransitionCreateOrConnectWithoutApplicationInput = {
+    where: TeamJoinTransitionWhereUniqueInput
+    create: XOR<TeamJoinTransitionCreateWithoutApplicationInput, TeamJoinTransitionUncheckedCreateWithoutApplicationInput>
+  }
+
+  export type TeamJoinTransitionCreateManyApplicationInputEnvelope = {
+    data: TeamJoinTransitionCreateManyApplicationInput | TeamJoinTransitionCreateManyApplicationInput[]
+    skipDuplicates?: boolean
   }
 
   export type UserUpsertWithoutJoinApplicationsInput = {
@@ -108952,6 +117173,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -108962,6 +117196,7 @@ export namespace Prisma {
     region?: RegionUpdateOneWithoutUsersNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -109029,6 +117264,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -109037,6 +117285,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -109051,6 +117300,132 @@ export namespace Prisma {
     agentWallet?: AgentWalletUncheckedUpdateOneWithoutAgentNestedInput
     agentWalletLogs?: AgentWalletLogUncheckedUpdateManyWithoutAgentNestedInput
     coupons?: UserCouponUncheckedUpdateManyWithoutUserNestedInput
+  }
+
+  export type TeamJoinTransitionUpsertWithWhereUniqueWithoutApplicationInput = {
+    where: TeamJoinTransitionWhereUniqueInput
+    update: XOR<TeamJoinTransitionUpdateWithoutApplicationInput, TeamJoinTransitionUncheckedUpdateWithoutApplicationInput>
+    create: XOR<TeamJoinTransitionCreateWithoutApplicationInput, TeamJoinTransitionUncheckedCreateWithoutApplicationInput>
+  }
+
+  export type TeamJoinTransitionUpdateWithWhereUniqueWithoutApplicationInput = {
+    where: TeamJoinTransitionWhereUniqueInput
+    data: XOR<TeamJoinTransitionUpdateWithoutApplicationInput, TeamJoinTransitionUncheckedUpdateWithoutApplicationInput>
+  }
+
+  export type TeamJoinTransitionUpdateManyWithWhereWithoutApplicationInput = {
+    where: TeamJoinTransitionScalarWhereInput
+    data: XOR<TeamJoinTransitionUpdateManyMutationInput, TeamJoinTransitionUncheckedUpdateManyWithoutApplicationInput>
+  }
+
+  export type TeamJoinTransitionScalarWhereInput = {
+    AND?: TeamJoinTransitionScalarWhereInput | TeamJoinTransitionScalarWhereInput[]
+    OR?: TeamJoinTransitionScalarWhereInput[]
+    NOT?: TeamJoinTransitionScalarWhereInput | TeamJoinTransitionScalarWhereInput[]
+    id?: StringFilter<"TeamJoinTransition"> | string
+    applicationId?: StringFilter<"TeamJoinTransition"> | string
+    fromStatus?: StringFilter<"TeamJoinTransition"> | string
+    toStatus?: StringFilter<"TeamJoinTransition"> | string
+    action?: StringFilter<"TeamJoinTransition"> | string
+    actorId?: StringFilter<"TeamJoinTransition"> | string
+    actorRole?: StringFilter<"TeamJoinTransition"> | string
+    actorName?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    reason?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    snapshot?: JsonNullableFilter<"TeamJoinTransition">
+    idempotencyKey?: StringNullableFilter<"TeamJoinTransition"> | string | null
+    createdAt?: DateTimeFilter<"TeamJoinTransition"> | Date | string
+  }
+
+  export type TeamJoinApplicationCreateWithoutTransitionsInput = {
+    id?: string
+    orgType: string
+    orgId: string
+    regionPath?: string | null
+    regionLabel?: string | null
+    reason: string
+    status?: string
+    reviewNote?: string | null
+    reviewerId?: string | null
+    reviewedAt?: Date | string | null
+    staffId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
+    user: UserCreateNestedOneWithoutJoinApplicationsInput
+  }
+
+  export type TeamJoinApplicationUncheckedCreateWithoutTransitionsInput = {
+    id?: string
+    userId: string
+    orgType: string
+    orgId: string
+    regionPath?: string | null
+    regionLabel?: string | null
+    reason: string
+    status?: string
+    reviewNote?: string | null
+    reviewerId?: string | null
+    reviewedAt?: Date | string | null
+    staffId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
+  }
+
+  export type TeamJoinApplicationCreateOrConnectWithoutTransitionsInput = {
+    where: TeamJoinApplicationWhereUniqueInput
+    create: XOR<TeamJoinApplicationCreateWithoutTransitionsInput, TeamJoinApplicationUncheckedCreateWithoutTransitionsInput>
+  }
+
+  export type TeamJoinApplicationUpsertWithoutTransitionsInput = {
+    update: XOR<TeamJoinApplicationUpdateWithoutTransitionsInput, TeamJoinApplicationUncheckedUpdateWithoutTransitionsInput>
+    create: XOR<TeamJoinApplicationCreateWithoutTransitionsInput, TeamJoinApplicationUncheckedCreateWithoutTransitionsInput>
+    where?: TeamJoinApplicationWhereInput
+  }
+
+  export type TeamJoinApplicationUpdateToOneWithWhereWithoutTransitionsInput = {
+    where?: TeamJoinApplicationWhereInput
+    data: XOR<TeamJoinApplicationUpdateWithoutTransitionsInput, TeamJoinApplicationUncheckedUpdateWithoutTransitionsInput>
+  }
+
+  export type TeamJoinApplicationUpdateWithoutTransitionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: StringFieldUpdateOperationsInput | string
+    regionPath?: NullableStringFieldUpdateOperationsInput | string | null
+    regionLabel?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    reviewNote?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewerId?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    staffId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
+    user?: UserUpdateOneRequiredWithoutJoinApplicationsNestedInput
+  }
+
+  export type TeamJoinApplicationUncheckedUpdateWithoutTransitionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: StringFieldUpdateOperationsInput | string
+    regionPath?: NullableStringFieldUpdateOperationsInput | string | null
+    regionLabel?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    reviewNote?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewerId?: NullableStringFieldUpdateOperationsInput | string | null
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    staffId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type RoleDowngradeTransitionCreateWithoutApplicationInput = {
@@ -110913,6 +119288,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -110944,6 +119321,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111023,6 +119402,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111054,6 +119435,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111101,6 +119484,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111132,6 +119517,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111223,6 +119610,7 @@ export namespace Prisma {
     createdAt?: Date | string
     user: UserCreateNestedOneWithoutAssetsInput
     refs?: WorkImageRefCreateNestedManyWithoutAssetInput
+    shares?: AssetShareCreateNestedManyWithoutAssetInput
   }
 
   export type AssetUncheckedCreateWithoutFlowAttachmentsInput = {
@@ -111245,6 +119633,7 @@ export namespace Prisma {
     height?: number | null
     createdAt?: Date | string
     refs?: WorkImageRefUncheckedCreateNestedManyWithoutAssetInput
+    shares?: AssetShareUncheckedCreateNestedManyWithoutAssetInput
   }
 
   export type AssetCreateOrConnectWithoutFlowAttachmentsInput = {
@@ -111271,6 +119660,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111302,6 +119693,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111405,6 +119798,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutAssetsNestedInput
     refs?: WorkImageRefUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateWithoutFlowAttachmentsInput = {
@@ -111427,6 +119821,7 @@ export namespace Prisma {
     height?: NullableIntFieldUpdateOperationsInput | number | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     refs?: WorkImageRefUncheckedUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUncheckedUpdateManyWithoutAssetNestedInput
   }
 
   export type FlowTicketCreateWithoutParticipantsInput = {
@@ -111437,6 +119832,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111468,6 +119865,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111515,6 +119914,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111546,6 +119947,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111577,6 +119980,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111608,6 +120013,8 @@ export namespace Prisma {
     defVersion?: number
     version?: number
     title: string
+    titleKey?: string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: string | null
     initiatorId: string
     initiatorRole: $Enums.Role
@@ -111655,6 +120062,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111686,6 +120095,8 @@ export namespace Prisma {
     defVersion?: IntFieldUpdateOperationsInput | number
     version?: IntFieldUpdateOperationsInput | number
     title?: StringFieldUpdateOperationsInput | string
+    titleKey?: NullableStringFieldUpdateOperationsInput | string | null
+    titleParams?: NullableJsonNullValueInput | InputJsonValue
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     initiatorId?: StringFieldUpdateOperationsInput | string
     initiatorRole?: EnumRoleFieldUpdateOperationsInput | $Enums.Role
@@ -111767,6 +120178,19 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
   }
 
   export type RegionUpdateWithoutParentInput = {
@@ -111846,6 +120270,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -111855,6 +120292,7 @@ export namespace Prisma {
     appeals?: TemplateAppealUpdateManyWithoutProviderNestedInput
     agent?: UserUpdateOneWithoutAgentOfNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -111922,6 +120360,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -111930,6 +120381,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -111997,6 +120449,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type ProjectCreateManyUserInput = {
@@ -112093,6 +120558,7 @@ export namespace Prisma {
     agentReviewedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    flowTicketId?: string | null
   }
 
   export type TemplateAppealCreateManyProviderInput = {
@@ -112157,6 +120623,32 @@ export namespace Prisma {
     contactAddress?: string | null
     birthday?: Date | string | null
     formalizedAt?: Date | string | null
+    memberState?: number
+    memberStateUpdatedAt?: Date | string | null
+    stateVersion?: number
+    registrationRole?: $Enums.Role | null
+    nation?: string | null
+    idCardBirthDate?: string | null
+    idCardAddress?: string | null
+    idCardExpire?: string | null
+    idCardLongTerm?: boolean
+    identityMaterialVerified?: boolean
+    identityMaterialVerifiedAt?: Date | string | null
+    identityMaterialCheckStatus?: string | null
+    identityMaterialCheckMessage?: string | null
+  }
+
+  export type IdentityMaterialCheckCreateManyUserInput = {
+    id?: string
+    frontKey?: string | null
+    backKey?: string | null
+    result?: string
+    confidence?: number | null
+    simulated?: boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: string | null
+    createdAt?: Date | string
   }
 
   export type TicketCreateManyReporterInput = {
@@ -112315,6 +120807,7 @@ export namespace Prisma {
     settleError?: string | null
     settledAt?: Date | string | null
     stageEnteredAt?: Date | string | null
+    flowTicketId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
@@ -112387,6 +120880,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     applicantRoleAtSubmission?: string | null
+    flowTicketId?: string | null
   }
 
   export type ProjectUpdateWithoutUserInput = {
@@ -112477,6 +120971,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     refs?: WorkImageRefUpdateManyWithoutAssetNestedInput
     flowAttachments?: FlowAttachmentUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateWithoutUserInput = {
@@ -112499,6 +120994,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     refs?: WorkImageRefUncheckedUpdateManyWithoutAssetNestedInput
     flowAttachments?: FlowAttachmentUncheckedUpdateManyWithoutAssetNestedInput
+    shares?: AssetShareUncheckedUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateManyWithoutUserInput = {
@@ -112657,6 +121153,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type WithdrawalUncheckedUpdateWithoutProviderInput = {
@@ -112672,6 +121169,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type WithdrawalUncheckedUpdateManyWithoutProviderInput = {
@@ -112687,6 +121185,7 @@ export namespace Prisma {
     agentReviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type TemplateAppealUpdateWithoutProviderInput = {
@@ -112774,6 +121273,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUpdateManyWithoutUserNestedInput
     assets?: AssetUpdateManyWithoutUserNestedInput
     templates?: TemplateUpdateManyWithoutAuthorNestedInput
@@ -112783,6 +121295,7 @@ export namespace Prisma {
     appeals?: TemplateAppealUpdateManyWithoutProviderNestedInput
     region?: RegionUpdateOneWithoutUsersNestedInput
     agentOf?: UserUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUpdateManyWithoutAssigneeNestedInput
@@ -112850,6 +121363,19 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
     projects?: ProjectUncheckedUpdateManyWithoutUserNestedInput
     assets?: AssetUncheckedUpdateManyWithoutUserNestedInput
     templates?: TemplateUncheckedUpdateManyWithoutAuthorNestedInput
@@ -112858,6 +121384,7 @@ export namespace Prisma {
     withdrawals?: WithdrawalUncheckedUpdateManyWithoutProviderNestedInput
     appeals?: TemplateAppealUncheckedUpdateManyWithoutProviderNestedInput
     agentOf?: UserUncheckedUpdateManyWithoutAgentNestedInput
+    identityMaterialChecks?: IdentityMaterialCheckUncheckedUpdateManyWithoutUserNestedInput
     ticketsReporter?: TicketUncheckedUpdateManyWithoutReporterNestedInput
     ticketsTarget?: TicketUncheckedUpdateManyWithoutTargetNestedInput
     ticketsAssignee?: TicketUncheckedUpdateManyWithoutAssigneeNestedInput
@@ -112925,6 +121452,58 @@ export namespace Prisma {
     contactAddress?: NullableStringFieldUpdateOperationsInput | string | null
     birthday?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     formalizedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    memberState?: IntFieldUpdateOperationsInput | number
+    memberStateUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stateVersion?: IntFieldUpdateOperationsInput | number
+    registrationRole?: NullableEnumRoleFieldUpdateOperationsInput | $Enums.Role | null
+    nation?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardBirthDate?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardExpire?: NullableStringFieldUpdateOperationsInput | string | null
+    idCardLongTerm?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerified?: BoolFieldUpdateOperationsInput | boolean
+    identityMaterialVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    identityMaterialCheckStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    identityMaterialCheckMessage?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type IdentityMaterialCheckUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type IdentityMaterialCheckUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type IdentityMaterialCheckUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    frontKey?: NullableStringFieldUpdateOperationsInput | string | null
+    backKey?: NullableStringFieldUpdateOperationsInput | string | null
+    result?: StringFieldUpdateOperationsInput | string
+    confidence?: NullableFloatFieldUpdateOperationsInput | number | null
+    simulated?: BoolFieldUpdateOperationsInput | boolean
+    frontFields?: NullableJsonNullValueInput | InputJsonValue
+    backFields?: NullableJsonNullValueInput | InputJsonValue
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type TicketUpdateWithoutReporterInput = {
@@ -113339,6 +121918,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -113377,6 +121957,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -113415,6 +121996,7 @@ export namespace Prisma {
     settleError?: NullableStringFieldUpdateOperationsInput | string | null
     settledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     stageEnteredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
@@ -113589,6 +122171,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
+    transitions?: TeamJoinTransitionUpdateManyWithoutApplicationNestedInput
   }
 
   export type TeamJoinApplicationUncheckedUpdateWithoutUserInput = {
@@ -113606,6 +122190,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
+    transitions?: TeamJoinTransitionUncheckedUpdateManyWithoutApplicationNestedInput
   }
 
   export type TeamJoinApplicationUncheckedUpdateManyWithoutUserInput = {
@@ -113623,6 +122209,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     applicantRoleAtSubmission?: NullableStringFieldUpdateOperationsInput | string | null
+    flowTicketId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type ProjectVersionCreateManyProjectInput = {
@@ -113863,6 +122450,15 @@ export namespace Prisma {
     createdAt?: Date | string
   }
 
+  export type AssetShareCreateManyAssetInput = {
+    id?: string
+    targetType: string
+    targetId: string
+    ownerId: string
+    sharedAt?: Date | string
+    revokedAt?: Date | string | null
+  }
+
   export type WorkImageRefUpdateWithoutAssetInput = {
     id?: StringFieldUpdateOperationsInput | string
     workId?: StringFieldUpdateOperationsInput | string
@@ -113921,6 +122517,59 @@ export namespace Prisma {
     category?: EnumFlowAttachmentCategoryFieldUpdateOperationsInput | $Enums.FlowAttachmentCategory
     label?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AssetShareUpdateWithoutAssetInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    hides?: AssetShareHideUpdateManyWithoutShareNestedInput
+  }
+
+  export type AssetShareUncheckedUpdateWithoutAssetInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    hides?: AssetShareHideUncheckedUpdateManyWithoutShareNestedInput
+  }
+
+  export type AssetShareUncheckedUpdateManyWithoutAssetInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    targetType?: StringFieldUpdateOperationsInput | string
+    targetId?: StringFieldUpdateOperationsInput | string
+    ownerId?: StringFieldUpdateOperationsInput | string
+    sharedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type AssetShareHideCreateManyShareInput = {
+    id?: string
+    userId: string
+    hiddenAt?: Date | string
+  }
+
+  export type AssetShareHideUpdateWithoutShareInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AssetShareHideUncheckedUpdateWithoutShareInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AssetShareHideUncheckedUpdateManyWithoutShareInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    hiddenAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type MessageReadCreateManyMessageInput = {
@@ -114073,6 +122722,62 @@ export namespace Prisma {
     status?: StringFieldUpdateOperationsInput | string
     receivedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type TeamJoinTransitionCreateManyApplicationInput = {
+    id?: string
+    fromStatus: string
+    toStatus: string
+    action: string
+    actorId: string
+    actorRole: string
+    actorName?: string | null
+    reason?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: string | null
+    createdAt?: Date | string
+  }
+
+  export type TeamJoinTransitionUpdateWithoutApplicationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type TeamJoinTransitionUncheckedUpdateWithoutApplicationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type TeamJoinTransitionUncheckedUpdateManyWithoutApplicationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromStatus?: StringFieldUpdateOperationsInput | string
+    toStatus?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    actorId?: StringFieldUpdateOperationsInput | string
+    actorRole?: StringFieldUpdateOperationsInput | string
+    actorName?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    idempotencyKey?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type RoleDowngradeTransitionCreateManyApplicationInput = {
@@ -114971,6 +123676,10 @@ export namespace Prisma {
      */
     export type AssetCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = AssetCountOutputTypeDefaultArgs<ExtArgs>
     /**
+     * @deprecated Use AssetShareCountOutputTypeDefaultArgs instead
+     */
+    export type AssetShareCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = AssetShareCountOutputTypeDefaultArgs<ExtArgs>
+    /**
      * @deprecated Use MessageCountOutputTypeDefaultArgs instead
      */
     export type MessageCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = MessageCountOutputTypeDefaultArgs<ExtArgs>
@@ -114982,6 +123691,10 @@ export namespace Prisma {
      * @deprecated Use CouponCountOutputTypeDefaultArgs instead
      */
     export type CouponCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = CouponCountOutputTypeDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use TeamJoinApplicationCountOutputTypeDefaultArgs instead
+     */
+    export type TeamJoinApplicationCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = TeamJoinApplicationCountOutputTypeDefaultArgs<ExtArgs>
     /**
      * @deprecated Use RoleDowngradeApplicationCountOutputTypeDefaultArgs instead
      */
@@ -115019,6 +123732,10 @@ export namespace Prisma {
      */
     export type UserArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = UserDefaultArgs<ExtArgs>
     /**
+     * @deprecated Use IdentityMaterialCheckDefaultArgs instead
+     */
+    export type IdentityMaterialCheckArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = IdentityMaterialCheckDefaultArgs<ExtArgs>
+    /**
      * @deprecated Use ProjectDefaultArgs instead
      */
     export type ProjectArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProjectDefaultArgs<ExtArgs>
@@ -115042,6 +123759,14 @@ export namespace Prisma {
      * @deprecated Use AssetDefaultArgs instead
      */
     export type AssetArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = AssetDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use AssetShareDefaultArgs instead
+     */
+    export type AssetShareArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = AssetShareDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use AssetShareHideDefaultArgs instead
+     */
+    export type AssetShareHideArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = AssetShareHideDefaultArgs<ExtArgs>
     /**
      * @deprecated Use WorkImageRefDefaultArgs instead
      */
@@ -115130,6 +123855,10 @@ export namespace Prisma {
      * @deprecated Use TeamJoinApplicationDefaultArgs instead
      */
     export type TeamJoinApplicationArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = TeamJoinApplicationDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use TeamJoinTransitionDefaultArgs instead
+     */
+    export type TeamJoinTransitionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = TeamJoinTransitionDefaultArgs<ExtArgs>
     /**
      * @deprecated Use RoleDowngradeApplicationDefaultArgs instead
      */

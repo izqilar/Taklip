@@ -69,14 +69,20 @@ export default function UserCenterLayout() {
   };
 
   // 分组（与运营端 LayerSider 同口径：按 group 聚合，保持 USER_CENTER_NAV 顺序）
-  const groups = useMemo<[string, NavItem[]][]>(() => {
+  // 枢纽位（group 为空，如流转中心）单独抽出，置于所有分组之前且无分组头（IA-1）。
+  const { ungrouped, groups } = useMemo<{ ungrouped: NavItem[]; groups: [string, NavItem[]][] }>(() => {
     const map = new Map<string, NavItem[]>();
+    const rest: NavItem[] = [];
     for (const it of USER_CENTER_NAV) {
       const g = it.group ?? '';
-      if (!map.has(g)) map.set(g, []);
-      map.get(g)!.push(it);
+      if (g) {
+        if (!map.has(g)) map.set(g, []);
+        map.get(g)!.push(it);
+      } else {
+        rest.push(it);
+      }
     }
-    return [...map.entries()];
+    return { ungrouped: rest, groups: [...map.entries()] };
   }, []);
 
   // 折叠态：按分组名记忆到 localStorage（个人中心视角唯一，无需按视角区分）
@@ -130,6 +136,12 @@ export default function UserCenterLayout() {
 
         {/* 导航：分组标题可点击折叠/展开（对齐运营端） */}
         <nav className="flex flex-1 flex-col px-[10px] py-[10px]">
+          {/* 枢纽位（无分组）：置于所有分组之前，无折叠头 */}
+          {ungrouped.map((item) => (
+            <div key={item.to} className="mb-[2px]">
+              {renderItem(item)}
+            </div>
+          ))}
           {groups.map(([key, items], idx) => {
             const collapsed = !!folded[key];
             return (
@@ -148,7 +160,7 @@ export default function UserCenterLayout() {
                   }}
                   className="flex cursor-pointer select-none items-center gap-2 rounded-md bg-[#f3eee7] px-[10px] py-[7px] transition hover:bg-[#ebe4d9]"
                   style={{
-                    margin: idx === 0 ? '2px 0 6px' : '14px 0 6px',
+                    margin: '14px 0 6px',
                     fontSize: GROUP_FONT_SIZE,
                     fontWeight: 700,
                     color: '#2a2118',
@@ -179,19 +191,33 @@ export default function UserCenterLayout() {
             onChange={(e) => (window.location.href = e.target.value)}
           >
             {USER_CENTER_NAV.reduce<{ group: string; items: NavItem[] }[]>((acc, item) => {
+              const g = item.group ?? '';
+              if (!g) {
+                // 枢纽位（group 为空）：独立 option，不进 optgroup
+                acc.push({ group: '', items: [item] });
+                return acc;
+              }
               const last = acc[acc.length - 1];
-              if (!last || last.group !== item.group) acc.push({ group: item.group ?? '', items: [item] });
+              if (!last || last.group !== g) acc.push({ group: g, items: [item] });
               else last.items.push(item);
               return acc;
-            }, []).map((g) => (
-              <optgroup key={g.group || 'default'} label={groupLabel(g.group)}>
-                {g.items.map((item) => (
+            }, []).map((g) =>
+              g.group ? (
+                <optgroup key={g.group} label={groupLabel(g.group)}>
+                  {g.items.map((item) => (
+                    <option key={item.to} value={item.to}>
+                      {t(item.labelKey)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                g.items.map((item) => (
                   <option key={item.to} value={item.to}>
                     {t(item.labelKey)}
                   </option>
-                ))}
-              </optgroup>
-            ))}
+                ))
+              ),
+            )}
           </select>
         </div>
         <Outlet />

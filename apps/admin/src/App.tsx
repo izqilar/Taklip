@@ -11,6 +11,7 @@ import enUS from 'antd/locale/en_US';
 import { useTranslation } from 'react-i18next';
 import { ensureIdentityFresh } from './providers/identityDrift';
 import { IdentityDriftNotice } from './components/auth/IdentityDriftNotice';
+import { MemberPolicyNotice } from './components/auth/MemberPolicyNotice';
 
 import './i18n';
 import { i18nProvider } from './providers/i18nProvider';
@@ -164,6 +165,7 @@ const SPContract = lazy(() => import('./pages/providerPages').then((m) => ({ def
 const SPClients = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPClients })));
 const SPComplaints = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPComplaints })));
 const SPApply = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPApply })));
+const SpQualificationApply = lazy(() => import('./pages/provider/SpQualificationApply').then((m) => ({ default: m.SpQualificationApply })));
 const SPNotices = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPNotices })));
 const SPNoticeDetail = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPNoticeDetail })));
 const SPMessages = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPMessages })));
@@ -315,6 +317,8 @@ export const App = () => (
             {/* 资质漂移：巡检 + 统一提示（二者只存在于 App 根，业务页不重复实现） */}
             <IdentityWatch />
             <IdentityDriftNotice />
+            {/* 会员状态 / 功能策略拒绝：全站唯一出口，与 web 端同事件同文案 */}
+            <MemberPolicyNotice />
             <Routes>
               <Route
                 element={
@@ -334,6 +338,8 @@ export const App = () => (
                 <Route index element={<HomeRedirect />} />
                 <Route path="/account/profile" element={<ProfilePage />} />
                 <Route path="/admin/dashboard" element={<Dashboard />} />
+                {/* 总台自身图库：不传 layer 即 ADMIN 自身账号的图库（与用户/服务商/代理商视角同一页面） */}
+                <Route path="/admin/gallery" element={<GalleryPage />} />
                 <Route path="/admin/users" element={<UserList />} />
                 <Route path="/admin/users/show/:id" element={<UserShow />} />                <Route path="/admin/users/edit/:id" element={<UserEdit />} />
                 <Route path="/admin/zombie-users" element={<ZombieUsersList />} />
@@ -401,10 +407,9 @@ export const App = () => (
                 <Route path="/agent/users" element={<AgentUsers />} />
                 <Route path="/agent/providers" element={<AgentProviders />} />
                 <Route path="/agent/orders" element={<AgentOrders />} />
-                {/* ⚠️ 遗留别名：与下方 /agent/settle 渲染同一组件 AgentWallet（同 variant='agent'），
-                    非独立页面。菜单 canonical 入口是菜单项 `agent/settle`（结算总览）；
-                    本路由仅为兼容旧深链/收藏保留，新增代码请勿再指向它。 */}
-                <Route path="/agent/wallet" element={<AgentSettleOverview />} />
+                {/* IA-20：/agent/wallet 与 /agent/settle 渲染同一组件 AgentSettleOverview，属重复入口。
+                    删除独立路由，旧深链/收藏经此处重定向到 canonical 入口 /agent/settle（兼容书签）。 */}
+                <Route path="/agent/wallet" element={<Navigate to="/agent/settle" replace />} />
                 <Route path="/agent/feedback" element={<FeedbackList />} />
                 <Route path="/agent/messages" element={<MessageList />} />
                 {/* 工作台设置：团队管理（加入申请队列） / 员工角色（成员权限） */}
@@ -504,6 +509,7 @@ export const App = () => (
                 <Route path="/sp/apply" element={<SPApply />} />
                 <Route path="/sp/apply/new" element={<SPApplyDetail />} />
                 <Route path="/sp/apply/:id" element={<SPApplyDetail />} />
+                <Route path="/sp/qualification-apply" element={<SpQualificationApply />} />
                 <Route path="/sp/contract" element={<SPContract />} />
                 <Route path="/sp/contract/:id" element={<SPContractDetail />} />
                 <Route path="/sp/income" element={<SPIncome />} />

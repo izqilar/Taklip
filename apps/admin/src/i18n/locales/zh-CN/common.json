@@ -44,10 +44,11 @@
   },
   "group": {
     "overview": "总览与治理",
+    "org": "主体管理",
     "ops": "运营监管",
     "finance": "财务中心",
     "feedback": "评价与反馈",
-    "system": "系统设置",
+    "system": "平台设置",
     "trade": "交易中心",
     "message": "消息中心",
     "personal": "个人中心",
@@ -56,7 +57,7 @@
     "servicecontent": "服务与内容",
     "qualification": "资质中心",
     "teamsetting": "工作台设置",
-    "providersupervise": "辖区服务商",
+    "providersupervise": "辖区治理",
     "contentreview": "内容审核",
     "regionops": "辖区运营",
     "recruit": "招商拓展",
@@ -131,7 +132,8 @@
       "settle": "结算总览",
       "fee-config": "分账费率",
       "placeholders": "占位符管理",
-      "contracts": "平台合同管理"
+      "contracts": "平台合同管理",
+      "flow-tickets": "流转中心"
     },
     "agent": {
       "team": "团队管理",
@@ -147,16 +149,17 @@
       "withdraw-review": "提现初审",
       "notices": "通知公告",
       "center": "代理商中心",
-      "dashboard": "辖区经营概览",
-      "users": "辖区用户",
+      "dashboard": "经营概览",
+      "users": "用户",
       "providers": "辖区服务商",
-      "orders": "辖区订单",
+      "orders": "订单",
       "wallet": "结算与钱包",
       "feedback": "服务评价",
       "messages": "业务消息",
       "roles": "员工角色",
       "gallery": "我的图库",
-      "walletOwn": "我的钱包"
+      "walletOwn": "我的钱包",
+      "flow-tickets": "流转中心"
     },
     "sp": {
       "center": "服务商中心",
@@ -174,7 +177,7 @@
       "apply": "业务申请",
       "contract": "合同管理",
       "income": "账单明细",
-      "withdraw": "提现管理",
+      "withdraw": "提现记录",
       "notices": "通知公告",
       "team": "团队管理",
       "clients": "我的客户",
@@ -186,7 +189,8 @@
         "lists": "宾客名单",
         "generate": "批量生成",
         "groups": "营销分组"
-      }
+      },
+      "flow-tickets": "流转中心"
     },
     "user": {
       "center": "用户视角",
@@ -208,7 +212,8 @@
         "fields": "名单模板",
         "lists": "宾客名单",
         "jobs": "批量生成"
-      }
+      },
+      "flow-tickets": "流转中心"
     },
     "account": {
       "profile-user": "账户详情",
@@ -999,11 +1004,23 @@
     }
   },
   "flow": {
-    "adminTitle": "流转工单",
+    "adminTitle": "流转中心",
     "adminSub": "多层角色交互流转 · 编排留痕与统一入口",
+    "goCenter": "去流转中心",
+    "viewInitiated": "我发起的",
+    "viewHandled": "待我处理",
+    "viewWatch": "我参与",
+    "searchPlaceholder": "检索单号 / 用户名 / 手机号 / ID / 昵称",
+    "searchBtn": "检索",
+    "pageJumpTitle": "输入页码后回车跳转",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "totalCount": "共 {{n}} 条",
+    "pageIndicator": "{{current}} / {{total}}",
     "listTitle": "工单列表",
     "detailTitle": "工单详情",
     "emptyDetail": "左侧选择工单查看详情",
+    "emptyList": "暂无工单",
     "loadFailed": "工单加载失败",
     "actionOk": "操作成功",
     "actionFailed": "操作失败",
@@ -1011,9 +1028,20 @@
     "reasonRequired": "该动作必须填写原因",
     "confirm": "确认",
     "cancel": "取消",
-    "userTitle": "我的工单",
+    "userTitle": "流转中心",
     "userSub": "交互流转 · 进度与留痕",
     "empty": "暂无工单",
+    "filterKind": "类型筛选",
+    "filterClear": "清除筛选",
+    "detail": {
+      "code": "单号",
+      "kind": "类型",
+      "initiator": "发起",
+      "handler": "受理",
+      "timeline": "流转记录",
+      "todoPrefix": "待办："
+    },
+    "attachment": "附件",
     "status": {
       "DRAFT": "草稿",
       "PENDING": "待受理",
@@ -1037,7 +1065,7 @@
       "CLAIM": "认领",
       "REQUEST_SUPPLEMENT": "要求补充",
       "SUBMIT_SUPPLEMENT": "提交补充",
-      "RE_REVIEW": "收讫复审",
+      "RESUME_REVIEW": "收讫复审",
       "APPROVE": "审核通过",
       "REJECT": "驳回",
       "WITHDRAW": "撤回",
@@ -1049,6 +1077,46 @@
       "VOID": "作废",
       "CLOSE": "关闭",
       "REOPEN": "重开"
+    },
+    "kind": {
+      "TEMPLATE_APPROVAL": "模板审批",
+      "BUSINESS_DEVELOPMENT": "招商拓展",
+      "ROLE_UPGRADE": "角色升级",
+      "CONTRACT_SIGNING": "合同签约",
+      "AGREEMENT_SUPPLEMENT": "协议补充",
+      "QUALIFICATION_UPLOAD": "资质上传",
+      "TEAM_JOIN": "团队加入",
+      "WITHDRAWAL_REVIEW": "提现审核"
+    },
+    "todoItem": {
+      "TODO_REVIEW": "待审核",
+      "TODO_SUPPLEMENT": "待补充",
+      "TODO_NEXT": "待后续",
+      "TODO_SIGN": "待签署",
+      "TODO_COMPLETE": "待闭环"
+    },
+    "role": {
+      "ADMIN": "管理总台",
+      "AGENT": "代理商",
+      "SERVICE_PROVIDER": "服务商",
+      "USER": "用户"
+    },
+    "mirror": {
+      "readonly": "该工单由业务侧自动生成，此处仅查看进度与留痕，操作请在原业务页完成。",
+      "stubHint": "该业务页保留原生操作；进度、待办与流转留痕统一在流转中心查看。",
+      "goto": {
+        "qualification": "前往入驻审批",
+        "teamJoin": "前往团队加入审核",
+        "recruit": "前往招商申请",
+        "cashout": "前往提现审核"
+      },
+      "title": {
+        "withdrawalAgent": "代理商提现审核 ¥{{amount}}",
+        "withdrawalProvider": "服务商提现审核 ¥{{amount}}",
+        "recruit": "招商意向 {{who}}",
+        "roleUpgrade": "角色升级申请 {{code}}",
+        "teamJoin": "团队加入申请 {{code}}"
+      }
     }
   }
 }

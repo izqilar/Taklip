@@ -1,4 +1,5 @@
 import type { ActorRole, TransitionAction } from './types';
+import { JOIN_ACTIONS, type ActionMetaLike } from './join-actions';
 
 export interface ActionMeta {
   /** 起始状态；'*' 表示任意非终态（自环类动作） */
@@ -155,7 +156,12 @@ export function isUpperReviewAction(action: string): boolean {
 }
 
 export function actionMeta(action: string): ActionMeta | null {
-  return (TRANSITION_ACTIONS as Record<string, ActionMeta>)[action] ?? null;
+  // 资格申请动作优先；JOIN 隧道动作（加入团队）回退解析，供前端 TransitionTimeline 统一渲染标签
+  return (
+    (TRANSITION_ACTIONS as Record<string, ActionMeta>)[action] ??
+    (JOIN_ACTIONS as Record<string, ActionMetaLike>)[action] ??
+    null
+  );
 }
 
 /**

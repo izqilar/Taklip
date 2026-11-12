@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Input, Modal, Select, Tag, message } from 'antd';
+import { useGo } from '@refinedev/core';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { DataTable } from '../components/ui/DataTable';
@@ -68,6 +69,7 @@ const LEVEL_COLOR: Record<string, string> = {
 };
 
 export const QualificationReviewPage = () => {
+  const go = useGo();
   const [rows, setRows] = useState<any[]>([]);
   const [all, setAll] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -284,8 +286,24 @@ export const QualificationReviewPage = () => {
     <>
       <PageHead
         title={t('qual.title', '入驻审批')}
-        sub={t('qual.sub', '用户资格升级隧道 · 初审 → 补资料 → 终审（终审通过即变更平台身份）')}
+        sub={
+          <>
+            {t('qual.sub', '用户资格升级隧道 · 初审 → 补资料 → 终审（终审通过即变更平台身份）')}
+            <br />
+            {t('flow.mirror.stubHint', '该业务页保留原生操作；进度、待办与流转留痕统一在流转中心查看。')}
+          </>
+        }
         chip="总台 · 运营监管"
+        extra={
+          <Button
+            type="link"
+            style={{ padding: 0 }}
+            // 深链落到「待我处理 + 角色升级」，避免用户进入后再手动筛选（散页降级 R1）
+            onClick={() => go({ to: '/admin/flow-tickets?view=handled&kind=ROLE_UPGRADE' })}
+          >
+            {t('flow.goCenter', '去流转中心')} →
+          </Button>
+        }
       />
       <div
         style={{

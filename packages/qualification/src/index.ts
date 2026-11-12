@@ -7,3 +7,8 @@ export * from './risk-flags';
 export * from './sla';
 export * from './notify';
 export * from './downgrade';
+export * from './join-actions';
+export * from './region';
+export * from './role';
+export * from './apply-content';
+export * from './identity-material';

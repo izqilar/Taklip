@@ -28,6 +28,7 @@ import type {
 } from '@h5design/qualification';
 import { buildApplicationCode, qualificationConfig as cfg } from './qualification.config';
 import { QualificationOperationalConfigService } from './qualification-operational-config.service';
+import { QualificationFlowMirrorService } from './qualification-flow-mirror.service';
 import {
   configureAgentResolutionCache,
   invalidateAgentResolution,
@@ -147,6 +148,7 @@ export class QualificationPipelineService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ops: QualificationOperationalConfigService,
+    private readonly flowMirror: QualificationFlowMirrorService,
   ) {}
 
   /* ══════════════ 流转核心 ══════════════ */
@@ -267,6 +269,25 @@ export class QualificationPipelineService {
         }
         this.logger.log(
           `流转成功 app=${input.applicationId} ${before.status}→${after.status} action=${input.action} actor=${input.actor.id}(${input.actor.role}) 耗时=${Date.now() - t0}ms`,
+        );
+        // 镜像投影到流转中心（同事务，失败隔离：mirror 内部 catch 仅 log，绝不回滚领域）
+        await this.flowMirror.mirror(
+          db,
+          {
+            id: input.applicationId,
+            userId: after.userId,
+            kind: 'ROLE_UPGRADE',
+            status: after.status,
+            regionPath: after.regionPath ?? null,
+            code: after.code ?? null,
+            initiatorRole: 'USER',
+          },
+          {
+            id: input.actor.id,
+            role: input.actor.role,
+            name: input.actor.name ?? null,
+            regionPath: (input.actor as { regionPath?: string | null }).regionPath ?? null,
+          },
         );
         return {
           duplicated: false,
@@ -451,8 +472,53 @@ export class QualificationPipelineService {
       canViewHistory: true,
     };
 
+    // 「主体资质材料」⊕「身份认证资料」单一数据源：详情展示恒以 User 表为真相源。
+    // 申请单材料列只保留「提交时刻审计快照」（审核留痕 / 证件唯一性预检），不作为展示数据源；
+    // 用户在「账户详情」修改身份资料后，资格申请详情立即呈现同一份值，杜绝两处不一致。
+    // 列表接口（includeTransitions=false）无需材料字段，跳过查询避免 N+1。
+    let identityView: Record<string, unknown> = {};
+    if (includeTransitions) {
+      const ownerId = (app as Record<string, unknown>).userId as string | undefined;
+      const owner = ownerId
+        ? await this.prisma.user.findUnique({
+            where: { id: ownerId },
+            select: {
+              realName: true,
+              phone: true,
+              gender: true,
+              nation: true,
+              idCard: true,
+              idCardAddress: true,
+              idCardExpire: true,
+              idCardLongTerm: true,
+              idCardFront: true,
+              idCardBack: true,
+            },
+          })
+        : null;
+      // 老账号可能完全没建过身份资料：此时保留申请单历史快照，避免展示突然变空
+      const hasIdentity =
+        !!owner &&
+        !!(owner.realName || owner.idCard || owner.idCardFront || owner.idCardBack || owner.idCardExpire);
+      if (hasIdentity && owner) {
+        identityView = {
+          applicantName: owner.realName ?? null,
+          phone: owner.phone ?? null,
+          certNo: owner.idCard ?? null,
+          certExpire: owner.idCardExpire ?? null,
+          certLongTerm: owner.idCardLongTerm ?? false,
+          idCardFront: owner.idCardFront ?? null,
+          idCardBack: owner.idCardBack ?? null,
+          gender: owner.gender ?? null,
+          nation: owner.nation ?? null,
+          idCardAddress: owner.idCardAddress ?? null,
+        };
+      }
+    }
+
     return {
       ...app,
+      ...identityView,
       code,
       progress,
       stages: progress.steps,
@@ -466,6 +532,11 @@ export class QualificationPipelineService {
         actorRole: t.actorRole,
         actorName: t.actorName ?? null,
         reason: t.reason ?? null,
+        // 申请说明：随「提交 / 重新提交」流转展示（SUBMIT / RESUBMIT），与审核意见 reason 区分
+        applyContent:
+          t.action === 'SUBMIT' || t.action === 'RESUBMIT'
+            ? ((app as Record<string, any>).reason ?? null)
+            : null,
         snapshot: sanitize ? null : (t.snapshot as Record<string, unknown> | null),
         createdAt: t.createdAt.toISOString(),
       })),

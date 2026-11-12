@@ -10,5 +10,6 @@ export * from './types';
 export * from './status';
 export * from './actions';
 export * from './definitions';
+export * from './title';
 export * from './invariants';
 export * from './notify';

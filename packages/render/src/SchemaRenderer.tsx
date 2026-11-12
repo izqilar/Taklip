@@ -31,7 +31,7 @@ import type {
   LikeElement,
   WidgetElement,
 } from '@h5design/core';
-import { cornerRadiusToCss, normalizeCornerRadius, buildClipSvgPath, normalizeImageClip, clipBorderStrokes, borderDashArray, resolveShadow, resolveShadowColor, resolveDropShadow, hasRealShadow, subscribeFontLoad, subscribeImageFill, getImageFillEpoch, resolveFillColor, resolveStrokeColor, lineStyleToDash, lineStyleToCssBorderStyle, flipCssTransform, getFillType, domFillStyle, svgFill, svgGradientGeometry, getFontMeta, buildFontFamilyStack, normalizeArabicPresentationForms, getImageFill, ensureImageFillLoaded, normalizeFillCrop, normalizeFit, imageFillGeometry, croppedImageSize, imageFillDataUrl, fitShrinkFontSize, DEFAULT_MIN_FONT_RATIO, DEFAULT_VARIABLE_FIT, type SvgFillDef, type ImageFillGeometry } from '@h5design/core';
+import { cornerRadiusToCss, normalizeCornerRadius, buildClipSvgPath, normalizeImageClip, clipBorderStrokes, borderDashArray, resolveShadow, resolveShadowColor, resolveDropShadow, hasRealShadow, subscribeFontLoad, subscribeImageFill, getImageFillEpoch, resolveFillColor, resolveStrokeColor, lineStyleToDash, lineStyleToCssBorderStyle, flipCssTransform, getFillType, domFillStyle, svgFill, svgGradientGeometry, getFontMeta, buildFontFamilyStack, normalizeArabicPresentationForms, getImageFill, ensureImageFillLoaded, normalizeFillCrop, normalizeFit, imageFillGeometry, croppedImageSize, imageFillDataUrl, fitShrinkFontSize, DEFAULT_MIN_FONT_RATIO, DEFAULT_VARIABLE_FIT, kashidaForJustify, type SvgFillDef, type ImageFillGeometry } from '@h5design/core';
 import { clearTextMeasureCache } from './lib/textLayout';
 import { safeLink, safeMedia, safeBackgroundImage } from './lib/sanitize';
 import {
@@ -40,6 +40,8 @@ import {
   resolveLineOffset,
   resolveVerticalOffset,
   measureFontMetrics,
+  buildCanvasFont,
+  measureTextWidth,
   type FontMetrics,
 } from './lib/textLayout';
 import { resolveExternalVideo } from './lib/externalVideo';
@@ -533,6 +535,17 @@ function TextElementView({
   })();
 
   /**
+   * 两端对齐的「延长符(kashida)」测量函数（仅阿拉伯文/维吾尔文行使用）。
+   *
+   * 与 `layoutText` 内部测量**同源**（同一 `buildCanvasFont` + `measureTextWidth`，带缓存、
+   * 字体加载后由 clearTextMeasureCache 复位），因此 kashida 的插入数量与编辑器 Konva
+   * （`this.measureSize(t).width`）落在同一套字体度量上，既保证三端一致，又保证拉伸后
+   * 行宽不超过内容框（否则 RTL 行以右缘为锚，多出的宽度会从左端溢出）。
+   */
+  const measureKashida = (t: string) =>
+    measureTextWidth(t, buildCanvasFont({ bold: fontStyleRaw.includes('bold'), italic: fontStyleRaw.includes('italic'), fontSize: renderFontSize, fontFamily: effFamily }), renderFontSize);
+
+  /**
    * 字号统一出口（NaN 防御）。
    *
    * schema 可能缺失 fontSize / lineHeight（历史数据、第三方导入、测试 fixture）。缺字段时
@@ -763,8 +776,20 @@ function TextElementView({
           {layout.lines.map((ln, i) => {
             // 该行是否拉伸铺满：分散对齐全部拉伸；两端对齐仅「非段落末行」拉伸
             const stretched = isJustify && (el.align === 'justify-all' || !ln.lastInParagraph);
-            // 拉伸行：行盒占满元素宽，由 text-align / text-align-last 均摊空格（等价 CSS justify，
-            // 且 RTL 由浏览器原生 bidi 处理）；非拉伸行：按书写方向回退，宽度取实际行宽
+            // 🔴 阿拉伯文（维吾尔语等）两端对齐的拉伸必须用「延长符(kashida)」实现：
+            // Chromium 对 RTL 阿拉伯文的 `text-align:justify` 不会插入 kashida（只拉开词间距，
+            // 甚至完全不拉伸）→ 预览/导出会丢失编辑器里的延长线。这里复用与编辑器
+            // `justifySceneFunc` 完全相同的 `kashidaForJustify`（同一套合法插入点规则 + 同一
+            // 测量函数），把该行文本扩展为含 U+0640 的文本；命中则可直接铺满。
+            //  - 命中（useKashida）：文本已铺满内容框 → 用「起边对齐」(RTL 右/LTR 左) 即可，
+            //    不再用 CSS justify（否则会二次拉伸、且 pre 下 justify 本就失效）。
+            //  - 未命中（非阿拉伯文/无合法插入点）：回落原有 CSS justify 路径。
+            const kashidaText = stretched
+              ? kashidaForJustify(ln.text, el.width - ln.width, renderFontSize, measureKashida)
+              : ln.text;
+            const useKashida = kashidaText !== ln.text;
+            const displayText = useKashida ? kashidaText : ln.text;
+            // 拉伸行：行盒占满元素宽；非拉伸行：按书写方向回退，宽度取实际行宽
             const glyphBase = {
               ...glyphStyle,
               // 基线修正直接落在字形盒的 top 上：用 transform 会把行盒提升为合成层，
@@ -772,13 +797,29 @@ function TextElementView({
               top: (lineHeightPx - fontSize) / 2 + textShift,
             };
             const glyph = stretched
-              ? {
-                  ...glyphBase,
-                  display: 'block',
-                  width: '100%',
-                  textAlign: 'justify' as const,
-                  textAlignLast: 'justify' as const,
-                }
+              ? useKashida
+                ? {
+                    ...glyphBase,
+                    // kashida 已把行宽铺满内容框：`pre` 保留词间空格且不折行（行宽已 ≤ 内容框），
+                    // 用起边对齐把整行贴到书写起始侧（RTL→右 / LTR→左）。
+                    whiteSpace: 'pre' as const,
+                    display: 'block' as const,
+                    width: '100%',
+                    textAlign: (dir === 'rtl' ? 'right' : 'left') as CSSProperties['textAlign'],
+                  }
+                : {
+                    ...glyphBase,
+                    // ⚠️ 两端对齐必须脱离 `white-space:pre`：pre 会禁用 `text-align:justify`
+                    // （Chromium 不对 pre 文本做字/词间距拉伸，LTR 下表现为「不铺满、不两端对齐」，
+                    // 与编辑器 Konva 自定义 justifySceneFunc 不一致）。改用 `pre-wrap`：
+                    // 既保留原有空格不被折叠，又允许浏览器在行内拉伸铺满（等价 CSS justify），
+                    // 从而预览/导出与编辑器三端对齐一致。
+                    whiteSpace: 'pre-wrap' as const,
+                    display: 'block' as const,
+                    width: '100%',
+                    textAlign: 'justify' as const,
+                    textAlignLast: 'justify' as const,
+                  }
               : glyphBase;
             // 行盒在元素内的偏移：渐变 / 图案需要用它把背景反向平移回元素框坐标系
             const lineLeft = stretched ? 0 : resolveLineOffset(ln.width, el.width, fallbackAlign);
@@ -807,7 +848,7 @@ function TextElementView({
                       ...(outlineMask ? { WebkitMaskImage: outlineMask, maskImage: outlineMask } : null),
                     }}
                   >
-                    {ln.text}
+                    {displayText}
                   </span>
                 )}
                 <span
@@ -842,7 +883,7 @@ function TextElementView({
                       : { ...glyph, color: solidTextColor }
                   }
                 >
-                  {ln.text}
+                  {displayText}
                 </span>
               </div>
             );

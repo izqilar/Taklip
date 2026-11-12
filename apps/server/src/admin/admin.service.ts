@@ -14,12 +14,23 @@ import { WalletService } from '../wallet/wallet.service';
 import { RegionService } from '../region/region.service';
 import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../common/types/jwt-user';
+import * as bcrypt from 'bcrypt';
+import { isValidIdCard } from '../auth/auth.service';
 import {
   UpdateFeeConfigDto,
   CreatePlaceholderDto,
   UpdatePlaceholderDto,
+  AdminUpdateUserProfileDto,
+  AdminResetPasswordDto,
 } from './dto/admin.dto';
 import { invalidateAgentResolution } from '../qualification/agent-resolution.cache';
+
+/** 与 AuthService 同口径的密码盐轮数（两处必须一致，否则校验成本漂移） */
+const PASSWORD_SALT_ROUNDS = 10;
+
+/** 手机号脱敏：审计快照不留明文 PII 副本 */
+const maskPhoneForAudit = (v?: string | null) =>
+  !v || v.length < 7 ? (v ?? '') : `${v.slice(0, 3)}****${v.slice(-4)}`;
 
 /** 平台分账费率全局单例行的固定主键 */
 const FEE_CONFIG_ID = 'default';
@@ -68,6 +79,24 @@ const userDetailSelect = {
   userBalance: true,
   followingProviderCount: true,
   updatedAt: true,
+  // 「账户详情」公共板块对齐 web 用户视角：补齐身份认证资料 / 基础数据所需的身份字段。
+  // 这些字段 /auth/me 已在 selectUser 中返回，这里仅对「视察他人」详情补齐，不改业务逻辑。
+  gender: true,
+  nation: true,
+  idCardBirthDate: true,
+  idCardAddress: true,
+  contactAddress: true,
+  // 「身份认证资料」有效期至 / 长期有效：与 web 端同表字段，视察他人详情也要下发
+  idCardExpire: true,
+  idCardLongTerm: true,
+  // 会员态（预备 / 正式）用于基础数据「认证状态」展示，与 web 同口径
+  memberState: true,
+  memberStateUpdatedAt: true,
+  locale: true,
+  registrationRole: true,
+  identityMaterialVerified: true,
+  identityMaterialCheckStatus: true,
+  identityMaterialCheckMessage: true,
   providerWallet: { select: { balance: true, frozen: true, totalIncome: true, withdrawn: true } },
 } as const;
 
@@ -160,6 +189,246 @@ export class AdminService {
     const maskedIdCard =
       viewerRole === 'ADMIN' || !user.idCard ? user.idCard : maskIdCard(user.idCard);
     return { ...user, idCard: maskedIdCard, ...roleExtra };
+  }
+
+  /**
+   * 超级管理员代管编辑任意账号档案（运营端四视角「账户详情」全内容可编辑）。
+   *
+   * 权限模型：
+   * - 仅 ADMIN（超级管理员，数据作用域 ALL）可调用；AGENT 等次级监督角色一律 403；
+   * - 目标为 ADMIN 账号时拒绝——管理员自身资料走 `PATCH /api/auth/me`（保留「本人操作」语义，
+   *   避免代管通道变成绕过原密码校验的后门）；
+   * - 脱敏字段（手机号 / 身份证号）在此可写：界面展示仍按脱敏口径，但超管有权修改真实值。
+   *
+   * 数据一致性：
+   * - 唯一性（phone / email / nickname）先自查 → 409，避免 P2002 冒成 500；
+   * - 身份证号走与注册同源的 `isValidIdCard` 验真；
+   * - 证件三件套（号 / 人像面 / 国徽面）任一值变化 → 撤销 `identityMaterialVerified`
+   *   （与 /auth/me、/user/profile/complete 三处写入同口径，防止「校验通过后换图」绕过准入）；
+   * - regionId 由服务端派生 regionPath，绝不接受前端自断言路径。
+   *
+   * 留痕：只把「发生变化的字段」写入审计，且手机号 / 证件号在快照中脱敏，
+   * 避免审计表成为 PII 明文的第二份副本。
+   */
+  async updateUserProfile(operator: JwtUser, targetId: string, dto: AdminUpdateUserProfileDto) {
+    if (operator.role !== 'ADMIN') {
+      throw new ForbiddenException('仅超级管理员可代管编辑账户资料');
+    }
+    const reason = (dto.reason ?? '').trim();
+    if (!reason) throw new BadRequestException('请填写编辑理由（审计留痕必填）');
+
+    const target = await this.prisma.user.findFirst({
+      where: { id: targetId, isZombie: false },
+      select: {
+        id: true,
+        role: true,
+        phone: true,
+        nickname: true,
+        email: true,
+        realName: true,
+        bio: true,
+        locale: true,
+        gender: true,
+        nation: true,
+        idCard: true,
+        idCardFront: true,
+        idCardBack: true,
+        idCardBirthDate: true,
+        idCardAddress: true,
+        idCardExpire: true,
+        idCardLongTerm: true,
+        contactAddress: true,
+        avatar: true,
+        vipLevel: true,
+        regionId: true,
+        identityMaterialVerified: true,
+        identityMaterialVerifiedAt: true,
+        identityMaterialCheckStatus: true,
+        identityMaterialCheckMessage: true,
+      },
+    });
+    if (!target) throw new NotFoundException('目标账号不存在或已进入回收站');
+    if (target.role === 'ADMIN') {
+      throw new ForbiddenException('管理员账号不支持代管编辑，请由本人在「账户详情」中修改');
+    }
+
+    // —— 唯一性自查（phone / email / nickname 均有唯一索引）——
+    if (dto.phone !== undefined && dto.phone !== target.phone) {
+      const phone = dto.phone.trim();
+      if (phone !== '' && !/^1[3-9]\d{9}$/.test(phone)) {
+        throw new BadRequestException('手机号格式不正确（11 位，1 开头）');
+      }
+      const dup = phone ? await this.prisma.user.findUnique({ where: { phone } }) : null;
+      if (dup && dup.id !== targetId) throw new ConflictException('手机号已被占用');
+    }
+    if (dto.email !== undefined && dto.email !== target.email) {
+      const email = dto.email.trim();
+      if (email !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new BadRequestException('邮箱格式不正确');
+      }
+      const dup = email ? await this.prisma.user.findUnique({ where: { email } }) : null;
+      if (dup && dup.id !== targetId) throw new ConflictException('该邮箱已被注册');
+    }
+    if (dto.nickname !== undefined && dto.nickname !== target.nickname) {
+      const nickname = dto.nickname.trim();
+      if (nickname !== '') {
+        const dup = await this.prisma.user.findUnique({ where: { nickname } });
+        if (dup && dup.id !== targetId) throw new ConflictException('该昵称已被占用');
+      }
+    }
+
+    // —— 身份证号验真（与注册 / 自助编辑同一算法）——
+    if (dto.idCard !== undefined && dto.idCard !== '' && dto.idCard !== target.idCard) {
+      if (!isValidIdCard(dto.idCard)) {
+        throw new BadRequestException('身份证号校验失败：应为 18 位，且校验位不正确');
+      }
+    }
+
+    // —— 所在地：服务端派生 regionPath ——
+    let regionUpdate: Record<string, unknown> = {};
+    if (dto.regionId !== undefined) {
+      const rid = dto.regionId.trim();
+      if (rid === '') {
+        regionUpdate = { region: { disconnect: true }, regionPath: null };
+      } else {
+        const region = await this.prisma.region.findUnique({
+          where: { id: rid },
+          select: { id: true, regionPath: true, code: true },
+        });
+        if (!region) throw new BadRequestException('所选所在地不存在，请重新选择');
+        regionUpdate = {
+          region: { connect: { id: region.id } },
+          regionPath: region.regionPath ?? region.code,
+        };
+      }
+    }
+
+    // —— 变化字段收集（审计只留变化项）——
+    const changes: string[] = [];
+    const data: Record<string, unknown> = {};
+    const assign = (key: string, next: unknown, prev: unknown, transform?: (v: string) => string | null) => {
+      if (next === undefined) return;
+      const nv = typeof next === 'string' && transform ? transform(next) : next;
+      if ((nv ?? '') === (prev ?? '')) return;
+      data[key] = nv;
+      changes.push(key);
+    };
+    assign('nickname', dto.nickname, target.nickname, (v) => (v.trim() === '' ? null : v.trim()));
+    assign('realName', dto.realName, target.realName, (v) => v.trim());
+    assign('email', dto.email, target.email, (v) => (v.trim() === '' ? null : v.trim()));
+    assign('phone', dto.phone, target.phone, (v) => (v.trim() === '' ? null : v.trim()));
+    assign('bio', dto.bio, target.bio);
+    assign('locale', dto.locale, target.locale);
+    assign('gender', dto.gender, target.gender);
+    assign('nation', dto.nation, target.nation);
+    assign('idCardBirthDate', dto.idCardBirthDate, target.idCardBirthDate);
+    assign('idCardAddress', dto.idCardAddress, target.idCardAddress);
+    assign('contactAddress', dto.contactAddress, target.contactAddress);
+    assign('idCard', dto.idCard, target.idCard, (v) => v.trim().toUpperCase());
+    assign('idCardFront', dto.idCardFront, target.idCardFront);
+    assign('idCardBack', dto.idCardBack, target.idCardBack);
+    assign('idCardExpire', dto.idCardExpire, target.idCardExpire);
+    assign('idCardLongTerm', dto.idCardLongTerm, target.idCardLongTerm);
+    assign('avatar', dto.avatar, target.avatar);
+    assign('vipLevel', dto.vipLevel, target.vipLevel);
+    Object.assign(data, regionUpdate);
+    if (dto.regionId !== undefined && (dto.regionId.trim() || null) !== (target.regionId ?? null)) {
+      changes.push('regionId');
+    }
+
+    if (changes.length === 0) {
+      // 无实际变更：直接回读，避免产生空审计噪声
+      return this.getUserById(targetId, {}, operator.role);
+    }
+
+    // 证件材料任一变化 → 撤销「材料合法性校验通过」结论（值变化才撤销）
+    // 有效期 / 长期有效属于国徽面材料信息，同样纳入
+    const materialChanged = ['idCard', 'idCardFront', 'idCardBack', 'idCardExpire', 'idCardLongTerm']
+      .some((k) => changes.includes(k));
+    if (materialChanged) {
+      data.identityMaterialVerified = false;
+      data.identityMaterialVerifiedAt = null;
+      data.identityMaterialCheckStatus = 'NONE';
+      data.identityMaterialCheckMessage = null;
+      changes.push('identityMaterialVerified(revoked)');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: targetId },
+      data,
+      select: userDetailSelect,
+    });
+
+    await this.audit.log({
+      actor: operator,
+      action: 'ACCOUNT_PROFILE_EDIT',
+      targetType: 'USER',
+      targetId,
+      reason,
+      before: {
+        changedFields: changes,
+        phone: maskPhoneForAudit(target.phone),
+        idCard: target.idCard ? maskIdCard(target.idCard) : null,
+      },
+      after: {
+        changedFields: changes,
+        phone: maskPhoneForAudit(updated.phone),
+        idCard: updated.idCard ? maskIdCard(updated.idCard) : null,
+        vipLevel: updated.vipLevel,
+        regionId: updated.regionId,
+      },
+    });
+
+    const roleExtra = await this.authService.buildRoleExtra(updated);
+    // 与 getUserById 一致：ADMIN 视角返回证件号明文，便于继续编辑
+    const masked = operator.role === 'ADMIN' || !updated.idCard ? updated.idCard : maskIdCard(updated.idCard);
+    return { ...updated, idCard: masked, ...roleExtra };
+  }
+
+  /**
+   * 超级管理员重置他人登录密码（账户详情「账号安全 · 登录密码」的脱敏项可操作入口）。
+   *
+   * 安全约束：
+   * - 仅 ADMIN 可调用；目标为 ADMIN 时拒绝（管理员密码只能由本人 `change-password` 改，
+   *   否则任一管理员可劫持另一管理员账号）；
+   * - 新密码走 bcrypt（与 AuthService 同轮数），明文不落库、不写审计；
+   * - 审计只记「谁在何时重置了谁」，不含密码内容。
+   */
+  async adminResetPassword(operator: JwtUser, targetId: string, dto: AdminResetPasswordDto) {
+    if (operator.role !== 'ADMIN') {
+      throw new ForbiddenException('仅超级管理员可重置他人密码');
+    }
+    const reason = (dto.reason ?? '').trim();
+    if (!reason) throw new BadRequestException('请填写重置理由（审计留痕必填）');
+    if (!dto.newPassword || dto.newPassword.length < 6) {
+      throw new BadRequestException('新密码至少 6 位');
+    }
+
+    const target = await this.prisma.user.findFirst({
+      where: { id: targetId, isZombie: false },
+      select: { id: true, role: true, nickname: true, phone: true },
+    });
+    if (!target) throw new NotFoundException('目标账号不存在或已进入回收站');
+    if (target.role === 'ADMIN') {
+      throw new ForbiddenException('管理员密码只能由本人修改，不支持代管重置');
+    }
+
+    await this.prisma.user.update({
+      where: { id: targetId },
+      data: { password: await bcrypt.hash(dto.newPassword, PASSWORD_SALT_ROUNDS) },
+    });
+
+    await this.audit.log({
+      actor: operator,
+      action: 'ACCOUNT_PASSWORD_RESET',
+      targetType: 'USER',
+      targetId,
+      reason,
+      before: { nickname: target.nickname, phone: maskPhoneForAudit(target.phone) },
+      after: { password: '***' },
+    });
+
+    return { ok: true, id: targetId };
   }
 
   /** 启用/禁用账号（ADMIN 专用）。禁止禁用自己以免锁死。 */
@@ -926,7 +1195,7 @@ export class AdminService {
   async approveWithdrawal(operator: JwtUser, id: string, reason?: string) {
     const w = await this.prisma.withdrawal.findUnique({ where: { id } });
     const before = w ? { status: w.status, amount: w.amount } : undefined;
-    const updated = await this.walletService.approveWithdrawal(id);
+    const updated = await this.walletService.approveWithdrawal(id, operator);
     await this.audit.log({
       actor: operator,
       action: 'WITHDRAWAL_APPROVE',
@@ -943,7 +1212,7 @@ export class AdminService {
   async rejectWithdrawal(operator: JwtUser, id: string, reason?: string) {
     const w = await this.prisma.withdrawal.findUnique({ where: { id } });
     const before = w ? { status: w.status, amount: w.amount } : undefined;
-    const updated = await this.walletService.rejectWithdrawal(id);
+    const updated = await this.walletService.rejectWithdrawal(id, operator, reason ?? null);
     await this.audit.log({
       actor: operator,
       action: 'WITHDRAWAL_REJECT',

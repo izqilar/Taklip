@@ -22,7 +22,9 @@ const NAV_LINKS = [
   { to: '/', key: 'home' },
   { to: '/templates', key: 'templates' },
   { to: '/find-services', key: 'findServices' },
-  { to: '/templates', key: 'designStudio' },
+  // 「设计工坊」是动作入口（打开编辑器），非路由；渲染由 handleDesignStudio 接管。
+  // to 留空，避免与「模板库」(/templates) 形成重复路由（IA-18）。
+  { key: 'designStudio' },
 ] as const;
 
 /** 移动端抽屉导航内容（与主航一致；窄屏时主航隐藏，由此提供入口） */

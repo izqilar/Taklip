@@ -37,7 +37,7 @@ export class WalletController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('SERVICE_PROVIDER', 'ADMIN')
   withdraw(@Req() req: AuthedRequest, @Body('amount') amount: number) {
-    return this.walletService.withdraw(req.user.id, amount);
+    return this.walletService.withdraw(req.user.id, amount, req.user);
   }
 
   /** 服务商：提现记录 */

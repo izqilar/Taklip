@@ -55,28 +55,20 @@ const CONTRACT_STATE: Partial<Record<FlowStatus, string>> = {
 
 /**
  * 流转状态 → RecruitLead.stage。
- * 实勘既有取值为 NEW / FIRST_REVIEW / WON；LOST 为本模块补上的终态值
- * （招商线索被驳回后需要一个明确的终止态），二者其余取值沿用既有语义。
+ * ⚠️ 已弃用（相位4 提现/招商接入）：recruitlead 现改为 mirrorOnly 单向投影（BUSINESS_DEVELOPMENT.mirrorOnly=true），
+ * 其真相在 recruitlead 表自身，流转工单仅投影、不回写。本映射曾假设 recruitlead 有 FIRST_REVIEW 阶段，
+ * 但实勘 recruitlead 仅有 NEW/CONTACTED/WON/LOST，**无** FIRST_REVIEW —— 故该映射从未被使用，现整体移除。
+ * 保留注释以记录历史约束，避免后人误重建回写。
  */
-const LEAD_STATE: Partial<Record<FlowStatus, string>> = {
-  DRAFT: 'NEW',
-  PENDING: 'FIRST_REVIEW',
-  IN_REVIEW: 'FIRST_REVIEW',
-  SUPPLEMENT_REQUIRED: 'FIRST_REVIEW',
-  SUPPLEMENTING: 'FIRST_REVIEW',
-  APPROVED: 'WON',
-  COMPLETED: 'WON',
-  REJECTED: 'LOST',
-  WITHDRAWN: 'NEW',
-  CLOSED: 'LOST',
-};
 
 const TABLE: Partial<Record<FlowKind, { domain: string; map: Partial<Record<FlowStatus, string>> }>> = {
   TEMPLATE_APPROVAL: { domain: 'template', map: TEMPLATE_STATE },
   CONTRACT_SIGNING: { domain: 'provider_contract', map: CONTRACT_STATE },
   AGREEMENT_SUPPLEMENT: { domain: 'provider_contract', map: CONTRACT_STATE },
-  BUSINESS_DEVELOPMENT: { domain: 'recruit_lead', map: LEAD_STATE },
   // QUALIFICATION_UPLOAD：本模块自身为真相（§1.3），无领域对象可双写
+  // ROLE_UPGRADE / TEAM_JOIN / BUSINESS_DEVELOPMENT / WITHDRAWAL_REVIEW：均为 mirrorOnly 单向投影
+  //   （领域为真像 → flow 为投影），方向恰与「flow 真相 → 领域回写」相反，故**不**在此登记，
+  //   避免误回写污染领域状态（尤其提现涉资金闸门，回写等价于把放款裁定权交予编排层，风险不可接受）。
 };
 
 export interface Mismatch {

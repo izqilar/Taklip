@@ -58,6 +58,8 @@ export interface MenuBadges {
   investPending: number;
   /** 代理商·业务消息：待处理业务消息数（区别于总台 messages） */
   agentMessages: number;
+  /** 流转中心：当前视角待处理工单数（ADMIN/AGENT=handled 谓词；SP/USER=我发起的未终态） */
+  flowPending: number;
 }
 
 const ZERO: MenuBadges = {
@@ -81,6 +83,7 @@ const ZERO: MenuBadges = {
   withdrawReview: 0,
   investPending: 0,
   agentMessages: 0,
+  flowPending: 0,
 };
 
 /** 角标轮询间隔（毫秒）：审核动作完成后角标自动回落 */
@@ -135,5 +138,6 @@ export function useBadges(): MenuBadges {
     withdrawReview: raw.withdrawReview ?? 0,
     investPending: raw.investPending ?? 0,
     agentMessages: raw.agentMessages ?? 0,
+    flowPending: raw.flowPending ?? 0,
   };
 }

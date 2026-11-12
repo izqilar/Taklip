@@ -26,6 +26,13 @@ export interface FlowDefinition {
    * 本 kind 仅保留定义的映射形态，禁止建单，避免双真相。
    */
   enabled: boolean;
+  /**
+   * 仅镜像（mirrorOnly）：该 kind 禁止经 HTTP 端点直建工单，只允许服务端领域管线内部镜像写。
+   * 用途：ROLE_UPGRADE / TEAM_JOIN 的业务真相在各自领域对象（QualificationApplication /
+   * TeamJoinApplication），流转工单只是单向镜像；若开放 API 直建会造出无领域对象的孤儿工单，
+   * 破坏「领域唯一真相」。拦截仅在 flow.controller 建单边界（§7.4），引擎内部镜像调用不受限。
+   */
+  mirrorOnly?: boolean;
   /** 发起方席位对应的角色 */
   initiatorRole: readonly Role[];
   /** 受理方席位对应的角色 */
@@ -141,21 +148,26 @@ export const FLOW_DEFINITIONS: Record<FlowKind, FlowDefinition> = {
     defVersion: 1,
     label: '业务拓展 / 招商',
     enabled: true,
+    // §相位4（提现/招商接入）：招商无审批语义、server 端从未建过任何 BUSINESS_DEVELOPMENT 工单，
+    // recruitlead 自身为真相。改为 mirrorOnly 单向投影（与 ROLE_UPGRADE / TEAM_JOIN 同构），
+    // 禁止经 HTTP 端点直建孤儿工单；领域回写映射已从 flow-domain-sync.TABLE 移除。
+    mirrorOnly: true,
     initiatorRole: ['AGENT'],
     counterpartRole: ['ADMIN'],
     bizDomain: 'recruit_lead',
     states: REVIEW_ONLY_STATES,
     actions: REVIEW_ONLY_ACTIONS,
-    requireAttachmentOn: ['SUBMIT', 'SUBMIT_SUPPLEMENT'],
-    slaHours: { PENDING: 24, IN_REVIEW: 48, SUPPLEMENT_REQUIRED: 72 },
+    requireAttachmentOn: [],
+    slaHours: { PENDING: 72 },
     signing: false,
   },
 
   ROLE_UPGRADE: {
     defVersion: 1,
     label: '角色升级',
-    // §6.3 / §18：暂不接入，保持 QualificationApplication.status 为唯一真相
-    enabled: false,
+    // §6.3 / §18：保持 QualificationApplication.status 为唯一真相，本 kind 仅作镜像
+    enabled: true,
+    mirrorOnly: true,
     initiatorRole: ['USER'],
     counterpartRole: ['ADMIN'],
     /** §6.3 阶段受理方切换：一审由辖区 AGENT 承接，终审由 ADMIN 承接 */
@@ -166,7 +178,8 @@ export const FLOW_DEFINITIONS: Record<FlowKind, FlowDefinition> = {
     bizDomain: 'qualification',
     states: REVIEW_ONLY_STATES,
     actions: REVIEW_ONLY_ACTIONS,
-    requireAttachmentOn: ['SUBMIT', 'SUBMIT_SUPPLEMENT'],
+    // mirrorOnly：镜像只发 SUBMIT/CLAIM/APPROVE/REJECT/WITHDRAW，均无需附件；补料子态归并到 IN_REVIEW，不触发 SUBMIT_SUPPLEMENT
+    requireAttachmentOn: [],
     slaHours: { PENDING: 48, IN_REVIEW: 72, SUPPLEMENT_REQUIRED: 72 },
     signing: false,
   },
@@ -214,6 +227,50 @@ export const FLOW_DEFINITIONS: Record<FlowKind, FlowDefinition> = {
     // §6.6 明文：SUBMIT 与 SUBMIT_SUPPLEMENT 均须带附件
     requireAttachmentOn: ['SUBMIT', 'SUBMIT_SUPPLEMENT'],
     slaHours: { PENDING: 24, IN_REVIEW: 48, SUPPLEMENT_REQUIRED: 72 },
+    signing: false,
+  },
+
+  TEAM_JOIN: {
+    defVersion: 1,
+    label: '团队加入',
+    // 业务真相在 TeamJoinApplication（JOIN 隧道），流转工单仅作单向镜像，禁止 API 直建
+    enabled: true,
+    mirrorOnly: true,
+    // 发起方：普通用户或已入驻服务商申请加入某组织；受理方：代理商或服务商（组织 owner）
+    initiatorRole: ['USER', 'SERVICE_PROVIDER'],
+    counterpartRole: ['AGENT', 'SERVICE_PROVIDER'],
+    bizDomain: 'team_join',
+    states: REVIEW_ONLY_STATES,
+    actions: REVIEW_ONLY_ACTIONS,
+    // mirrorOnly：镜像只发 SUBMIT/CLAIM/APPROVE/REJECT/WITHDRAW，均无需附件
+    requireAttachmentOn: [],
+    slaHours: { PENDING: 24, IN_REVIEW: 48, SUPPLEMENT_REQUIRED: 72 },
+    signing: false,
+  },
+
+  WITHDRAWAL_REVIEW: {
+    defVersion: 1,
+    label: '提现审核',
+    // 业务真相在 Withdrawal + wallet.service（资金闸门）；流转工单仅作单向镜像，禁止 API 直建。
+    // 提现涉资金，绝不反向回写 Withdrawal.status / 余额 / 冻结 —— 资金真理以 Withdrawal.status 为准。
+    enabled: true,
+    mirrorOnly: true,
+    // 发起方：服务商 / 代理商发起提现
+    initiatorRole: ['SERVICE_PROVIDER', 'AGENT'],
+    // 受理方：一审 AGENT、终审 ADMIN（与 ROLE_UPGRADE 两阶段受理同构）
+    counterpartRole: ['AGENT', 'ADMIN'],
+    /** §相位4：阶段受理方切换 —— 一审由辖区 AGENT 承接，终审由 ADMIN 承接 */
+    stageCounterpart: {
+      PENDING: ['AGENT', 'ADMIN'],
+      IN_REVIEW: ['ADMIN'],
+    },
+    bizDomain: 'cashout',
+    states: REVIEW_ONLY_STATES,
+    actions: REVIEW_ONLY_ACTIONS,
+    // mirrorOnly：镜像只发 SUBMIT/CLAIM/APPROVE/REJECT，均无需附件
+    requireAttachmentOn: [],
+    // 资金冻结敏感，软 SLA 较短；仅用于催办（remind），绝不由超时作业 EXPIRE/CLOSE（见 flow-timeout 排除）
+    slaHours: { PENDING: 24, IN_REVIEW: 24 },
     signing: false,
   },
 };

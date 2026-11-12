@@ -1,17 +1,45 @@
 /**
- * 账户详情（原型 u-account）：镜像运营端 ProfilePage 的「客户（USER）」分区布局与配色。
- * 顶部 Hero 资料卡 + 六块 Panel（基础数据 / 身份认证资料 / 账号安全 / 归属与作用域 / 账户状态 / 会员与资产）。
- * 编辑态可补充注册阶段未提交的信息（姓名 / 昵称 / 邮箱 / 身份证号 / 证件影像），
- * 手机号与登录密码在「账号安全」区块各自弹窗修改，第三方账号绑定为占位入口。
- * 数据：GET /api/user/dashboard（profile + 资产字段）；写操作走 PATCH /api/auth/me。
+ * 账户详情（注册 / 预备会员完善资料的**唯一落点**）。
+ *
+ * 2026-11-10：独立「完善个人资料」页已下线。注册成功、403 引导、高风险材料引导
+ * 一律落到本页；点击 Hero「编辑」后完成资料编辑与转正（POST /api/user/profile/complete）。
+ *
+ * 查看态严格按原型附件 1—6：
+ *  - 附件 1/2：预备会员页内提示卡（正式会员不渲染）、Hero 头像即上传入口；
+ *  - 附件 3：基础数据 用户 ID | 昵称 / 手机号 | 用户等级 / 电子邮箱 | 认证状态 / 个人简介；
+ *  - 附件 4：身份认证资料 人像面 | 国徽面 / 姓名 | 性别 / 民族 | 出生日期 / 身份证号 | 住址 /
+ *    有效期至 | 长期有效（2026-11-12 新增第 5 行，字段与「主体资质材料」同源同控件）；
+ *  - 附件 5：账号安全 登录密码 | 微信 / 支付宝 | QQ；
+ *  - 附件 6：归属与作用域 系统角色 | 所在省/市/区域 / 数据作用域 | 登录层级。
+ * 编辑态不受附件约束：沿用 GenderSelect / RegionCascadeSelect / CertPhotoArea 等原有控件，
+ * 追加转正必填但查看态未列出的字段与「识别并填充」。
+ *
+ * 数据：GET /api/user/dashboard（profile + 资产）、GET /api/user/member-state（转正缺项）；
+ * 保存：POST /api/user/profile/complete（暂存 + 转正判定 + 乐观锁）；
+ * 头像：POST /api/assets/upload → PATCH /api/auth/me，独立于编辑态立即生效。
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api } from '@/api/client';
+import {
+  api,
+  type CompleteProfilePayload,
+  type MemberStateSummary,
+  type OcrRecognizedFields,
+} from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
-import { PageHead, Panel, StatusBadge, LoadingDots, tierKeyOf, formatCents, cleanCode, maskPhone, ContribTierBadge, ContribTierCard } from './shared';
+import {
+  PageHead, Panel, StatusBadge, LoadingDots, tierKeyOf, formatCents,
+  cleanCode, maskPhone, ContribTierBadge, ContribTierCard,
+} from './shared';
+import {
+  CertPhotoArea, GenderSelect, RegionCascadeSelect,
+  NationCombobox, BirthDatePicker, matchNation,
+  regionLabel, useGenderLabel, useMemberText, useRegionOptions,
+} from './profileFields';
+import { AvatarCropperDialog } from './AvatarCropperDialog';
 
-/* ───────── 校验（与服务端 AuthService 同口径；前端只做即时提示，服务端仍二次校验） ───────── */
+/* ───────── 校验（与服务端同口径；前端只做即时提示，服务端仍二次校验） ───────── */
 
 /** 手机号：大陆 11 位、1 开头 */
 export const isPhone = (v?: string | null) => !!v && /^1[3-9]\d{9}$/.test(v.trim());
@@ -19,10 +47,7 @@ export const isPhone = (v?: string | null) => !!v && /^1[3-9]\d{9}$/.test(v.trim
 /** 邮箱：宽松通用格式 */
 export const isEmail = (v?: string | null) => !!v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-/**
- * 大陆二代身份证号：18 位 + GB 11643-1999 mod 11-2 校验位验真。
- * 与服务端 `AuthService.isValidIdCard` 同一算法。
- */
+/** 大陆二代身份证号：18 位 + GB 11643-1999 mod 11-2 校验位验真 */
 export function isValidIdCard(v?: string | null) {
   if (!v) return false;
   const id = v.trim().toUpperCase();
@@ -34,7 +59,7 @@ export function isValidIdCard(v?: string | null) {
   return checks[sum % 11] === id[17];
 }
 
-/** 身份证号脱敏：保留前 6 与后 4，中间以 * 填充（与运营端 maskIdCard 同口径） */
+/** 身份证号脱敏：保留前 4 与后 4，中间以 * 填充 */
 export function maskIdCard(id?: string | null) {
   const v = (id ?? '').trim();
   if (!v) return '—';
@@ -42,22 +67,80 @@ export function maskIdCard(id?: string | null) {
   return v.slice(0, 4) + '*'.repeat(v.length - 8) + v.slice(-4);
 }
 
-/**
- * 镜像运营端 .pfield（profile.css）：2 列网格单元格，标签在上、值在下；
- * 奇数单元格（首列）带行尾边框，末行保留下边框（与运营端 CSS 行为一致）。
- * ⚠️ 必须定义在模块作用域：若在组件体内声明，每次父组件渲染都得到新的组件类型，
- *    React 会卸载/重挂整棵子树，导致其内部的 <img> 反复重新解码（头像闪烁）。
- */
-const Field = ({ label, value, num }: { label: string; value: ReactNode; num?: boolean }) => (
-  <Cell label={label} num={num}>
-    {value || '—'}
-  </Cell>
-);
+/** 附件 1 预备会员提示卡正文（2026-11-10 二次收口：产品给定原文，不得改写；本卡不是页面底部浮动条） */
+const PRE_ACTIVE_NOTICE =
+  '你当前处于预备会员状态，无权使用部分功能和服务，请尽快完善个人资料，成为正式会员。转正还需补齐：电子邮箱、身份认证资料、归属与作用域（所在城市、经营 / 通讯地址）等内容';
 
-/** 单元格外壳：Field 与自定义单元格（证件影像 / 带操作按钮的字段）共用同一套边框与标签样式 */
-const Cell = ({ label, num, children }: { label: string; num?: boolean; children: ReactNode }) => (
-  <div className="flex min-w-0 flex-col gap-1 border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px] odd:border-e odd:border-[rgba(74,60,42,0.10)]">
-    <span className="text-[11.5px] font-bold uppercase tracking-[.3px] text-[#6e5f4a]">{label}</span>
+/* ───────── 编辑表单真源 ───────── */
+
+const FORM_KEYS = [
+  'nickname', 'realName', 'bio', 'gender', 'email',
+  'idCard', 'idCardFront', 'idCardBack', 'nation', 'idCardBirthDate', 'idCardAddress',
+  'idCardExpire', 'regionId', 'contactAddress',
+] as const;
+type FormKey = (typeof FORM_KEYS)[number];
+type FormState = Record<FormKey, string>;
+
+/** dashboard.profile 与 store.user 双向兜底：任一侧刷新后都能完整回填编辑表单 */
+function formFromProfile(prof: any, user: any): FormState {
+  return {
+    nickname: prof?.nickname ?? user?.nickname ?? '',
+    realName: prof?.realName ?? user?.realName ?? '',
+    bio: prof?.bio ?? user?.bio ?? '',
+    gender: prof?.gender ?? user?.gender ?? '',
+    email: prof?.email ?? user?.email ?? '',
+    idCard: prof?.idCard ?? '',
+    idCardFront: prof?.idCardFront ?? '',
+    idCardBack: prof?.idCardBack ?? '',
+    nation: prof?.nation ?? '',
+    idCardBirthDate: prof?.idCardBirthDate ?? '',
+    idCardAddress: prof?.idCardAddress ?? '',
+    // 2026-11-12：证件有效期与「长期有效」纳入同一份 User 表资料（不另建表）。
+    // idCardExpire 走 FORM_KEYS 的 diff；idCardLongTerm 是 boolean，单独用 longTerm state 承载。
+    idCardExpire: prof?.idCardExpire ?? '',
+    regionId: prof?.regionId ?? '',
+    contactAddress: prof?.contactAddress ?? user?.contactAddress ?? '',
+  };
+}
+
+/* ───────── 开发态 OCR 演练样本（生产环境由真实适配器识别，前端不传该参数） ───────── */
+
+const ID_WEIGHTS = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+const ID_CHECKS = '10X98765432';
+const idChecksum = (base17: string) =>
+  ID_CHECKS[ID_WEIGHTS.reduce((sum, w, i) => sum + Number(base17[i]) * w, 0) % 11];
+const DEMO_ID_BASE = '11010119900101123';
+const DEMO_RECOGNIZED: OcrRecognizedFields = {
+  name: '张三',
+  gender: '男',
+  nation: '汉',
+  birthDate: '1990-01-01',
+  idNumber: `${DEMO_ID_BASE}${idChecksum(DEMO_ID_BASE)}`,
+  address: '北京市东城区建国门内大街 1 号',
+};
+
+/** 识别结果 → DB 编码：男/M→M，女/F→F */
+function toGenderCode(v?: string) {
+  const s = String(v ?? '').trim().toLowerCase();
+  if (['男', 'm', 'male'].includes(s)) return 'M';
+  if (['女', 'f', 'female'].includes(s)) return 'F';
+  if (s === 'u' || s === '未知') return 'U';
+  return '';
+}
+
+/** 识别结果 → 统一日期串：2026年1月5日 / 2026/1/5 → 2026-01-05 */
+function toDateStr(v?: string) {
+  const s = String(v ?? '').trim();
+  const m = s.match(/^(\d{4})[年\-/.](\d{1,2})[月\-/.](\d{1,2})日?$/);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : s;
+}
+
+/* ───────── UI 原语（模块作用域，避免重挂载导致头像/图片闪烁） ───────── */
+
+/** 2 列网格单元格：标签在上、值在下；首列带行尾边框 */
+const Cell = ({ label, num, full, children }: { label: string; num?: boolean; full?: boolean; children: ReactNode }) => (
+  <div className={`flex min-w-0 flex-col gap-1 border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px] odd:border-e odd:border-[rgba(74,60,42,0.10)] ${full ? 'col-span-2' : ''}`}>
+    {label && <span className="text-[11.5px] font-bold uppercase tracking-[.3px] text-[#6e5f4a]">{label}</span>}
     <span
       className={`flex min-w-0 flex-wrap items-center gap-2 text-[13.5px] text-[#2a2118] ${num ? 'tabular-nums' : ''}`}
       style={num ? { fontFamily: "'Bahnschrift','DIN Alternate',Arial,system-ui,sans-serif" } : undefined}
@@ -67,22 +150,47 @@ const Cell = ({ label, num, children }: { label: string; num?: boolean; children
   </div>
 );
 
-/** 32px 圆形头像预览（镜像运营端 AvatarField：头像字段右侧 32px 头像 + 文案） */
-const Avatar32 = ({ src, initial }: { src?: string | null; initial: string }) => (
-  <span
-    className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
-    style={{ background: 'linear-gradient(135deg,#D24830,#B23A22)' }}
-  >
-    {src ? <img src={src} alt="" className="h-8 w-8 rounded-full object-cover" /> : (initial || '?').slice(0, 1)}
+const Field = ({ label, value, num }: { label: string; value: ReactNode; num?: boolean }) => (
+  <Cell label={label} num={num}>{value || '—'}</Cell>
+);
+
+/** 空值统一显示「待完善」徽章（附件 3 / 4） */
+function ValueOrPending({ value, render }: { value?: string | null; render?: (v: string) => ReactNode }) {
+  const { t } = useTranslation();
+  if (!value) return <StatusBadge tone="warn">{t('common:userCenter.account.incomplete')}</StatusBadge>;
+  return <>{render ? render(value) : value}</>;
+}
+
+/** 编辑态单元格输入框（附件不约束编辑态，沿用原有表单组件风格） */
+const EditInput = ({
+  value, onChange, placeholder, maxLength, error, testId, transform,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  error?: string;
+  testId?: string;
+  transform?: (v: string) => string;
+}) => (
+  <span className="grid w-full gap-1">
+    <input
+      value={value}
+      maxLength={maxLength}
+      data-testid={testId}
+      placeholder={placeholder}
+      onChange={(e) => onChange(transform ? transform(e.target.value) : e.target.value)}
+      className={`w-full rounded-lg border px-3 py-1.5 text-[13.5px] outline-none ${
+        error ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)] focus:border-[#D24830]'
+      }`}
+    />
+    {error && <span className="text-xs text-[#8f1d24]">{error}</span>}
   </span>
 );
 
-/** 通用表单弹窗（镜像 shared.tsx DetailModal 的暖白卡片视觉） */
+/** 通用表单弹窗（修改手机号 / 修改登录密码，保持原样） */
 const FormModal = ({
-  title,
-  onClose,
-  children,
-  footer,
+  title, onClose, children, footer,
 }: {
   title: string;
   onClose: () => void;
@@ -90,9 +198,7 @@ const FormModal = ({
   footer: ReactNode;
 }) => {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -106,9 +212,7 @@ const FormModal = ({
       >
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-[14.5px] font-semibold text-[#2a2118]">{title}</h3>
-          <button type="button" onClick={onClose} className="text-[#6e5f4a] hover:text-[#4c4236]">
-            ✕
-          </button>
+          <button type="button" onClick={onClose} className="text-[#6e5f4a] hover:text-[#4c4236]">✕</button>
         </div>
         <div className="grid gap-2.5">{children}</div>
         <div className="mt-4 flex justify-end gap-2">{footer}</div>
@@ -119,14 +223,7 @@ const FormModal = ({
 
 /** 输入行：标签 + 输入框 + 行内错误提示 */
 const Row = ({
-  label,
-  value,
-  onChange,
-  placeholder,
-  type = 'text',
-  error,
-  maxLength,
-  digitsOnly,
+  label, value, onChange, placeholder, type = 'text', error, maxLength, digitsOnly,
 }: {
   label: string;
   value: string;
@@ -154,89 +251,70 @@ const Row = ({
 );
 
 /**
- * 证件影像单元格（镜像运营端 CertImageField）：
- * 缩略图（点击看大图）+「已上传 / 未上传」状态 + 编辑态上传入口。
+ * 证件影像单元格（2026-11-12）：查看态与编辑态共用同一个 16:10 共享框，
+ * 与「业务申请表单 · 主体资质材料」的证件框是同一个组件（单一真源）。
+ *  - 正常态：只读，hover 仅「预览」（避免改了却不落库）；
+ *  - 编辑态：hover「预览 / 替换 / 删除」三按钮，交互与表单完全一致。
+ * 保留 StatusBadge（查看 / 编辑口径不变）与 data-testid 契约，历史验收脚本零改动。
  */
 const CertCell = ({
-  label,
-  url,
-  editing,
-  onPreview,
-  onUpload,
+  label, side, url, editing, onPreview, onUpload, onRemove,
 }: {
   label: string;
+  side: 'front' | 'back';
   url?: string | null;
   editing: boolean;
   onPreview: (url: string) => void;
-  onUpload: (file: File) => Promise<void>;
+  onUpload: (file: File) => void;
+  onRemove: () => void;
 }) => {
   const { t } = useTranslation();
   return (
     <Cell label={label}>
-      {url ? (
-        <button
-          type="button"
-          onClick={() => onPreview(url)}
-          className="shrink-0 overflow-hidden rounded border border-[rgba(74,60,42,0.16)]"
-          title={t('common:userCenter.account.preview')}
-        >
-          <img src={url} alt="" className="h-[45px] w-[72px] object-cover" />
-        </button>
-      ) : (
-        <span className="grid h-[45px] w-[72px] shrink-0 place-items-center rounded border border-dashed border-[rgba(74,60,42,0.28)] text-[11px] text-[#6e5f4a]">
-          {t('common:userCenter.account.notUploaded')}
-        </span>
-      )}
+      <div style={{ width: '100%', maxWidth: 200 }}>
+        <CertPhotoArea
+          label={label}
+          side={side}
+          url={url ?? ''}
+          variant="cell"
+          readOnly={!editing}
+          onPick={onUpload}
+          onRemove={onRemove}
+          onPreview={onPreview}
+        />
+      </div>
       <StatusBadge tone={url ? 'ok' : 'mut'}>
         {url ? t('common:userCenter.account.uploaded') : t('common:userCenter.account.notUploaded')}
       </StatusBadge>
-      {url && (
-        <button
-          type="button"
-          onClick={() => onPreview(url)}
-          className="text-[13px] text-[#D24830] hover:underline"
-        >
-          {t('common:userCenter.account.preview')}
-        </button>
-      )}
-      {editing && (
-        <label className="cursor-pointer text-[13px] text-[#D24830] hover:underline">
-          {url ? t('common:userCenter.account.reupload') : t('common:userCenter.account.upload')}
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) await onUpload(f);
-            }}
-          />
-        </label>
-      )}
     </Cell>
   );
 };
 
+/* ───────── 页面 ───────── */
+
 export default function Account() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
+  const memberState = useAuthStore((s) => s.memberState);
   const updateProfile = useAuthStore((s) => s.updateProfile);
+  const refreshMemberState = useAuthStore((s) => s.refreshMemberState);
   const changePassword = useAuthStore((s) => s.changePassword);
   const [profile, setProfile] = useState<any>(null);
+  const [membership, setMembership] = useState<MemberStateSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [recognizing, setRecognizing] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  /** 头像裁切：选择图片后先裁切，再上传 */
+  const [cropperOpen, setCropperOpen] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  // 编辑表单：注册阶段未提交的信息可在此补齐，已填写的同样可改
-  const [form, setForm] = useState({
-    nickname: '',
-    realName: '',
-    email: '',
-    idCard: '',
-    idCardFront: '',
-    idCardBack: '',
-  });
+  const [form, setForm] = useState<FormState>(() => formFromProfile(null, null));
+  /** 「长期有效」是 boolean，不能塞进 Record<FormKey,string>，单独承载以免类型失真 */
+  const [longTerm, setLongTerm] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const [phoneVal, setPhoneVal] = useState('');
@@ -244,32 +322,45 @@ export default function Account() {
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [preview, setPreview] = useState<string | null>(null);
+  const avatarRef = useRef<HTMLInputElement>(null);
+  const tr = useMemberText();
+  const genderLabel = useGenderLabel();
+  const regionOptions = useRegionOptions();
 
   const reload = () =>
-    api
-      .get<any>('/api/user/dashboard')
-      .then((d) => setProfile(d))
-      .catch(() => undefined);
+    api.get<any>('/api/user/dashboard').then((d) => setProfile(d)).catch(() => undefined);
+
+  const reloadMembership = () =>
+    api.getMemberState().then((m) => setMembership(m)).catch(() => undefined);
 
   useEffect(() => {
-    api
-      .get<any>('/api/user/dashboard')
+    api.get<any>('/api/user/dashboard')
       .then((d) => setProfile(d))
       .catch(() => setProfile(null))
       .finally(() => setLoading(false));
+    void reloadMembership();
   }, []);
+
+  // 高风险功能 403 携带 #identity-material 锚点进入：自动展开编辑态并滚动到身份认证资料。
+  useEffect(() => {
+    if (location.hash !== '#identity-material' || !profile) return;
+    setForm(formFromProfile(profile?.profile ?? {}, user));
+    setLongTerm(!!profile?.profile?.idCardLongTerm);
+    setEditing(true);
+    const timer = window.setTimeout(() => {
+      document.getElementById('identity-material')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.hash, profile]);
 
   if (loading && !profile) return <LoadingDots />;
 
   const p = profile ?? {};
   const prof = p.profile ?? {};
-  // 显示名优先级与顶栏「账号胶囊」保持一致：nickname → realName → phone。
-  // ⚠️ 旧逻辑仅取 prof.realName，导致无 realName 的用户（如新注册账号 realName=null）详情页「姓名」空白，
-  //    而胶囊已按 nickname 显示——两处不一致。这里对齐胶囊优先级，且 hero 与「姓名」字段共用同一值。
   const name = prof.nickname || prof.realName || prof.phone || user?.nickname || user?.realName || user?.phone || '—';
   const role = user?.role ?? 'USER';
   const roleLabel = t(`common:role.${role}`);
-  // 本人贡献等级（仅服务商/代理商角色有意义；USER 恒为 L0，不展示）
   const ownTier =
     role === 'SERVICE_PROVIDER'
       ? { role: 'provider' as const, tier: prof.providerTier ?? 0, score: prof.tierScore ?? 0, updatedAt: prof.tierUpdatedAt ?? null }
@@ -277,43 +368,57 @@ export default function Account() {
         ? { role: 'agent' as const, tier: prof.agentTier ?? 0, score: prof.tierScore ?? 0, updatedAt: prof.tierUpdatedAt ?? null }
         : null;
   const vipTier = tierKeyOf(prof.vipLevel);
-  const regionName = prof.regionName || '未设置';
-  // 用户 ID：与运营端 cleanCode 同口径（剥离测试前缀，真实 cuid 原样返回）
+  const regionName = regionLabel(regionOptions, prof.regionId, prof.regionName) || '未设置';
   const fullId = cleanCode(prof.id);
-  // 手机号：本人登录且账号正常 → 完整显示；账号异常（停用）→ 脱敏
   const abnormal = prof.status === 'DISABLED' || user?.status === 'DISABLED';
   const phoneText = abnormal ? maskPhone(prof.phone) : prof.phone || '—';
-  // 认证状态 → 徽章色调（与运营端 REALNAME_TONE 同口径）
-  const rnStatus = (prof.realNameStatus ?? 'UNVERIFIED') as string;
-  const rnTone: Record<string, 'ok' | 'warn' | 'bad' | 'mut'> = {
-    UNVERIFIED: 'mut',
-    PENDING: 'warn',
-    APPROVED: 'ok',
-    REJECTED: 'bad',
-  };
-  // ⚠️ i18next 缺 key 时返回 key 本身，必须给 defaultValue 兜底（无 fallback 文案会露出键名）
-  const rnLabel: Record<string, string> = {
-    UNVERIFIED: t('common:userCenter.account.certUnverified', { defaultValue: '待完善' }),
-    PENDING: t('common:userCenter.account.certPending', { defaultValue: '待审核' }),
-    APPROVED: t('common:userCenter.account.certApproved', { defaultValue: '已认证' }),
-    REJECTED: t('common:userCenter.account.certRejected', { defaultValue: '已驳回' }),
-  };
-  // 待完善：证件号与两面影像均未提交
-  const identityMissing = !prof.idCard && !prof.idCardFront && !prof.idCardBack;
+  const isPreActive = (membership?.memberState ?? memberState ?? 1) === 0;
   const idCardInvalid = !!form.idCard && !isValidIdCard(form.idCard);
   const emailInvalid = !!form.email && !isEmail(form.email);
+  const set = (k: FormKey) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const startEdit = () => {
     setMsg(null);
-    setForm({
-      nickname: prof.nickname ?? '',
-      realName: prof.realName ?? '',
-      email: prof.email ?? user?.email ?? '',
-      idCard: prof.idCard ?? '',
-      idCardFront: prof.idCardFront ?? '',
-      idCardBack: prof.idCardBack ?? '',
-    });
+    setForm(formFromProfile(prof, user));
+    setLongTerm(!!prof.idCardLongTerm);
     setEditing(true);
+  };
+
+  /** 附件 2：Hero 头像即上传入口，独立于编辑态，避免「编辑未保存」丢图。
+   *  2026-11-10：选择图片后先进入裁切弹窗，确认裁剪区域后再上传（与运营端同链路）。 */
+  const onAvatarPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setMsg({ text: t('common:member.imageOnly', { defaultValue: '请选择图片文件' }), ok: false });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAvatarPreview(reader.result as string);
+      setCropperOpen(true);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  /** 裁切确认：上传裁剪后的 Blob（包装为 File 保留文件名）→ 立即生效 */
+  const onAvatarCropped = async (blob: Blob) => {
+    setCropperOpen(false);
+    setAvatarPreview(null);
+    setAvatarBusy(true);
+    try {
+      const file = new File([blob], 'avatar.png', { type: 'image/png' });
+      const asset = await api.uploadAsset(file);
+      const ok = await updateProfile({ avatar: asset.url });
+      if (!ok) throw new Error('avatar update failed');
+      await reload();
+      setMsg({ text: t('common:member.avatarUpdated', { defaultValue: '头像已更新' }), ok: true });
+    } catch {
+      setMsg({ text: t('common:member.avatarUploadFailed', { defaultValue: '头像上传失败，请重试' }), ok: false });
+    } finally {
+      setAvatarBusy(false);
+    }
   };
 
   const uploadCert = async (file: File, key: 'idCardFront' | 'idCardBack') => {
@@ -326,6 +431,57 @@ export default function Account() {
     }
   };
 
+  /** 删除影像写空串：保存后 DB 与查看态同步清空 */
+  const removeCert = (key: 'idCardFront' | 'idCardBack') => setForm((f) => ({ ...f, [key]: '' }));
+
+  /** 编辑态「识别并填充」：一次材料合法性校验，识别结果只填空字段，用户确认后点保存才落库 */
+  const recognize = async () => {
+    setMsg(null);
+    if (!form.idCardFront || !form.idCardBack) {
+      setMsg({ text: t('common:member.needBothSides', { defaultValue: '请先上传身份证人像面与国徽面照片' }), ok: false });
+      return;
+    }
+    const declared = [form.realName, form.gender, form.nation, form.idCardBirthDate, form.idCard, form.idCardAddress]
+      .some((v) => !!v?.trim());
+    setRecognizing(true);
+    try {
+      const res = await api.verifyIdentityMaterial({
+        frontKey: form.idCardFront,
+        backKey: form.idCardBack,
+        realName: form.realName || undefined,
+        idCard: form.idCard || undefined,
+        gender: form.gender || undefined,
+        nation: form.nation || undefined,
+        birthDate: form.idCardBirthDate || undefined,
+        address: form.idCardAddress || undefined,
+        // 仅开发态、且六字段全空时给出演练识别值；生产一律由服务端真实 OCR 返回结果。
+        ...(import.meta.env.DEV && !declared ? { recognized: DEMO_RECOGNIZED } : {}),
+      });
+      if (res.status === 'VERIFIED' && res.recognized) {
+        const r = res.recognized;
+        setForm((f) => ({
+          ...f,
+          realName: f.realName || r.name || '',
+          gender: f.gender || toGenderCode(r.gender),
+          nation: f.nation || matchNation(r.nation) || '',
+          idCardBirthDate: f.idCardBirthDate || toDateStr(r.birthDate),
+          idCard: f.idCard || (r.idNumber || '').toUpperCase(),
+          idCardAddress: f.idCardAddress || r.address || '',
+        }));
+        setMsg({ text: t('common:member.recognizeSuccess', { defaultValue: '识别成功，已填充到表单，请确认后点击「保存」' }), ok: true });
+      } else {
+        setMsg({ text: res.message, ok: false });
+      }
+      await reload();
+      await reloadMembership();
+    } catch {
+      setMsg({ text: t('common:member.verifyFailed', { defaultValue: '材料校验请求失败，请重试' }), ok: false });
+    } finally {
+      setRecognizing(false);
+    }
+  };
+
+  /** 编辑态保存 = 原「完善个人资料」转正管线（暂存 → 按角色计算缺项 → 乐观锁转正） */
   const save = async () => {
     setMsg(null);
     if (!form.nickname.trim()) {
@@ -340,33 +496,48 @@ export default function Account() {
       setMsg({ text: t('common:userCenter.account.invalidEmail'), ok: false });
       return;
     }
-    const payload: Record<string, string> = {};
-    const src: Record<string, string | null | undefined> = {
-      nickname: prof.nickname ?? user?.nickname,
-      realName: prof.realName ?? user?.realName,
-      email: prof.email ?? user?.email,
-      idCard: prof.idCard,
-      idCardFront: prof.idCardFront,
-      idCardBack: prof.idCardBack,
-    };
-    (Object.keys(form) as (keyof typeof form)[]).forEach((k) => {
+    const payload: CompleteProfilePayload = {};
+    const src = formFromProfile(prof, user);
+    FORM_KEYS.forEach((k) => {
       const v = (form[k] ?? '').trim();
-      if (v && v !== (src[k] ?? '')) payload[k] = v;
+      // 所在地是转正必填，不允许用空串清空；性别 / 证件号 / 影像 / 识别字段均可清空。
+      if (!v && k === 'regionId') return;
+      if (v !== (src[k] ?? '')) (payload as Record<string, string>)[k] = v;
     });
-    if (Object.keys(payload).length === 0) {
-      setEditing(false);
-      return;
-    }
+    // 「长期有效」是 boolean，不走 FORM_KEYS 的字符串 diff；仅在相对原值变化时提交，
+    // 避免每次保存都触发服务端「证件材料变更 → 撤销 identityMaterialVerified」的无谓复核。
+    if (longTerm !== !!prof.idCardLongTerm) payload.idCardLongTerm = longTerm;
     setSaving(true);
-    const ok = await updateProfile(payload);
-    setSaving(false);
-    if (!ok) {
-      setMsg({ text: t('common:userCenter.account.saveFailed'), ok: false });
-      return;
+    try {
+      const res = await api.completeProfile(payload);
+      await reload();
+      await reloadMembership();
+      if (res.activated) {
+        await refreshMemberState();
+        setEditing(false);
+        setMsg({ text: t('common:member.activatedTitle', { defaultValue: '已转为正式会员，平台功能已开放' }), ok: true });
+        const next = sessionStorage.getItem('policy:next');
+        if (next && !next.startsWith('/user/account')) {
+          sessionStorage.removeItem('policy:next');
+          navigate(next);
+        }
+        return;
+      }
+      const details = [
+        ...res.errors.map((e) => e.message),
+        ...(res.missing.length
+          ? [`${t('common:member.missingTitle', { defaultValue: '转正还需补：' })}${res.missing.map((m) => m.label).join('；')}`]
+          : []),
+      ];
+      setMsg({ text: details.length ? `${res.message} ${details.join('；')}` : res.message, ok: res.errors.length === 0 });
+      // 正式会员二次编辑保存成功（无错误、无转正缺项）也必须退出编辑态；
+      // 有 errors / missing 时保持编辑态，方便用户继续补齐，避免丢失未提交内容。
+      if (res.errors.length === 0 && res.missing.length === 0) setEditing(false);
+    } catch {
+      setMsg({ text: t('common:member.saveFailed', { defaultValue: '保存失败，请稍后重试' }), ok: false });
+    } finally {
+      setSaving(false);
     }
-    await reload();
-    setEditing(false);
-    setMsg({ text: t('common:userCenter.account.saveSuccess'), ok: true });
   };
 
   const submitPhone = async () => {
@@ -391,55 +562,88 @@ export default function Account() {
 
   const submitPassword = async () => {
     setMsg(null);
-    if (!oldPwd) {
-      setMsg({ text: t('common:userCenter.account.oldPasswordRequired'), ok: false });
-      return;
-    }
-    if (newPwd.length < 6) {
-      setMsg({ text: t('common:userCenter.account.pwdTooShort'), ok: false });
-      return;
-    }
-    if (newPwd !== confirmPwd) {
-      setMsg({ text: t('common:userCenter.account.pwdMismatch'), ok: false });
-      return;
-    }
+    if (!oldPwd) return setMsg({ text: t('common:userCenter.account.oldPasswordRequired'), ok: false });
+    if (newPwd.length < 6) return setMsg({ text: t('common:userCenter.account.pwdTooShort'), ok: false });
+    if (newPwd !== confirmPwd) return setMsg({ text: t('common:userCenter.account.pwdMismatch'), ok: false });
     setSaving(true);
     const ok = await changePassword(oldPwd, newPwd);
     setSaving(false);
-    if (!ok) {
-      setMsg({ text: t('common:userCenter.account.pwdFailed'), ok: false });
-      return;
-    }
+    if (!ok) return setMsg({ text: t('common:userCenter.account.pwdFailed'), ok: false });
     setPwdOpen(false);
-    setOldPwd('');
-    setNewPwd('');
-    setConfirmPwd('');
+    setOldPwd(''); setNewPwd(''); setConfirmPwd('');
     setMsg({ text: t('common:userCenter.account.pwdSuccess'), ok: true });
   };
 
+  // 附件 5 顺序：登录密码 | 微信、支付宝 | QQ
   const thirdParty = [
     { key: 'wechat', label: t('common:userCenter.account.wechat'), bound: !!user?.wxOpenid },
-    { key: 'qq', label: t('common:userCenter.account.qq'), bound: false },
     { key: 'alipay', label: t('common:userCenter.account.alipay'), bound: false },
+    { key: 'qq', label: t('common:userCenter.account.qq'), bound: false },
   ];
+
+  // 星标数量严格对应等级数据：普通用户=0★、银卡=1★、金卡=2★、黑金=3★（vipLevel 0..3）。
+  const starCount = Math.max(0, Math.min(3, prof.vipLevel ?? 0));
 
   return (
     <div className="space-y-4">
-      <PageHead title={t('common:userCenter.account.title')} sub={t('common:userCenter.account.subtitle')} chip={<StatusBadge tone="accent">{roleLabel}</StatusBadge>} />
+      <PageHead
+        title={t('common:userCenter.account.title')}
+        sub={t('common:userCenter.account.subtitle')}
+        chip={<StatusBadge tone="accent">{roleLabel}</StatusBadge>}
+      />
 
-      {/* Hero 资料卡（镜像 admin profile-hero：S.panel + 64px 渐变头像 + 名称 + 角色 Pill + 信息行） */}
+      {/* 附件 1：预备会员页内提示卡（正式会员 = 附件 2，不渲染）；非页面底部浮动条。
+          2026-11-10 二次收口：整卡只有一段产品原文，不再渲染独立标题行 / 动态补齐清单，
+          其余页面文案（403 弹窗、各板块 title / hint / 字段标签）保持不变。 */}
+      {isPreActive && (
+        <div
+          data-testid="preactive-notice"
+          style={{
+            background: '#FFF7EF', border: '1px solid #E8C9A8', borderRadius: 10,
+            padding: '14px 18px', boxSizing: 'border-box',
+          }}
+        >
+          <div style={{ fontSize: 13, lineHeight: 1.7, color: '#4c4236' }}>
+            {t('common:member.accountNotice', { defaultValue: PRE_ACTIVE_NOTICE })}
+          </div>
+        </div>
+      )}
+
+      {/* Hero（附件 1/2）：头像点击上传 + 名称 / 角色 / 会员态 + 右侧唯一编辑入口 */}
       <Panel>
         <div className="flex flex-wrap items-center gap-4 px-5 py-[18px]">
-          <div
-            className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full text-2xl font-bold text-white"
-            style={{ background: 'linear-gradient(135deg,#D24830,#B23A22)' }}
+          <button
+            type="button"
+            data-testid="avatar-upload"
+            disabled={avatarBusy}
+            title={t('common:member.avatarUpload', { defaultValue: '点击头像上传或更换个人头像' })}
+            onClick={() => avatarRef.current?.click()}
+            className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full p-0 text-2xl font-bold text-white"
+            style={{ background: 'linear-gradient(135deg,#D24830,#B23A22)', border: 'none', cursor: avatarBusy ? 'progress' : 'pointer' }}
           >
-            {user?.avatar ? <img src={user.avatar} alt="" className="h-16 w-16 rounded-full object-cover" /> : (name ?? 'U').slice(0, 1)}
-          </div>
+            {user?.avatar
+              ? <img src={user.avatar} alt="" className="h-16 w-16 rounded-full object-cover" />
+              : (name ?? 'U').slice(0, 1)}
+          </button>
+          <input ref={avatarRef} type="file" accept="image/*" data-testid="avatar-file-input" onChange={onAvatarPick} style={{ display: 'none' }} />
+          <AvatarCropperDialog
+            open={cropperOpen}
+            imageSrc={avatarPreview}
+            onCancel={() => {
+              setCropperOpen(false);
+              setAvatarPreview(null);
+            }}
+            onCropped={onAvatarCropped}
+          />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="text-[18px] font-semibold text-[#2a2118]">{name}</span>
               <StatusBadge tone="accent">{roleLabel}</StatusBadge>
+              <StatusBadge tone={isPreActive ? 'warn' : 'ok'}>
+                {t(`common:member.${isPreActive ? 'preActive' : 'active'}`, {
+                  defaultValue: isPreActive ? '预备会员' : '正式会员',
+                })}
+              </StatusBadge>
               {ownTier && <ContribTierBadge role={ownTier.role} tier={ownTier.tier} score={ownTier.score} showScore />}
             </div>
             <div className="mt-1 text-[12.5px] text-[#6e5f4a]">
@@ -451,19 +655,25 @@ export default function Account() {
               <>
                 <button
                   type="button"
+                  data-testid="account-save"
                   disabled={saving}
                   onClick={save}
                   className="rounded-lg bg-[#D24830] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {saving ? t('common:userCenter.loading') : t('common:userCenter.account.save')}
                 </button>
-                <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1.5 text-sm text-[#4c4236]">
+                <button
+                  type="button"
+                  onClick={() => { setEditing(false); setMsg(null); }}
+                  className="rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1.5 text-sm text-[#4c4236]"
+                >
                   {t('common:button.cancel')}
                 </button>
               </>
             ) : (
               <button
                 type="button"
+                data-testid="account-edit"
                 onClick={startEdit}
                 className="rounded-lg border border-[#D24830] px-3 py-1.5 text-sm font-medium text-[#D24830]"
               >
@@ -473,113 +683,178 @@ export default function Account() {
           </div>
         </div>
         {msg && (
-          <div className={`border-t border-[rgba(74,60,42,0.08)] px-5 py-2 text-xs ${msg.ok ? 'text-emerald-600' : 'text-[#8f1d24]'}`}>
+          <div data-testid="account-message" className={`border-t border-[rgba(74,60,42,0.08)] px-5 py-2 text-xs ${msg.ok ? 'text-emerald-600' : 'text-[#8f1d24]'}`}>
             {msg.text}
           </div>
         )}
       </Panel>
 
-      {/* 基础数据（镜像 admin UserSections · 基础数据：profile-grid 2 列） */}
-      <Panel title={t('common:userCenter.account.basisData')} hint={t('common:userCenter.account.basisHint')}>
-        <div className="grid grid-cols-2">
+      {/* 附件 3：基础数据 —— 用户 ID | 昵称 / 手机号 | 用户等级 / 电子邮箱 | 认证状态 / 个人简介 */}
+      <Panel title={t('common:userCenter.account.basisData')} hint={t('common:userCenter.account.basisHint', { defaultValue: '账号与身份标识信息' })}>
+        <div className="grid grid-cols-2" data-testid="panel-basis">
           <Field label={t('common:userCenter.account.id')} value={fullId} num />
-          <Field label={t('common:userCenter.account.name')} value={name} />
           <Cell label={t('common:userCenter.account.nickname')}>
-            {editing ? (
-              <input
-                value={form.nickname}
-                onChange={(e) => setForm((f) => ({ ...f, nickname: e.target.value }))}
-                className="w-full rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1.5 text-[13.5px] outline-none focus:border-[#D24830]"
-              />
-            ) : (
-              prof.nickname || '—'
-            )}
+            {editing
+              ? <EditInput value={form.nickname} onChange={set('nickname')} testId="account-nickname" />
+              : <ValueOrPending value={prof.nickname} />}
           </Cell>
-          <Field label={t('common:userCenter.account.phone')} value={phoneText} num />
-          <Cell label={t('common:userCenter.account.email')}>
-            {editing ? (
-              <input
-                value={form.email}
-                placeholder={t('common:userCenter.account.email')}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                className={`w-full rounded-lg border px-3 py-1.5 text-[13.5px] outline-none ${emailInvalid ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)] focus:border-[#D24830]'}`}
-              />
-            ) : (
-              prof.email ?? user?.email ?? '—'
-            )}
-          </Cell>
-          <Field
-            label={t('common:userCenter.account.avatar')}
-            value={
-              <span className="flex items-center gap-2">
-                <Avatar32 src={user?.avatar} initial={name} />
-                <span>{user?.avatar ? t('common:userCenter.account.uploaded') : t('common:userCenter.account.defaultAvatar')}</span>
-              </span>
-            }
-          />
-        </div>
-      </Panel>
-
-      {/* 身份认证资料（镜像 admin IdentityPanel：认证状态 + 证件号 + 人像面 / 国徽面） */}
-      <Panel title={t('common:userCenter.account.identityGroup')} hint={t('common:userCenter.account.identityHint')}>
-        <div className="grid grid-cols-2">
-          <Cell label={t('common:userCenter.account.certStatus')}>
-            <StatusBadge tone={rnTone[rnStatus] ?? 'mut'}>{rnLabel[rnStatus] ?? rnStatus}</StatusBadge>
-            {rnStatus === 'APPROVED' && prof.realNameVerifiedAt && (
-              <span className="text-xs text-[#6e5f4a]">
-                {t('common:userCenter.account.verifiedAt')} {new Date(prof.realNameVerifiedAt).toLocaleDateString('zh-CN')}
-              </span>
-            )}
-          </Cell>
-          <Cell label={t('common:userCenter.account.idCard')}>
-            {editing ? (
-              <span className="grid w-full gap-1">
-                <input
-                  value={form.idCard}
-                  maxLength={18}
-                  placeholder={t('common:userCenter.account.idCard')}
-                  onChange={(e) => setForm((f) => ({ ...f, idCard: e.target.value.replace(/[^\dXx]/g, '').toUpperCase() }))}
-                  className={`w-full rounded-lg border px-3 py-1.5 text-[13.5px] outline-none ${idCardInvalid ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)] focus:border-[#D24830]'}`}
-                />
-                {idCardInvalid && <span className="text-xs text-[#8f1d24]">{t('common:userCenter.account.invalidIdCard')}</span>}
-              </span>
-            ) : prof.idCard ? (
-              maskIdCard(prof.idCard)
-            ) : (
-              <StatusBadge tone="warn">{t('common:userCenter.account.incomplete')}</StatusBadge>
-            )}
-          </Cell>
-          <CertCell
-            label={t('common:userCenter.account.idCardFront')}
-            url={editing ? form.idCardFront : prof.idCardFront}
-            editing={editing}
-            onPreview={setPreview}
-            onUpload={(f) => uploadCert(f, 'idCardFront')}
-          />
-          <CertCell
-            label={t('common:userCenter.account.idCardBack')}
-            url={editing ? form.idCardBack : prof.idCardBack}
-            editing={editing}
-            onPreview={setPreview}
-            onUpload={(f) => uploadCert(f, 'idCardBack')}
-          />
-        </div>
-        {identityMissing && (
-          <div className="border-t border-[rgba(74,60,42,0.08)] px-4 py-2 text-xs text-[#7a4d07]">
-            {t('common:userCenter.account.incompleteGuide')}
-          </div>
-        )}
-      </Panel>
-
-      {/* 账号安全（镜像 admin SecurityPanel：手机号 / 登录密码 / 第三方账号） */}
-      <Panel title={t('common:userCenter.account.securityGroup')} hint={t('common:userCenter.account.securityHint')}>
-        <div className="grid grid-cols-2">
           <Cell label={t('common:userCenter.account.phone')}>
             {phoneText}
-            <button type="button" onClick={() => setPhoneOpen(true)} className="text-[13px] text-[#D24830] hover:underline">
-              {t('common:userCenter.account.changePhone')}
-            </button>
+            {editing && (
+              <button type="button" onClick={() => setPhoneOpen(true)} className="text-[13px] text-[#D24830] hover:underline">
+                {t('common:userCenter.account.changePhone')}
+              </button>
+            )}
           </Cell>
+          <Cell label={t('common:userCenter.account.userLevel', { defaultValue: '用户等级' })}>
+            <StatusBadge tone={(prof.vipLevel ?? 0) >= 1 ? 'accent' : 'warn'}>{vipTier}</StatusBadge>
+            <span style={{ color: '#EAB308', fontSize: 14, letterSpacing: 1 }} aria-label={`${starCount}星`}>
+              {'★'.repeat(starCount)}
+            </span>
+          </Cell>
+          <Cell label={t('common:userCenter.account.email')}>
+            {editing
+              ? <EditInput value={form.email} onChange={set('email')} placeholder={t('common:userCenter.account.email')} error={emailInvalid ? t('common:userCenter.account.invalidEmail') : undefined} testId="account-email" />
+              : <ValueOrPending value={prof.email ?? user?.email} />}
+          </Cell>
+          {/* 认证状态 → 仅展示「预备会员 / 正式会员」两种会员态（其余页面文案不变） */}
+          <Cell label={t('common:userCenter.account.certStatus')}>
+            <StatusBadge tone={isPreActive ? 'warn' : 'ok'}>
+              {t(`common:member.${isPreActive ? 'preActive' : 'active'}`, {
+                defaultValue: isPreActive ? '预备会员' : '正式会员',
+              })}
+            </StatusBadge>
+          </Cell>
+          <Cell label={t('common:userCenter.account.bio', { defaultValue: '个人简介' })}>
+            {editing
+              ? <EditInput value={form.bio} onChange={set('bio')} testId="account-bio" />
+              : (prof.bio || '—')}
+          </Cell>
+          <div className="border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px]" />
+        </div>
+      </Panel>
+
+      {/* 附件 4：身份认证资料 —— 人像面 | 国徽面 / 姓名 | 性别 / 民族 | 出生日期 /
+          身份证号 | 住址 / 有效期至 | 长期有效（2026-11-12 第 5 行，与业务申请表单同一套字段） */}
+      <div id="identity-material">
+        <Panel title={t('common:userCenter.account.identityGroup')} hint={t('common:userCenter.account.identityHint')}>
+          <div className="grid grid-cols-2" data-testid="panel-identity">
+            <CertCell
+              label={t('common:userCenter.account.idCardFront')}
+              side="front"
+              url={editing ? form.idCardFront : prof.idCardFront}
+              editing={editing}
+              onPreview={setPreview}
+              onUpload={(f) => uploadCert(f, 'idCardFront')}
+              onRemove={() => removeCert('idCardFront')}
+            />
+            <CertCell
+              label={t('common:userCenter.account.idCardBack')}
+              side="back"
+              url={editing ? form.idCardBack : prof.idCardBack}
+              editing={editing}
+              onPreview={setPreview}
+              onUpload={(f) => uploadCert(f, 'idCardBack')}
+              onRemove={() => removeCert('idCardBack')}
+            />
+            <Cell label={t('common:userCenter.account.name')}>
+              {editing
+                ? <EditInput value={form.realName} onChange={set('realName')} testId="account-realName" />
+                : <ValueOrPending value={prof.realName} />}
+            </Cell>
+            <Cell label={t('common:userCenter.account.gender', { defaultValue: '性别' })}>
+              {editing
+                ? <GenderSelect variant="account" value={form.gender} onChange={set('gender')} />
+                : <ValueOrPending value={prof.gender} render={(v) => <>{genderLabel(v)}</>} />}
+            </Cell>
+            <Cell label={t('common:userCenter.account.nation', { defaultValue: '民族' })}>
+              {editing
+                ? <NationCombobox value={form.nation} onChange={set('nation')} variant="account" />
+                : <ValueOrPending value={prof.nation} />}
+            </Cell>
+            <Cell label={t('common:userCenter.account.birthDate', { defaultValue: '出生日期' })}>
+              {editing
+                ? <BirthDatePicker value={form.idCardBirthDate} onChange={set('idCardBirthDate')} variant="account" />
+                : <ValueOrPending value={prof.idCardBirthDate} />}
+            </Cell>
+            <Cell label={t('common:userCenter.account.idCard')}>
+              {editing
+                ? <EditInput
+                    value={form.idCard}
+                    onChange={set('idCard')}
+                    maxLength={18}
+                    transform={(v) => v.replace(/[^\dXx]/g, '').toUpperCase()}
+                    error={idCardInvalid ? t('common:userCenter.account.invalidIdCard') : undefined}
+                    testId="account-idCard"
+                  />
+                : <ValueOrPending value={prof.idCard} render={(v) => <>{maskIdCard(v)}</>} />}
+            </Cell>
+            <Cell label={t('common:userCenter.account.idAddress', { defaultValue: '住址' })}>
+              {editing
+                ? <EditInput value={form.idCardAddress} onChange={set('idCardAddress')} testId="account-address" />
+                : <ValueOrPending value={prof.idCardAddress} />}
+            </Cell>
+            {/* 2026-11-12：身份证号 | 住址 所在行下方新增「有效期至 | 长期有效」。
+                控件口径与「业务申请表单 · 主体资质材料」完全一致：
+                原生 date（中文浏览器占位即「年 /月/日」）+ checkbox，勾选长期有效后日期禁用。 */}
+            <Cell label={t('common:userCenter.account.certExpire', { defaultValue: '有效期至' })}>
+              {editing
+                ? <input
+                    type="date"
+                    value={form.idCardExpire}
+                    disabled={longTerm}
+                    onChange={(e) => set('idCardExpire')(e.target.value)}
+                    data-testid="account-cert-expire"
+                    aria-label={t('common:userCenter.account.certExpire', { defaultValue: '有效期至' })}
+                    className="w-full rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-2 text-[13.5px] outline-none focus:border-[#D24830] disabled:bg-[#f5f1ea] disabled:text-[#8a7a64]"
+                  />
+                : <ValueOrPending
+                    value={prof.idCardLongTerm
+                      ? t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })
+                      : prof.idCardExpire}
+                  />}
+            </Cell>
+            <Cell label={t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })}>
+              {editing
+                ? <label className="inline-flex items-center gap-2 py-2 text-[13.5px] text-[#2a2118]">
+                    <input
+                      type="checkbox"
+                      checked={longTerm}
+                      onChange={(e) => setLongTerm(e.target.checked)}
+                      data-testid="account-cert-longterm"
+                      aria-label={t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })}
+                      className="h-4 w-4 accent-[#D24830]"
+                    />
+                    <span>{t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })}</span>
+                  </label>
+                : <ValueOrPending value={prof.idCardLongTerm ? t('common:userCenter.account.yes', { defaultValue: '是' }) : t('common:userCenter.account.no', { defaultValue: '否' })} />}
+            </Cell>
+          </div>
+          {/* 编辑态工具行：附件不约束编辑态；六字段由识别结果填充，用户确认后「保存」才落库 */}
+          {editing && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-[rgba(74,60,42,0.08)] px-4 py-2.5">
+              <button
+                type="button"
+                data-testid="account-recognize"
+                disabled={recognizing || saving}
+                onClick={recognize}
+                className="rounded-lg bg-[#D24830] px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-50"
+              >
+                {recognizing
+                  ? t('common:member.recognizing', { defaultValue: '识别中…' })
+                  : t('common:member.recognize', { defaultValue: '识别并填充' })}
+              </button>
+              <span className="text-[12px] text-[#6e5f4a]">
+                {t('common:member.recognizeHint', { defaultValue: '上传身份证正反面后可自动识别填充，或手动填写后与证件内容比对校验' })}
+              </span>
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      {/* 附件 5：账号安全 —— 登录密码 | 微信 / 支付宝 | QQ */}
+      <Panel title={t('common:userCenter.account.securityGroup')} hint={t('common:userCenter.account.securityHint', { defaultValue: '登录密码 / 第三方账号' })}>
+        <div className="grid grid-cols-2" data-testid="panel-security">
           <Cell label={t('common:userCenter.account.password')}>
             <span className="text-[#6e5f4a]">{t('common:userCenter.account.passwordMask')}</span>
             <button type="button" onClick={() => setPwdOpen(true)} className="text-[13px] text-[#D24830] hover:underline">
@@ -603,26 +878,33 @@ export default function Account() {
         </div>
       </Panel>
 
-      {/* 归属与作用域（镜像 admin UserSections · 归属与作用域：profile-grid 2 列） */}
+      {/* 附件 6：归属与作用域 —— 系统角色 | 所在省 / 市 / 区域 / 数据作用域 | 登录层级。
+          标签用新的 `regionCascade` 键，原 `region`（所在城市）文案在其它页面保持不变。 */}
       <Panel title={t('common:userCenter.account.scopeGroup')} hint={t('common:userCenter.account.scopeHint')}>
-        <div className="grid grid-cols-2">
-          <Field label={t('common:userCenter.account.systemRole')} value={t('common:userCenter.account.customerUser')} />
-          <Field label={t('common:userCenter.account.region')} value={regionName} />
-          <Field label={t('common:userCenter.account.scope')} value={t('common:userCenter.account.selfScope')} />
+        <div className="grid grid-cols-2" data-testid="panel-scope">
+          <Field label={t('common:userCenter.account.systemRole')} value={t('common:userCenter.account.customerUser', { defaultValue: '客户' })} />
+          <Cell label={t('common:userCenter.account.regionCascade', { defaultValue: '所在省/市/区域' })}>
+            {editing
+              ? <RegionCascadeSelect variant="account" value={form.regionId} onChange={set('regionId')} fallbackName={prof.regionName} />
+              : regionName}
+          </Cell>
+          <Field label={t('common:userCenter.account.scope')} value={t('common:userCenter.account.selfScope', { defaultValue: '自身' })} />
           <Field label={t('common:userCenter.account.loginLevel')} value={t('common:userCenter.account.userView')} />
+          {/* 「经营 / 通讯地址」在正常态与编辑态均可见（取消原查看态隐藏逻辑） */}
+          <Cell label={tr('contactAddress', '经营 / 通讯地址')} full>
+            {editing
+              ? <EditInput value={form.contactAddress} onChange={set('contactAddress')} testId="account-contactAddress" />
+              : <ValueOrPending value={prof.contactAddress} />}
+          </Cell>
         </div>
       </Panel>
 
-      {/* 账户状态（镜像 admin UserSections · 账户状态：profile-grid 2 列） */}
+      {/* 账户状态（保持原样） */}
       <Panel title={t('common:userCenter.account.statusGroup')} hint={t('common:userCenter.account.statusHint')}>
         <div className="grid grid-cols-2">
           <Field
             label={t('common:userCenter.account.accountStatus')}
-            value={
-              <StatusBadge tone={abnormal ? 'bad' : 'ok'}>
-                {abnormal ? t('common:userCenter.account.statusDisabled') : t('common:userCenter.account.statusActive')}
-              </StatusBadge>
-            }
+            value={<StatusBadge tone={abnormal ? 'bad' : 'ok'}>{abnormal ? t('common:userCenter.account.statusDisabled') : t('common:userCenter.account.statusActive')}</StatusBadge>}
           />
           <Field label={t('common:userCenter.account.registeredAt')} value={prof.createdAt ? new Date(prof.createdAt).toLocaleDateString('zh-CN') : '—'} />
           <Field label={t('common:userCenter.account.lastLogin')} value={p.lastLoginAt ? new Date(p.lastLoginAt).toLocaleString('zh-CN', { hour12: false }) : '—'} />
@@ -630,7 +912,7 @@ export default function Account() {
         </div>
       </Panel>
 
-      {/* 会员与资产（镜像 admin UserSections · 会员与资产：profile-grid 2 列） */}
+      {/* 会员与资产（保持原样） */}
       <Panel title={t('common:userCenter.account.vipGroup')} hint={t('common:userCenter.account.vipHint')}>
         <div className="grid grid-cols-2">
           <Field label={t('common:userCenter.account.vipLevel')} value={<StatusBadge tone={(prof.vipLevel ?? 0) >= 1 ? 'accent' : 'mut'}>{vipTier}</StatusBadge>} />
@@ -642,14 +924,14 @@ export default function Account() {
         </div>
       </Panel>
 
-      {/* 贡献等级（仅服务商/代理商角色展示本人牌级；USER 恒为 L0 不展示） */}
+      {/* 贡献等级（保持原样） */}
       {ownTier && (
         <Panel title={t('common:tierUi.myContrib')} hint={t('common:tierUi.myContribHint', { defaultValue: '基于平台贡献分自动评定，随经营表现升降' })}>
           <ContribTierCard role={ownTier.role} tier={ownTier.tier} score={ownTier.score} updatedAt={ownTier.updatedAt} />
         </Panel>
       )}
 
-      {/* 修改手机号 */}
+      {/* 修改手机号（编辑态基础数据入口，保持原样） */}
       {phoneOpen && (
         <FormModal
           title={t('common:userCenter.account.changePhone')}
@@ -659,12 +941,7 @@ export default function Account() {
               <button type="button" onClick={() => setPhoneOpen(false)} className="rounded-lg border border-[rgba(74,60,42,0.16)] px-4 py-1.5 text-sm text-[#4c4236]">
                 {t('common:button.cancel')}
               </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={submitPhone}
-                className="rounded-lg bg-[#D24830] px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
+              <button type="button" disabled={saving} onClick={submitPhone} className="rounded-lg bg-[#D24830] px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
                 {t('common:userCenter.account.save')}
               </button>
             </>
@@ -684,7 +961,7 @@ export default function Account() {
         </FormModal>
       )}
 
-      {/* 修改登录密码 */}
+      {/* 修改登录密码（保持原样） */}
       {pwdOpen && (
         <FormModal
           title={t('common:userCenter.account.changePassword')}
@@ -694,32 +971,15 @@ export default function Account() {
               <button type="button" onClick={() => setPwdOpen(false)} className="rounded-lg border border-[rgba(74,60,42,0.16)] px-4 py-1.5 text-sm text-[#4c4236]">
                 {t('common:button.cancel')}
               </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={submitPassword}
-                className="rounded-lg bg-[#D24830] px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
+              <button type="button" disabled={saving} onClick={submitPassword} className="rounded-lg bg-[#D24830] px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
                 {t('common:userCenter.account.save')}
               </button>
             </>
           }
         >
           <Row label={t('common:userCenter.account.oldPassword')} value={oldPwd} onChange={setOldPwd} type="password" />
-          <Row
-            label={t('common:userCenter.account.newPassword')}
-            value={newPwd}
-            onChange={setNewPwd}
-            type="password"
-            error={newPwd && newPwd.length < 6 ? t('common:userCenter.account.pwdTooShort') : undefined}
-          />
-          <Row
-            label={t('common:userCenter.account.confirmPassword')}
-            value={confirmPwd}
-            onChange={setConfirmPwd}
-            type="password"
-            error={confirmPwd && confirmPwd !== newPwd ? t('common:userCenter.account.pwdMismatch') : undefined}
-          />
+          <Row label={t('common:userCenter.account.newPassword')} value={newPwd} onChange={setNewPwd} type="password" error={newPwd && newPwd.length < 6 ? t('common:userCenter.account.pwdTooShort') : undefined} />
+          <Row label={t('common:userCenter.account.confirmPassword')} value={confirmPwd} onChange={setConfirmPwd} type="password" error={confirmPwd && confirmPwd !== newPwd ? t('common:userCenter.account.pwdMismatch') : undefined} />
         </FormModal>
       )}
 

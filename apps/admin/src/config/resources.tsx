@@ -34,11 +34,18 @@ import {
   ProfileOutlined,
   UnorderedListOutlined,
   GroupOutlined,
+  // ── IA-17 图标—语义映射补充（消除视角内图标复用冲突，见 docs §7 IA-17 映射表）──
+  NodeIndexOutlined, // 流转中心（workflow 枢纽，四视角统一）
+  HistoryOutlined, // 操作日志（审计历史）
+  AlertOutlined, // 红线词库（违规内容告警）
+  AccountBookOutlined, // 结算总览 / 账单明细（账本）
+  PictureOutlined, // 模板审核（模板缩略图）
+  CustomerServiceOutlined, // 我的客户（客户关系）
 } from '@ant-design/icons';
 import type { LayerKey } from './permGroups';
 
 /**
- * 四层资源注册（共 96 项；渲染菜单 92 项 + 4 个视角根）。
+ * 四层资源注册（实测：97 项可渲染菜单 + 4 个视角根 = 101 条 resource；详见 IA-2 / docs/庆柬云_...IA优化开发文档_v1.md）。
  * 2026-10-27：下线 `admin/finance`（无 list 的死资源，D1），故由 97 → 96、视角根由 5 → 4。
  * - resource.name 即 dataProvider 拼接的 /api 路径（与后端端点一致）
  * - meta.layer  决定视角投影（侧栏按当前视角渲染）
@@ -89,6 +96,7 @@ export type BadgeKey =
   | 'agentComplaints' // 代理商·意见反馈：辖区待处理投诉/建议工单数
   | 'withdrawReview' // 代理商·提现初审：辖区服务商提现待初审(pending)数
   | 'investPending' // 代理商·招商申请：辖区招商新申请数
+  | 'flowPending' // 流转中心：当前视角「待处理」工单数（ADMIN/AGENT=handled 谓词；SP/USER=我发起的未终态）
   | 'agentMessages'; // 代理商·业务消息：待处理业务消息数（区别于总台 messages）
 
 /**
@@ -121,21 +129,24 @@ export type MenuGroupKey =
   | 'qualification'
   | 'teamsetting'
   // ── 代理商视角新增四组（v2 标准化：辖区治理 + 红线把关）──
-  | 'providersupervise' // 辖区服务商（代理商监督簇）
+  | 'providersupervise' // 辖区治理（代理商监督簇）
   | 'contentreview' // 内容审核（红线把关核心，独立成组）
   | 'regionops' // 辖区运营
   | 'recruit' // 招商拓展（代理商专有拓客）
   | 'contract' // 合同中枢（总台治理专属分组）
   // ── 批量请柬（§16.4 触发 B：服务商侧栏「请柬营销」分组）──
   | 'invitation'
-  | 'recycle'; // 回收站（僵尸用户，侧栏最底部）
+  | 'recycle' // 回收站（僵尸用户，侧栏最底部）
+  | 'org'; // 主体管理（代理商 / 服务商 / 用户 / 僵尸用户）
 
 /** 侧栏自上而下的分组展示顺序（不依赖 resources 声明顺序） */
 export const GROUP_ORDER: MenuGroupKey[] = [
   'overview',
   'databoard',
-  // ── 代理商视角四组（紧跟数据看板，相对顺序：辖区服务商 → 内容审核 → 辖区运营 → 招商拓展）──
+  // ── 代理商视角四组（紧跟数据看板，相对顺序：辖区治理 → 内容审核 → 辖区运营 → 招商拓展）──
   'providersupervise',
+  // ── 主体管理（ADMIN 专属：代理商 / 服务商 / 用户 / 僵尸用户，IA-3 新增）──
+  'org',
   'contentreview',
   // ── 总台：内容审核 → 运营监管(ops) → 招商拓展（原 recruit 在 ops 前，现 ops 上提）──
   'ops',
@@ -164,10 +175,14 @@ export const GROUP_ORDER: MenuGroupKey[] = [
 /** 分组默认标题（中文）；其余语言由 i18n `group.<key>` 覆盖，缺失时回退到此处 */
 export const GROUP_LABEL: Record<MenuGroupKey, string> = {
   overview: '总览与治理',
+  // ── 主体管理（IA-3 新增：代理商 / 服务商 / 用户 / 僵尸用户）──
+  org: '主体管理',
   ops: '运营监管',
   finance: '财务中心',
   feedback: '评价与反馈',
-  system: '系统设置',
+  // ── 系统设置分组更名为「平台设置」（IA-14 补：原「系统设置」组名与组内菜单 admin/settings「系统设置」**同名**，
+  //    违反 R3「组名 ≠ 组内项名」；组名改为抽象域词「平台设置」，项名「系统设置」保留不变）──
+  system: '平台设置',
   trade: '交易中心',
   message: '消息中心',
   personal: '个人中心',
@@ -187,7 +202,7 @@ export const GROUP_LABEL: Record<MenuGroupKey, string> = {
   qualification: '资质中心',
   teamsetting: '工作台设置',
   // ── 代理商视角四组（v2）──
-  providersupervise: '辖区服务商',
+  providersupervise: '辖区治理',
   contentreview: '内容审核',
   regionops: '辖区运营',
   recruit: '招商拓展',
@@ -216,7 +231,7 @@ const META = (
 ): ResourceMeta => ({ label, layer, ...extra });
 
 export const resources: ResourceProps[] = [
-  // ===================== 管理总台（ADMIN · 13 项）=====================
+  // ===================== 管理总台（ADMIN · 实测 28 项）=====================
   {
     name: 'admin/console',
     meta: META('管理总台', 'console', { icon: <AppstoreOutlined />, home: '/admin/dashboard' }),
@@ -226,42 +241,51 @@ export const resources: ResourceProps[] = [
     list: '/admin/dashboard',
     meta: META('经营总览', 'console', { group: 'overview', icon: <DashboardOutlined /> }),
   },
+  // ── 我的图库（总台自身图库，ungrouped 枢纽位）：与用户/服务商/代理商三视角同一页面，
+  //    不传 layer 即 ADMIN 自身账号数据；补齐「四视角图库行为与图标一致」中的总台一项。──
+  {
+    name: 'admin/gallery',
+    list: '/admin/gallery',
+    meta: META('我的图库', 'console', { icon: <FileImageOutlined /> }),
+  },
   {
     name: 'admin/agents',
     list: '/admin/agents',
     create: '/admin/agents/create',
     edit: '/admin/agents/edit/:id',
-    meta: META('代理商管理', 'console', { group: 'overview', icon: <ApartmentOutlined /> }),
+    meta: META('代理商管理', 'console', { group: 'org', icon: <ApartmentOutlined /> }),
   },
   {
     name: 'admin/provider-review',
     list: '/admin/provider-review',
-    meta: META('服务商管理', 'console', { group: 'overview', icon: <ShopOutlined />, badgeKey: 'providerReview' }),
+    meta: META('服务商管理', 'console', { group: 'org', icon: <ShopOutlined />, badgeKey: 'providerReview' }),
   },
   {
     name: 'admin/users',
     list: '/admin/users',
     show: '/admin/users/show/:id',
     edit: '/admin/users/edit/:id',
-    meta: META('用户管理', 'console', { group: 'ops', icon: <TeamOutlined /> }),
+    meta: META('用户管理', 'console', { group: 'org', icon: <TeamOutlined /> }),
   },
   {
-    // 回收站·僵尸用户：从用户管理删除的用户先回收至此，可激活恢复或彻底删除。
+    // 僵尸用户（归入「主体管理」org 组末位）：从用户管理删除的用户先回收至此，可激活恢复或彻底删除。
     // 仅具备 user:delete 权限的管理员可见（侧栏由 LayerSider 经 useCan 门控）。
     name: 'admin/zombie-users',
     list: '/admin/zombie-users',
     show: '/admin/zombie-users/show/:id',
-    meta: META('僵尸用户', 'console', { group: 'recycle', icon: <DeleteOutlined /> }),
+    meta: META('僵尸用户', 'console', { group: 'org', icon: <DeleteOutlined /> }),
   },
   {
     name: 'admin/templates',
     list: '/admin/templates',
-    meta: META('模板审核', 'console', { group: 'contentreview', icon: <FileImageOutlined />, badgeKey: 'templates' }),
+    meta: META('模板审核', 'console', { group: 'contentreview', icon: <PictureOutlined />, badgeKey: 'templates' }),
   },
   {
     name: 'admin/orders',
     list: '/admin/orders',
-    meta: META('订单管理', 'console', { group: 'ops', icon: <ShoppingOutlined /> }),
+    // 订单管理归入「财务中心」= 交易与财务聚合（目标树 §3.1「交易与财务(6: 订单/钱包总览/提现审核/结算总览/分账费率/平台合同)」）；
+    // 原 group 'ops' 移除后 0 成员自动不渲染（A3 单元素分组归零，ops 键保留不删）。
+    meta: META('订单管理', 'console', { group: 'finance', icon: <ShoppingOutlined /> }),
   },
   // ⚠️ D1：原此处注册过「admin/finance」（财务中心，无 list → LayerSider 永不渲染，属死资源），
   //    已在本次规范化中删除。总台「财务中心」分组标题由 group.finance 提供，删除无运行期副作用。
@@ -286,17 +310,19 @@ export const resources: ResourceProps[] = [
     list: '/admin/feedback',
     meta: META('评价与反馈中心', 'console', { group: 'feedback', icon: <CommentOutlined />, badgeKey: 'feedback' }),
   },
-  // 入驻审批台（总台 ADMIN）：用户「入驻」资格升级隧道的两阶段审核
+  // 入驻审批台（总台 ADMIN）：用户「入驻」资格升级隧道的两阶段审核（IA-6：group 由 ops → recruit，归入「招商拓展」首位）
   {
     name: 'admin/qualifications',
     list: '/admin/qualifications',
-    meta: META('入驻审批', 'console', { group: 'ops', icon: <FileDoneOutlined /> }),
+    meta: META('入驻审批', 'console', { group: 'recruit', icon: <FileDoneOutlined /> }),
   },
-  // 流转工单中心（总台 ADMIN）：多层角色交互流转状态机的编排留痕与统一入口（T31）
+  // 流转中心（总台 ADMIN）：多层角色交互流转状态机的编排留痕与统一入口（T31）
+  // list 带 ?view=handled —— ADMIN/AGENT 是受理方，默认应收件箱（handled）而非「我发起的」。
+  // ⚠️ list 含 query 时，LayerSider.isActivePath / LayerHeader 当前项判定已做去 query 处理（否则选中态失效）。
   {
     name: 'admin/flow-tickets',
-    list: '/admin/flow-tickets',
-    meta: META('流转工单', 'console', { group: 'ops', icon: <TransactionOutlined /> }),
+    list: '/admin/flow-tickets?view=handled',
+    meta: META('流转中心', 'console', { icon: <NodeIndexOutlined />, badgeKey: 'flowPending' }),
   },
   {
     name: 'admin/regions',
@@ -331,12 +357,12 @@ export const resources: ResourceProps[] = [
   {
     name: 'admin/audit-logs',
     list: '/admin/audit-logs',
-    meta: META('操作日志', 'console', { group: 'system', icon: <FileProtectOutlined /> }),
+    meta: META('操作日志', 'console', { group: 'system', icon: <HistoryOutlined /> }),
   },
   {
     name: 'admin/redline-words',
     list: '/admin/redline-words',
-    meta: META('红线词库', 'console', { group: 'system', icon: <FileProtectOutlined /> }),
+    meta: META('红线词库', 'console', { group: 'contentreview', icon: <AlertOutlined /> }),
   },
   // ── 内容审核（总台全量 oversight）：服务审核 / 作品审核（占位期「该功能即将上线」）──
   {
@@ -366,21 +392,21 @@ export const resources: ResourceProps[] = [
   {
     name: 'admin/settle',
     list: '/admin/settle',
-    meta: META('结算总览', 'console', { group: 'finance', icon: <WalletOutlined /> }),
+    meta: META('结算总览', 'console', { group: 'finance', icon: <AccountBookOutlined /> }),
   },
   {
     name: 'admin/fee-config',
     list: '/admin/fee-config',
     meta: META('分账费率', 'console', { group: 'finance', icon: <DollarOutlined /> }),
   },
-  // ── 合同中枢（总台治理专属）：平台合同管理 ──
+  // ── 平台合同管理（IA-4：由 contract 组并入 finance 末位；contract 键保留不删，空置自动不渲染）──
   {
     name: 'admin/contracts',
     list: '/admin/contracts',
-    meta: META('平台合同管理', 'console', { group: 'contract', icon: <FileProtectOutlined /> }),
+    meta: META('平台合同管理', 'console', { group: 'finance', icon: <FileProtectOutlined /> }),
   },
 
-  // ===================== 代理商中心（AGENT · v2 标准化 · 8 组 21 项）=====================
+  // ===================== 代理商中心（AGENT · 8 组 实测 23 项）=====================
   {
     name: 'agent/center',
     meta: META('代理商中心', 'agent', { icon: <ApartmentOutlined />, home: '/agent/dashboard' }),
@@ -389,13 +415,22 @@ export const resources: ResourceProps[] = [
   {
     name: 'agent/dashboard',
     list: '/agent/dashboard',
-    meta: META('辖区经营概览', 'agent', { group: 'databoard', icon: <DashboardOutlined /> }),
+    meta: META('经营概览', 'agent', { group: 'databoard', icon: <DashboardOutlined /> }),
   },
-  // ── 资源中心：代理商自有图库（与用户端「资源中心」同一分组键，按 layer 过滤显示）──
+  // 流转中心（代理商视角）：与总台同一路由 /admin/flow-tickets，服务端按 REGION 作用域收敛，
+  // 只呈现辖区可见工单；本项仅解决「深链落地后侧栏无当前项」的可见性问题（决策 E）。
+  // list 带 ?view=handled —— AGENT 是受理方（实测 initiated=0 / handled=20），默认应收件箱。
+  // 位置：置于代理商视角 ungrouped 首项（枢纽位置顶，渲染于所有分组之前）。
+  {
+    name: 'agent/flow-tickets',
+    list: '/admin/flow-tickets?view=handled',
+    meta: META('流转中心', 'agent', { icon: <NodeIndexOutlined />, badgeKey: 'flowPending' }),
+  },
+  // ── 我的图库：代理商自有图库，IA-10 去单元素组 → 置为枢纽位（ungrouped，渲染于分组之前）──
   {
     name: 'agent/gallery',
     list: '/agent/gallery',
-    meta: META('我的图库', 'agent', { group: 'resourcecenter', icon: <FileImageOutlined /> }),
+    meta: META('我的图库', 'agent', { icon: <FileImageOutlined /> }),
   },
   // ── 辖区服务商（代理商监督簇）──
   {
@@ -422,7 +457,7 @@ export const resources: ResourceProps[] = [
   {
     name: 'agent/template-review',
     list: '/agent/template-review',
-    meta: META('模板审核', 'agent', { group: 'contentreview', icon: <FileImageOutlined />, badgeKey: 'templateReview' }),
+    meta: META('模板审核', 'agent', { group: 'contentreview', icon: <PictureOutlined />, badgeKey: 'templateReview' }),
   },
   {
     name: 'agent/service-review',
@@ -433,12 +468,12 @@ export const resources: ResourceProps[] = [
   {
     name: 'agent/users',
     list: '/agent/users',
-    meta: META('辖区用户', 'agent', { group: 'regionops', icon: <TeamOutlined /> }),
+    meta: META('用户', 'agent', { group: 'regionops', icon: <UserOutlined /> }),
   },
   {
     name: 'agent/orders',
     list: '/agent/orders',
-    meta: META('辖区订单', 'agent', { group: 'regionops', icon: <ShoppingOutlined /> }),
+    meta: META('订单', 'agent', { group: 'regionops', icon: <ShoppingOutlined /> }),
   },
   {
     name: 'agent/feedback',
@@ -470,7 +505,7 @@ export const resources: ResourceProps[] = [
   {
     name: 'agent/settle',
     list: '/agent/settle',
-    meta: META('结算总览', 'agent', { group: 'finance', icon: <WalletOutlined /> }),
+    meta: META('结算总览', 'agent', { group: 'finance', icon: <AccountBookOutlined /> }),
   },
   {
     name: 'agent/withdraw-review',
@@ -505,16 +540,26 @@ export const resources: ResourceProps[] = [
     meta: META('账户详情', 'agent', { group: 'teamsetting', icon: <IdcardOutlined /> }),
   },
 
-  // ===================== 服务商中心（SERVICE_PROVIDER · 原型 MENU.provider · 7 组 18 项）=====================
+  // ===================== 服务商中心（SERVICE_PROVIDER · 8 组 实测 27 项）=====================
   {
     name: 'sp/center',
     meta: META('服务商中心', 'provider', { icon: <ShopOutlined />, home: '/sp/studio' }),
+  },
+  // 流转中心（服务商 SP 视角）：与总台同一路由 /admin/flow-tickets，服务端按 SELF 作用域收敛。
+  // 刻意**不带** ?view=handled —— SP 无受理席位，`viewPredicate(SP,'handled')` 走 handlerId 恒为空集
+  //（2026-10-30 实测：SP initiated=8 / handled=0），强指 handled 会落成空列表；
+  // SP 的流转口径是「我发起的入驻 / 资质 / 合同 / 提现」，故默认落到 initiated（= 不传 view）。
+  // 位置：置于服务商视角 ungrouped 首项（枢纽位置顶，渲染于所有分组之前）。
+  {
+    name: 'sp/flow-tickets',
+    list: '/admin/flow-tickets',
+    meta: META('流转中心', 'provider', { icon: <NodeIndexOutlined />, badgeKey: 'flowPending' }),
   },
   // ── 我的工作台（顶层项，不归入任何分组：既是视角落点也是经营首页）──
   {
     name: 'sp/studio',
     list: '/sp/studio',
-    meta: META('我的工作台', 'provider', { icon: <DashboardOutlined /> }),
+    meta: META('我的工作台', 'provider', { icon: <HomeOutlined /> }),
   },
   // ── 订单履约 ──
   {
@@ -533,7 +578,7 @@ export const resources: ResourceProps[] = [
   {
     name: 'sp/clients',
     list: '/sp/clients',
-    meta: META('我的客户', 'provider', { group: 'servicecontent', icon: <BankOutlined /> }),
+    meta: META('我的客户', 'provider', { group: 'orderfulfill', icon: <CustomerServiceOutlined /> }),
   },
   // ── 请柬事务中心（§16.4 触发 B：服务商侧栏，组名与 web 端 USER_CENTER_NAV 分组同名）──
   // ⚠️ 2026-10-17 与 web 端对齐（§18）：本组的**顺序与命名**严格镜像
@@ -555,17 +600,17 @@ export const resources: ResourceProps[] = [
   {
     name: 'sp/invitations/fields',
     list: '/sp/invitations/fields',
-    meta: META('名单模板', 'provider', { group: 'invitation', icon: <ProfileOutlined /> }),
+    meta: META('名单模板', 'provider', { group: 'invitation', icon: <UnorderedListOutlined /> }),
   },
   {
     name: 'sp/invitations/lists',
     list: '/sp/invitations/lists',
-    meta: META('宾客名单', 'provider', { group: 'invitation', icon: <TeamOutlined /> }),
+    meta: META('宾客名单', 'provider', { group: 'invitation', icon: <UserAddOutlined /> }),
   },
   {
     name: 'sp/invitations/generate',
     list: '/sp/invitations/generate',
-    meta: META('批量生成', 'provider', { group: 'invitation', icon: <FileImageOutlined /> }),
+    meta: META('批量生成', 'provider', { group: 'invitation', icon: <FileTextOutlined /> }),
   },
   {
     name: 'sp/invitations/groups',
@@ -585,7 +630,7 @@ export const resources: ResourceProps[] = [
   {
     name: 'sp/services',
     list: '/sp/services',
-    meta: META('服务管理', 'provider', { group: 'servicecontent', icon: <FileImageOutlined /> }),
+    meta: META('服务管理', 'provider', { group: 'servicecontent', icon: <ProfileOutlined /> }),
   },
   // ── 评价与反馈（与用户视角同组名，归并「我的评价 / 意见反馈」）──
   {
@@ -611,26 +656,33 @@ export const resources: ResourceProps[] = [
     list: '/sp/qualification',
     meta: META('资质管理', 'provider', { group: 'qualification', icon: <SafetyOutlined /> }),
   },
+  // 资格申请（服务商视角，挂在「资质中心」）：与 web 端「资格申请」同构，
+  // 新建申请仅两种：① 加入代理商团队（JOIN→代理商受理）② 成为代理商（SETTLE→总台审核），无服务商选项。
+  {
+    name: 'sp/qualification-apply',
+    list: '/sp/qualification-apply',
+    meta: META('资格申请', 'provider', { group: 'qualification', icon: <FileDoneOutlined /> }),
+  },
   {
     name: 'sp/contract',
     list: '/sp/contract',
     meta: META('合同管理', 'provider', { group: 'qualification', icon: <FileProtectOutlined /> }),
   },
-  // ── 财务中心 ──
+  // ── 财务中心（IA-9：顺序 我的钱包 → 提现记录 → 账单明细）──
   {
-    name: 'sp/income',
-    list: '/sp/income',
-    meta: META('账单明细', 'provider', { group: 'finance', icon: <WalletOutlined /> }),
+    name: 'sp/wallet',
+    list: '/sp/wallet',
+    meta: META('我的钱包', 'provider', { group: 'finance', icon: <WalletOutlined /> }),
   },
   {
     name: 'sp/withdraw',
     list: '/sp/withdraw',
-    meta: META('提现管理', 'provider', { group: 'finance', icon: <DollarOutlined />, badgeKey: 'withdrawals' }),
+    meta: META('提现记录', 'provider', { group: 'finance', icon: <DollarOutlined />, badgeKey: 'withdrawals' }),
   },
   {
-    name: 'sp/wallet',
-    list: '/sp/wallet',
-    meta: META('我的钱包', 'provider', { group: 'finance', icon: <BankOutlined /> }),
+    name: 'sp/income',
+    list: '/sp/income',
+    meta: META('账单明细', 'provider', { group: 'finance', icon: <AccountBookOutlined /> }),
   },
   // ── 消息中心 ──
   {
@@ -662,7 +714,7 @@ export const resources: ResourceProps[] = [
     meta: META('账户详情', 'provider', { group: 'teamsetting', icon: <IdcardOutlined /> }),
   },
 
-  // ===================== 用户视角（USER · 11 项 · 原型 MENU.user 四组）=====================
+  // ===================== 用户视角（USER · 实测 19 项 · 原型 MENU.user 四组）=====================
   // 还原依据：docs/庆柬云 · 用户视角UI原型还原开发文档.md §三 + UI_Design/index.html MENU.user
   // 交易中心：我的工作台 / 我的服务商 / 我的订单
   // 评价与反馈：我的评价 / 我的反馈
@@ -748,6 +800,15 @@ export const resources: ResourceProps[] = [
     list: '/user/messages',
     meta: META('业务消息', 'user', { group: 'message', icon: <BellOutlined />, badgeKey: 'messagePending' }),
   },
+  // 流转中心（用户视角）：与其余三视角同源同路由 /admin/flow-tickets，服务端按 SELF 作用域收敛。
+  // 位置严格对齐 web 端 USER_CENTER_NAV（业务消息 → 流转中心 → 我的钱包），实现「web 端功能在运营端无差异映射」。
+  // 刻意**不带** ?view=handled —— USER 无受理席位，viewPredicate 走 handlerId 恒为空集（同 SP 口径实测），
+  // 强指 handled 会落成空列表；USER 的流转口径是「我发起的」，故默认落 initiated（= 不传 view）。
+  {
+    name: 'user/flow-tickets',
+    list: '/admin/flow-tickets',
+    meta: META('流转中心', 'user', { icon: <NodeIndexOutlined />, badgeKey: 'flowPending' }),
+  },
   {
     name: 'user/wallet',
     list: '/user/wallet',
@@ -763,7 +824,7 @@ export const resources: ResourceProps[] = [
   {
     name: 'user/apply',
     list: '/user/apply',
-    meta: META('资格申请', 'user', { group: 'personal', icon: <UserAddOutlined /> }),
+    meta: META('资格申请', 'user', { group: 'personal', icon: <FileDoneOutlined /> }),
   },
   {
     name: 'account/profile-user',

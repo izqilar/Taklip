@@ -297,6 +297,7 @@
     }
   },
   "fill": {
+    "clear": "清除填充",
     "type": "填充类型",
     "typeSolid": "单色",
     "typeGradient": "渐变",

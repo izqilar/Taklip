@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 import IdentityDriftNotice from './components/IdentityDriftNotice';
+import PolicyDeniedNotice from './components/PolicyDeniedNotice';
 import { ensureIdentityFresh } from './store/identityDrift';
+import { useAuthStore } from './store/authStore';
 import { useLanguageDirection } from './hooks/useLanguageDirection';
 
 /**
@@ -22,6 +24,29 @@ function IdentityWatch() {
     // 每次路由变化都尝试一次（节流在函数内部）
     ensureIdentityFresh();
   }, [location.pathname]);
+  return null;
+}
+
+/**
+ * 会员态首屏对齐（App 根挂载一次）。
+ * localStorage.user_info 只是登录瞬间的快照：运营端撤销转正、其它标签页完成转正、
+ * 或跨端票据桥接写入的旧画像都会让展示条与服务端不一致。
+ * 这里只在「登录态 / 账号变化时」拉取一次权威状态，不随路由轮询，避免给全站加请求量。
+ */
+function MemberStateWatch() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const refreshMemberState = useAuthStore((s) => s.refreshMemberState);
+  const syncedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      syncedFor.current = null;
+      return;
+    }
+    const key = useAuthStore.getState().user?.id ?? 'anonymous';
+    if (syncedFor.current === key) return; // StrictMode 双调用 / 同账号重复渲染只拉一次
+    syncedFor.current = key;
+    void refreshMemberState();
+  }, [isAuthenticated, refreshMemberState]);
   return null;
 }
 
@@ -125,7 +150,10 @@ export default function App() {
     <BrowserRouter>
       {/* 资质漂移：巡检 + 统一提示（二者均应只存在于 App 根，业务页不重复实现） */}
       <IdentityWatch />
+      <MemberStateWatch />
       <IdentityDriftNotice />
+      {/* 统一权限策略拒绝提示：全站唯一出口，引导一律落「账户详情」编辑态 */}
+      <PolicyDeniedNotice />
       <Routes>
         {/* 全站布局：含固定顶部导航 SiteHeader */}
         <Route element={<AppLayout />}>
@@ -157,6 +185,7 @@ export default function App() {
             <Route path="flow-tickets" element={<UserFlowTickets />} />
             <Route path="notices/:id" element={<NoticeDetailPage />} />
             <Route path="notices/fill" element={<NoticeFillPage />} />
+            {/* 账户详情：注册 / 预备会员的唯一落点，完善资料在其「编辑」态完成（独立资料页已下线） */}
             <Route path="account" element={<UserAccount />} />
             {/* 请柬事务中心：我的图库（§2.2 终端用户图片管理，已并入请柬事务中心分组） */}
             <Route path="gallery" element={<UserGallery />} />
@@ -247,11 +276,9 @@ export default function App() {
         <Route
           path="/editor/:projectId"
           element={
-            <ProtectedRoute>
-              <Suspense fallback={<RouteFallback label="正在加载编辑器…" />}>
-                <Editor />
-              </Suspense>
-            </ProtectedRoute>
+            <Suspense fallback={<RouteFallback label="正在加载编辑器…" />}>
+              <Editor />
+            </Suspense>
           }
         />
 

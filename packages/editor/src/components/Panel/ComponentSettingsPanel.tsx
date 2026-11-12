@@ -601,7 +601,27 @@ function FillSection({ el, update, commit }: { el: Element; update: (patch: Part
       defaultOpen
     >
       <SectionBody>
-        <FillTypeBar value={fillType} onChange={switchFillType} />
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <FillTypeBar value={fillType} onChange={switchFillType} />
+          </div>
+          {/* 非 solid 类型没有独立的「清除」入口：补一个「清除填充」按钮，将数据置为
+              fill:'transparent' + fillType:'solid'（三端一致的无填充状态），
+              修复「形状无法清除填充色」。solid 类型已有 ColorField 自带的清除按钮，不再重复。 */}
+          {fillType !== 'solid' && (
+            <button
+              type="button"
+              onClick={() => {
+                update({ fill: 'transparent', fillType: 'solid' } as Partial<Element>);
+                commit();
+              }}
+              data-testid="fill-clear"
+              className="mt-0.5 shrink-0 rounded border border-gray-300 px-2 py-1.5 text-xs text-gray-700 transition hover:border-blue-300 hover:text-blue-500"
+            >
+              {t('editor:fill.clear', { defaultValue: '清除填充' })}
+            </button>
+          )}
+        </div>
 
         {/* ① 单色：完全沿用既有取色/填充能力（ColorField 原路径，零改动） */}
         {fillType === 'solid' && (

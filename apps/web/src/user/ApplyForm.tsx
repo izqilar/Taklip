@@ -3,7 +3,7 @@
  *
  * 由来：原「资格申请」页的「申请方式」+「申请说明」两个模块**合并打包**为一张独立页面，
  * 命名为「业务申请表单」。两个模块原有的全部功能组件（申请类型 / 层次单选、省市区三联动、
- * 归所团队检索、服务类型多选、主体资质材料 + 附件上传、申请说明文本域）**按原样保留**，
+ * 归属团队检索、服务类型多选、主体资质材料 + 附件上传、申请说明文本域）**按原样保留**，
  * 仅新增：
  *  ① 「申请层次」列右侧增加「操作提示」说明卡；
  *  ② 底部「提交申请」按钮左侧增加「取消返回」按钮（路由后退）。
@@ -14,12 +14,12 @@
  *
  * ⚠️ 术语：正式文案统一用「入驻」（settle in），不用「入住」（hotel check-in）。
  *
- * 主体资质材料「资料自动回填」：
- *   申请人姓名 ← User.realName；联系手机 ← User.phone；证件号码 ← User.idCard（顺带定证件类型=身份证）。
- *   证件有效期 / 发证机关在账户资料中无对应字段 → 留空由用户手填（发证机关选填）。
- *   提交前逐字段强制校验：缺失项红框 + 字段下方红字提示 + 底部汇总提示。
+ * 🔴 主体资质材料（2026-11-12 定稿）：与账户详情「身份认证资料」是**同一份 User 表资料的两个视图**。
+ *   字段真源 = @h5design/qualification/identity-material.ts；回填走 readIdentityMaterial(user)，
+ *   提交只带 identity 对象，服务端同事务写 User 表（单一数据源，禁止再传材料副本 / 另建资料表）。
+ *   「身份认证资料」缺项的字段留空由用户手填；提交前对带 * 字段逐项校验。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -27,6 +27,16 @@ import { useAuthStore } from '@/store/authStore';
 import { Panel } from './shared';
 import { CertUpload } from './CertUpload';
 import { clearApplyPrefill, readApplyPrefill, type ApplyPrefill } from './applyPrefill';
+import {
+  EMPTY_IDENTITY_MATERIAL,
+  GENDER_OPTIONS,
+  NATIONS_56,
+  readIdentityMaterial,
+  mergeIdentityMaterial,
+  toIdentityMaterialInput,
+  type IdentityMaterialFields,
+} from '@h5design/qualification';
+import { CertPhotoBox } from '@h5design/qualification-ui';
 
 type ApplyMode = 'JOIN' | 'SETTLE';
 type OrgLayer = 'PROVIDER' | 'AGENT';
@@ -58,13 +68,10 @@ const SERVICE_SCOPES: { value: string; key: string }[] = [
   { value: 'PERFORM', key: 'userCenter.svc.perform' },
 ];
 
-/** 证件类型（与运营端 / 注册即入驻资料页同一枚举） */
-const CERT_TYPES: { value: string; key: string }[] = [
-  { value: 'ID_CARD', key: 'userCenter.apply.material.cert.idCard' },
-  { value: 'BUSINESS_LICENSE', key: 'userCenter.apply.material.cert.license' },
-  { value: 'OTHER', key: 'userCenter.apply.material.cert.other' },
-];
-
+/**
+ * 证件类型固定为「身份证」：主体资质材料按附件只收集身份证正反面与结构化字段，
+ * 证件类型 / 联系手机 / 发证机关不再由用户填写（服务端从 User 表派生，避免重复收集）。
+ */
 const MAX_REASON = 500;
 
 /**
@@ -121,14 +128,11 @@ export default function ApplyForm() {
   const [targets, setTargets] = useState<JoinTarget[]>([]);
   const [targetId, setTargetId] = useState('');
   const [scopes, setScopes] = useState<string[]>([]);
-  /* ── 主体资质材料 ── */
-  const [applicantName, setApplicantName] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [certType, setCertType] = useState('ID_CARD');
-  const [certNo, setCertNo] = useState('');
-  const [certExpire, setCertExpire] = useState('');
-  const [certLongTerm, setCertLongTerm] = useState(false);
-  const [issuer, setIssuer] = useState('');
+  /* ── 主体资质材料：直接引用「身份认证资料」的 User 表字段（单一数据源） ── */
+  const [identity, setIdentity] = useState<IdentityMaterialFields>(EMPTY_IDENTITY_MATERIAL);
+  /** 身份证两面影像上传中标记 */
+  const [certBusy, setCertBusy] = useState<'front' | 'back' | ''>('');
+  /** 其他资质附件（申请单业务数据，非身份资料副本） */
   const [attachments, setAttachments] = useState<string[]>([]);
   /** 就地重提：正在编辑的原申请 id（非空时提交走 /resubmit） */
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -155,9 +159,6 @@ export default function ApplyForm() {
   const [prefillRegionDone, setPrefillRegionDone] = useState(false);
   /** 重提模式下待反查三级联动的区域（区域树就绪后消费） */
   const [editRegionPath, setEditRegionPath] = useState<string | null>(null);
-  /** 由账户资料自动回填的证件号码（切换证件类型时可据此判断「仍是回填值」） */
-  const autoCertNoRef = useRef<string>('');
-
   const provinces = tree.filter((r) => r.level === 1);
   const cities = provinces.find((p) => p.id === provinceId)?.children ?? [];
   const districts = cities.find((c) => c.id === cityId)?.children ?? [];
@@ -180,20 +181,34 @@ export default function ApplyForm() {
     api.get<any[]>('/api/regions/tree').then((r) => setTree(r ?? [])).catch(() => setTree([]));
   }, []);
 
-  /* ── ① 主体资质材料：从登录用户资料自动回填 ──
-   * 资料中有的字段直接回填（姓名 / 手机 / 证件号），资料缺失的字段保持空值由用户手填。
-   * 声明顺序在「预填资料」effect 之前，故注册即入驻带入的资料可覆盖此处回填值。 */
+  /* ── ① 主体资质材料：从「身份认证资料」（User 表 / 登录态 user）自动回填 ──
+   * 🔴 2026-11-12 修复「只回填姓名」：登录响应 validateUser 曾只带 realName，
+   *    其余 8 字段缺失，故此处必须**逐字段合并**而非整体覆盖；mergeIdentityMaterial
+   *    只补空字段，天然不覆盖用户已输入 / 预填 / 重提载入的非空值。 */
   useEffect(() => {
     if (!user) return;
-    const u = user as any;
-    if (u.realName) setApplicantName(u.realName);
-    if (u.phone) setContactPhone(u.phone);
-    if (u.idCard) {
-      setCertNo(u.idCard);
-      setCertType('ID_CARD');
-      autoCertNoRef.current = u.idCard;
-    }
+    setIdentity((prev) => mergeIdentityMaterial(prev, readIdentityMaterial(user as any)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  /* ── ①-b 权威数据源：/api/user/dashboard 的 profile 恒为完整 User 表投影 ──
+   * 与 effect① 同用 mergeIdentityMaterial 逐字段补空：
+   *  - 登录态缺 8 个字段时，由这里补齐（修复「只回填姓名」的根因）；
+   *  - 登录态已有值 / 用户已输入 / 预填 / 重提载入的值一律不被覆盖。 */
+  useEffect(() => {
+    let alive = true;
+    api
+      .get<any>('/api/user/dashboard')
+      .then((d) => {
+        if (!alive) return;
+        const next = readIdentityMaterial(d?.profile);
+        setIdentity((prev) => mergeIdentityMaterial(prev, next));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /* ── ② 注册即入驻（/onboarding）带入的预填资料（覆盖资料回填） ── */
   useEffect(() => {
@@ -204,13 +219,13 @@ export default function ApplyForm() {
     setLayer(incoming.kind === 'agent' ? 'AGENT' : 'PROVIDER');
     if (incoming.reason != null) setReason(incoming.reason);
     if (Array.isArray(incoming.serviceScopes)) setScopes(incoming.serviceScopes);
-    if (incoming.applicantName != null) setApplicantName(incoming.applicantName);
-    if (incoming.phone != null) setContactPhone(incoming.phone);
-    if (incoming.certType) setCertType(incoming.certType);
-    if (incoming.certNo != null) setCertNo(incoming.certNo);
-    if (incoming.certExpire != null) setCertExpire(incoming.certExpire);
-    setCertLongTerm(!!incoming.certLongTerm);
-    if (incoming.issuer != null) setIssuer(incoming.issuer ?? '');
+    setIdentity((p) => ({
+      ...p,
+      ...(incoming.applicantName != null ? { realName: incoming.applicantName } : {}),
+      ...(incoming.certNo != null ? { idCard: incoming.certNo } : {}),
+      ...(incoming.certExpire != null ? { idCardExpire: incoming.certExpire } : {}),
+      idCardLongTerm: !!incoming.certLongTerm,
+    }));
     if (Array.isArray(incoming.attachments)) setAttachments(incoming.attachments);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -266,13 +281,19 @@ export default function ApplyForm() {
         setMode('SETTLE');
         setLayer(q.kind === 'agent' ? 'AGENT' : 'PROVIDER');
         setScopes(Array.isArray(q.serviceScopes) ? q.serviceScopes : []);
-        if (q.applicantName) setApplicantName(q.applicantName);
-        if (q.phone) setContactPhone(q.phone);
-        if (q.certType) setCertType(q.certType);
-        setCertNo(q.certNo ?? '');
-        setCertExpire(q.certExpire ?? '');
-        setCertLongTerm(!!q.certLongTerm);
-        setIssuer(q.issuer ?? '');
+        // 身份资料从详情装配的 User 表投影读取（assemble 已回填 gender/nation/住址/两面影像）
+        setIdentity((p) => ({
+          ...p,
+          realName: q.applicantName ?? p.realName,
+          gender: q.gender ?? p.gender,
+          nation: q.nation ?? p.nation,
+          idCard: q.certNo ?? p.idCard,
+          idCardAddress: q.idCardAddress ?? p.idCardAddress,
+          idCardExpire: q.certExpire ?? p.idCardExpire,
+          idCardLongTerm: q.certLongTerm ?? p.idCardLongTerm,
+          idCardFront: q.idCardFront ?? p.idCardFront,
+          idCardBack: q.idCardBack ?? p.idCardBack,
+        }));
         setAttachments(Array.isArray(q.attachments) ? q.attachments : []);
       })
       .catch(() => alive && setError(t('userCenter.apply.progressLoadFailed', { defaultValue: '原申请加载失败' })));
@@ -351,6 +372,25 @@ export default function ApplyForm() {
       return next;
     });
 
+  /** 写入单个身份资料字段（User 表字段），同时清掉该字段的校验错误 */
+  const setId = <K extends keyof IdentityMaterialFields>(key: K, value: IdentityMaterialFields[K]) => {
+    setIdentity((prev) => ({ ...prev, [key]: value }));
+    clearErr(key);
+  };
+
+  /** 身份证正反面影像上传：复用 /api/assets/upload，URL 直接写入身份资料字段 */
+  async function uploadCertImage(file: File, key: 'idCardFront' | 'idCardBack', side: 'front' | 'back') {
+    setCertBusy(side);
+    try {
+      const asset = await api.uploadAsset(file);
+      if (asset?.url) setId(key, asset.url);
+    } catch (e: any) {
+      setError(e?.message ?? t('common:userCenter.upload.failed', { defaultValue: '上传失败，请重试' }));
+    } finally {
+      setCertBusy('');
+    }
+  }
+
   function validate(): Record<string, string> {
     const errs: Record<string, string> = {};
     if (isJoin) {
@@ -363,11 +403,14 @@ export default function ApplyForm() {
     if (!region) errs.region = t('userCenter.apply.needRegionAny');
     else if (layer === 'AGENT' && !districtId && !editingId) errs.region = t('userCenter.apply.needRegion');
     if (layer === 'PROVIDER' && scopes.length === 0) errs.scopes = t('userCenter.apply.needScope');
-    // 主体资质材料：逐字段强制校验（资料缺项由用户手填，此处拦截为空的情况）
-    if (!applicantName.trim()) errs.applicantName = t('userCenter.apply.material.err.applicantName');
-    if (!contactPhone.trim()) errs.phone = t('userCenter.apply.material.err.phone');
-    if (!certNo.trim()) errs.certNo = t('userCenter.apply.material.err.certNo');
-    if (!certLongTerm && !certExpire) errs.certExpire = t('userCenter.apply.material.err.certExpire');
+    // 主体资质材料：带 * 字段逐项校验（身份认证资料缺项由用户手填，此处拦截为空）
+    if (!identity.realName.trim()) errs.realName = t('userCenter.apply.material.err.applicantName');
+    if (!identity.gender.trim()) errs.gender = t('userCenter.apply.material.err.gender');
+    if (!identity.nation.trim()) errs.nation = t('userCenter.apply.material.err.nation');
+    if (!identity.idCard.trim()) errs.idCard = t('userCenter.apply.material.err.certNo');
+    if (!identity.idCardAddress.trim()) errs.idCardAddress = t('userCenter.apply.material.err.address');
+    if (!identity.idCardLongTerm && !identity.idCardExpire.trim())
+      errs.idCardExpire = t('userCenter.apply.material.err.certExpire');
     if (attachments.length === 0) errs.attachments = t('userCenter.apply.material.err.attachments');
     if (!reason.trim()) errs.reason = t('userCenter.apply.reasonRequired');
     return errs;
@@ -418,13 +461,8 @@ export default function ApplyForm() {
           serviceScopes: layer === 'PROVIDER' ? scopes : [],
           regionPath: region?.regionPath ?? null,
           regionLabel: region?.label ?? null,
-          applicantName: applicantName.trim(),
-          phone: contactPhone.trim(),
-          certType,
-          certNo: certNo.trim(),
-          certExpire: certLongTerm ? '' : certExpire,
-          certLongTerm,
-          issuer: issuer.trim() || null,
+          // 单一数据源：只提交身份资料对象，服务端同事务写 User 表（不再传材料副本）
+          identity: toIdentityMaterialInput(identity),
           attachments,
         };
         if (editingId) {
@@ -505,30 +543,53 @@ export default function ApplyForm() {
     </div>
   );
 
-  /** 资质材料字段：标签 + 控件 + 字段级错误提示 */
-  const MaterialField = ({
+  /** 资质材料字段：行内标签（标签在左、控件在右，与效果图一致）+ 字段级错误提示 */
+  const MaterialInline = ({
     label,
     required,
     errKey,
+    labelWidth = 76,
     children,
   }: {
     label: string;
     required?: boolean;
     errKey?: string;
+    labelWidth?: number;
     children: React.ReactNode;
   }) => {
     const err = errKey ? fieldErrors[errKey] : undefined;
     return (
-      <div>
-        <div className="mb-1 text-[12px] text-[#6e5f4a]">
-          {label}
-          {required && <span className="ml-0.5 text-[#D24830]">*</span>}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 whitespace-nowrap text-[12px] text-[#6e5f4a]" style={{ width: labelWidth }}>
+            {label}
+            {required && <span className="ml-0.5 text-[#D24830]">*</span>}
+          </span>
+          <div className="min-w-0 flex-1">{children}</div>
         </div>
-        {children}
-        {err && <div className="mt-1 text-[11.5px] text-[#8f1d24]">{err}</div>}
+        {err && (
+          <div className="mt-1 text-[11.5px] text-[#8f1d24]" style={{ paddingLeft: labelWidth + 8 }}>
+            {err}
+          </div>
+        )}
       </div>
     );
   };
+
+  /* 证件影像框统一由共享组件渲染（16:10 + hover 预览 / 替换 / 删除）。
+     与「账户详情 · 身份认证资料」是同一份 User.idCardFront / idCardBack 资料，控件口径必须一致。 */
+  const certPhotoBox = (side: 'front' | 'back', key: 'idCardFront' | 'idCardBack', label: string) => (
+    <CertPhotoBox
+      label={label}
+      side={side}
+      url={identity[key]}
+      busy={certBusy === side}
+      tr={(k, fallback) => t(k, { defaultValue: fallback })}
+      testId={`material-cert-${side}`}
+      onPick={(f) => uploadCertImage(f, key, side)}
+      onRemove={() => setId(key, '')}
+    />
+  );
 
   const borderErr = (key: string) => (fieldErrors[key] ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)]');
   const inputCls = (key?: string) =>
@@ -758,7 +819,7 @@ export default function ApplyForm() {
             </div>
           )}
 
-          {/* ── 归所团队（仅加入隧道） ── */}
+          {/* ── 归属团队（仅加入隧道） ── */}
           {isJoin && (
             <div>
               <Label required>{t('userCenter.apply.target.label')}</Label>
@@ -793,116 +854,167 @@ export default function ApplyForm() {
             </div>
           )}
 
-          {/* ── 主体资质材料（仅入驻隧道） ── */}
+          {/* ── 主体资质材料（仅入驻隧道）：字段 = 账户详情「身份认证资料」User 表字段 ── */}
           {!isJoin && (
-            <div className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] p-3">
-              <Label>{t('userCenter.apply.material.title')}</Label>
-              <p className="mb-3 text-[12px] leading-snug text-[#6e5f4a]">
-                {t('userCenter.apply.material.hint')}
+            <div className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] p-3" data-testid="panel-identity-material">
+              <Label>{t('userCenter.apply.material.title', { defaultValue: '主体资质材料' })}</Label>
+              <p className="mb-2 text-[12px] leading-snug text-[#6e5f4a]">
+                {t('userCenter.apply.material.hint', {
+                  defaultValue: '材料随申请一并提交，代理商据此做资质一审；请填写与证件一致的信息。',
+                })}
               </p>
               <p className="mb-3 text-[12px] leading-snug text-[#14676b]">
                 {t('userCenter.apply.material.autofillHint', {
                   defaultValue: '已根据账户资料自动回填已有信息，请核对；资料中缺失的字段请手动填写（带 * 为必填）。',
                 })}
               </p>
-              <div className="grid gap-x-3 gap-y-3.5 md:grid-cols-3">
-                <MaterialField
-                  label={t('userCenter.apply.material.applicantNameLabel')}
-                  required
-                  errKey="applicantName"
-                >
-                  <input
-                    className={inputCls('applicantName')}
-                    value={applicantName}
-                    onChange={(e) => {
-                      setApplicantName(e.target.value);
-                      clearErr('applicantName');
-                    }}
-                    placeholder={t('userCenter.apply.material.applicantNamePh')}
-                  />
-                </MaterialField>
-                <MaterialField label={t('userCenter.apply.material.phoneLabel')} required errKey="phone">
-                  <input
-                    className={inputCls('phone')}
-                    value={contactPhone}
-                    onChange={(e) => {
-                      setContactPhone(e.target.value);
-                      clearErr('phone');
-                    }}
-                    placeholder={t('userCenter.apply.material.phonePh')}
-                  />
-                </MaterialField>
-                <MaterialField label={t('userCenter.apply.material.certTypeLabel')} required>
-                  <select
-                    className={selectCls()}
-                    value={certType}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setCertType(next);
-                      // 证件类型不再是身份证时，清掉由账户资料回填的身份证号，避免错号提交
-                      if (next !== 'ID_CARD' && autoCertNoRef.current && certNo === autoCertNoRef.current) {
-                        setCertNo('');
-                      }
-                    }}
+
+              {/* 行内标签布局：左 5 / 中 2 / 右 5 的三列网格，第二行住址跨右两列 */}
+              <div className="grid grid-cols-12 gap-x-3 gap-y-3">
+                <div className="col-span-12 md:col-span-5">
+                  <MaterialInline
+                    label={t('userCenter.apply.material.applicantNameLabel', { defaultValue: '申请人姓名' })}
+                    required
+                    errKey="realName"
+                    labelWidth={76}
                   >
-                    {CERT_TYPES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {t(c.key)}
-                      </option>
-                    ))}
-                  </select>
-                </MaterialField>
-                <MaterialField label={t('userCenter.apply.material.certNoLabel')} required errKey="certNo">
-                  <input
-                    className={inputCls('certNo')}
-                    value={certNo}
-                    onChange={(e) => {
-                      setCertNo(e.target.value);
-                      clearErr('certNo');
-                    }}
-                    placeholder={t('userCenter.apply.material.certNoPh')}
-                  />
-                </MaterialField>
-                <MaterialField
-                  label={t('userCenter.apply.material.certExpireLabel')}
-                  required={!certLongTerm}
-                  errKey="certExpire"
-                >
-                  <input
-                    type="date"
-                    className={inputCls('certExpire')}
-                    value={certExpire}
-                    disabled={certLongTerm}
-                    onChange={(e) => {
-                      setCertExpire(e.target.value);
-                      clearErr('certExpire');
-                    }}
-                  />
-                </MaterialField>
-                <MaterialField label={t('userCenter.apply.material.issuerLabel')}>
-                  <input
-                    className={inputCls()}
-                    value={issuer}
-                    onChange={(e) => setIssuer(e.target.value)}
-                    placeholder={t('userCenter.apply.material.issuerPh')}
-                  />
-                </MaterialField>
+                    <input
+                      className={inputCls('realName')}
+                      value={identity.realName}
+                      onChange={(e) => setId('realName', e.target.value)}
+                      placeholder={t('userCenter.apply.material.applicantNamePh', { defaultValue: '请填写真实姓名' })}
+                      data-testid="material-realName"
+                    />
+                  </MaterialInline>
+                </div>
+                <div className="col-span-6 md:col-span-2">
+                  <MaterialInline
+                    label={t('userCenter.apply.material.genderLabel', { defaultValue: '性别' })}
+                    required
+                    errKey="gender"
+                    labelWidth={30}
+                  >
+                    <select
+                      className={selectCls('gender')}
+                      value={identity.gender}
+                      onChange={(e) => setId('gender', e.target.value)}
+                      data-testid="material-gender"
+                    >
+                      <option value="">{t('userCenter.apply.material.selectPh', { defaultValue: '请选择' })}</option>
+                      {GENDER_OPTIONS.map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </select>
+                  </MaterialInline>
+                </div>
+                <div className="col-span-6 md:col-span-5">
+                  <MaterialInline
+                    label={t('userCenter.apply.material.nationLabel', { defaultValue: '民族' })}
+                    required
+                    errKey="nation"
+                    labelWidth={30}
+                  >
+                    <select
+                      className={selectCls('nation')}
+                      value={identity.nation}
+                      onChange={(e) => setId('nation', e.target.value)}
+                      data-testid="material-nation"
+                    >
+                      <option value="">{t('userCenter.apply.material.selectPh', { defaultValue: '请选择' })}</option>
+                      {NATIONS_56.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </MaterialInline>
+                </div>
+
+                <div className="col-span-12 md:col-span-5">
+                  <MaterialInline
+                    label={t('userCenter.apply.material.certNoLabel', { defaultValue: '证件号码' })}
+                    required
+                    errKey="idCard"
+                    labelWidth={76}
+                  >
+                    <input
+                      className={inputCls('idCard')}
+                      value={identity.idCard}
+                      onChange={(e) => setId('idCard', e.target.value)}
+                      placeholder={t('userCenter.apply.material.certNoPh', {
+                        defaultValue: '身份证号 / 统一社会信用代码',
+                      })}
+                      data-testid="material-idCard"
+                    />
+                  </MaterialInline>
+                </div>
+                <div className="col-span-12 md:col-span-7">
+                  <MaterialInline
+                    label={t('userCenter.apply.material.addressLabel', { defaultValue: '住址' })}
+                    required
+                    errKey="idCardAddress"
+                    labelWidth={40}
+                  >
+                    <input
+                      className={inputCls('idCardAddress')}
+                      value={identity.idCardAddress}
+                      onChange={(e) => setId('idCardAddress', e.target.value)}
+                      placeholder={t('userCenter.apply.material.addressPh', { defaultValue: '请填写家庭住址' })}
+                      data-testid="material-idCardAddress"
+                    />
+                  </MaterialInline>
+                </div>
+
+                <div className="col-span-12 md:col-span-5">
+                  <MaterialInline
+                    label={t('userCenter.apply.material.certExpireLabel', { defaultValue: '证件有效期' })}
+                    required={!identity.idCardLongTerm}
+                    errKey="idCardExpire"
+                    labelWidth={86}
+                  >
+                    <input
+                      type="date"
+                      className={inputCls('idCardExpire')}
+                      value={identity.idCardExpire}
+                      disabled={identity.idCardLongTerm}
+                      onChange={(e) => setId('idCardExpire', e.target.value)}
+                      data-testid="material-idCardExpire"
+                    />
+                  </MaterialInline>
+                </div>
+                <div className="col-span-12 flex items-center md:col-span-7">
+                  <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-[#4c4236]">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5"
+                      checked={identity.idCardLongTerm}
+                      onChange={(e) => {
+                        setId('idCardLongTerm', e.target.checked);
+                        clearErr('idCardExpire');
+                      }}
+                      data-testid="material-idCardLongTerm"
+                    />
+                    {t('userCenter.apply.material.certLongTerm', { defaultValue: '证件长期有效' })}
+                  </label>
+                </div>
               </div>
-              <label className="mt-2 flex items-center gap-2 text-[12.5px] text-[#4c4236]">
-                <input
-                  type="checkbox"
-                  className="h-3.5 w-3.5"
-                  checked={certLongTerm}
-                  onChange={(e) => {
-                    setCertLongTerm(e.target.checked);
-                    clearErr('certExpire');
-                  }}
-                />
-                {t('userCenter.apply.material.certLongTerm')}
-              </label>
-              <div className="mt-2.5">
+
+              {/* 身份证正反面：共享 16:10 证件框（两列内居中），URL 直接写入 User.idCardFront / idCardBack */}
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div className="w-full">
+                  {certPhotoBox('front', 'idCardFront', t('userCenter.apply.material.idCardFront', { defaultValue: '身份证 · 人像面' }))}
+                </div>
+                <div className="w-full">
+                  {certPhotoBox('back', 'idCardBack', t('userCenter.apply.material.idCardBack', { defaultValue: '身份证 · 国徽面' }))}
+                </div>
+              </div>
+
+              {/* 其他资质附件：申请单业务附件，非身份资料副本 */}
+              <div className="mt-3">
                 <div className="mb-1 text-[12px] text-[#6e5f4a]">
-                  {t('userCenter.apply.material.attachmentsLabel')}
+                  {t('userCenter.apply.material.attachmentsLabel', { defaultValue: '其他资质附件' })}
                   <span className="ml-0.5 text-[#D24830]">*</span>
                 </div>
                 <CertUpload
@@ -913,7 +1025,9 @@ export default function ApplyForm() {
                   }}
                   tone="light"
                   accept="image/*,.pdf"
-                  hint={t('userCenter.apply.material.attachmentsPh')}
+                  hint={t('userCenter.apply.material.attachmentsPh', {
+                    defaultValue: '每行一个附件链接（营业执照 / 身份证正反面等）',
+                  })}
                 />
                 {fieldErrors.attachments && (
                   <div className="mt-1 text-[11.5px] text-[#8f1d24]">{fieldErrors.attachments}</div>

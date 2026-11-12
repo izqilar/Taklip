@@ -60,6 +60,8 @@ export const FLOW_KINDS = [
   'CONTRACT_SIGNING',
   'AGREEMENT_SUPPLEMENT',
   'QUALIFICATION_UPLOAD',
+  'TEAM_JOIN',
+  'WITHDRAWAL_REVIEW',
 ] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
 
@@ -90,6 +92,8 @@ export const FLOW_BIZ_DOMAINS = [
   'provider_contract',
   'recruit_lead',
   'qualification',
+  'team_join',
+  'cashout',
 ] as const;
 export type FlowBizDomain = (typeof FLOW_BIZ_DOMAINS)[number];
 

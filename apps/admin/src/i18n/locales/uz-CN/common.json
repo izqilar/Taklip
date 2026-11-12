@@ -388,11 +388,12 @@
     "invitationcenter": "Taklifnoma ishlari markazi",
     "invitation": "Taklifnoma ishlari markazi",
     "overview": "Umumiy ko'rinish va boshqaruv",
+    "org": "Subyektlarni boshqarish",
     "ops": "Operatsion nazorat",
     "finance": "Moliya markazi",
     "feedback": "Baholar va fikrlar",
-    "system": "Tizim sozlamalari",
-    "providersupervise": "Hududdagi xizmat ko'rsatuvchilar",
+    "system": "Platforma sozlamalari",
+    "providersupervise": "Hududiy boshqaruv",
     "contentreview": "Kontentni ko'rib chiqish",
     "regionops": "Hududiy operatsiyalar",
     "recruit": "Investor jalb qilish",
@@ -420,7 +421,8 @@
         "fields": "Ro'yxat shabloni",
         "lists": "Mehmonlar ro'yxati",
         "jobs": "Ommaviy yaratish"
-      }
+      },
+      "flow-tickets": "Oqim markazi"
     },
     "account": {
       "profile-user": "Hisob ma'lumotlari",
@@ -441,7 +443,7 @@
       "qualification": "Qualification",
       "contract": "Contracts",
       "income": "Billing",
-      "withdraw": "Withdrawals",
+      "withdraw": "Pul yechish tarixi",
       "wallet": "My Wallet",
       "notices": "Notices",
       "messages": "Messages",
@@ -456,21 +458,22 @@
         "lists": "Mehmonlar ro'yxati",
         "generate": "Ommaviy yaratish",
         "groups": "Marketing guruhlari"
-      }
+      },
+      "flow-tickets": "Oqim markazi"
     },
     "agent": {
       "roles": "Xodim roli",
       "gallery": "Mening galereyam",
       "center": "Agent markazi",
-      "dashboard": "Hududiy biznes ko'rinishi",
+      "dashboard": "Biznes ko'rinishi",
       "providers": "Hududdagi xizmat ko'rsatuvchilar",
       "apply": "Kirishni tasdiqlash",
       "qualification": "Malakani ko'rib chiqish",
       "contract": "Shartnomalarni boshqarish",
       "template-review": "Shablonlarni ko'rib chiqish",
       "service-review": "Xizmatlarni ko'rib chiqish",
-      "users": "Hududdagi foydalanuvchilar",
-      "orders": "Hududdagi buyurtmalar",
+      "users": "Foydalanuvchilar",
+      "orders": "Buyurtmalar",
       "feedback": "Xizmat baholari",
       "complaints": "Fikr-mulohaza",
       "invest": "Investor arizalari",
@@ -480,7 +483,8 @@
       "notices": "E'lonlar",
       "messages": "Ishiy xabarlar",
       "team": "Jamoani boshqarish",
-      "walletOwn": "Mening hamyonim"
+      "walletOwn": "Mening hamyonim",
+      "flow-tickets": "Oqim markazi"
     },
     "admin": {
       "qualifications": "O'rnashishni ko'rib chiqish",
@@ -509,7 +513,8 @@
       "pool": "Niyatlar havzasi",
       "settle": "Hisob-kitob umumiy ko'rinishi",
       "fee-config": "Ulush stavkasi",
-      "contracts": "Platforma shartnomalari"
+      "contracts": "Platforma shartnomalari",
+      "flow-tickets": "Oqim markazi"
     }
   },
   "auth": {
@@ -543,5 +548,121 @@
     "defaultPhImage": "Galereya rasm resursi kaliti",
     "defaultPhText": "Standart qiymat uchun bo‘sh qoldiring",
     "sub": "Boshqaruv konsolining eksklyuziv konfiguratsiya manbai: yangi yorliqlar faqat shu yerda yaratiladi; tahrirlovchi faqat ro‘yxatdan o‘tgan elementlarni bog‘lashi mumkin. key — barqaror ASCII; yorliq/maslahat/standart qiymat joriy tilda yagona mazmun sifatida kiritiladi, interfeys matni tizimli i18n orqali birlashtiriladi."
+  },
+  "flow": {
+    "adminTitle": "Oqim markazi",
+    "adminSub": "Ko'p rolli o'zaro harakat oqimi · boshqaruv izi va yagona kirish nuqtasi",
+    "goCenter": "Oqim markaziga o'tish",
+    "viewInitiated": "Men boshlaganlar",
+    "viewHandled": "Mening ko'rib chiqishimni kutmoqda",
+    "viewWatch": "Men ishtirok etganlar",
+    "searchPlaceholder": "Qidirish: raqam / foydalanuvchi nomi / telefon / ID / taxallus",
+    "searchBtn": "Qidirish",
+    "pageJumpTitle": "Sahifa raqamini kiritib Enter bosring",
+    "prevPage": "Oldingi sahifa",
+    "nextPage": "Keyingi sahifa",
+    "totalCount": "Jami {{n}} ta",
+    "pageIndicator": "{{current}} / {{total}}",
+    "listTitle": "Biletlar ro'yxati",
+    "detailTitle": "Bilet tafsilotlari",
+    "emptyDetail": "Tafsilotlarni ko‘rish uchun chapdan bilet tanlang",
+    "emptyList": "Hozircha bilet yo'q",
+    "loadFailed": "Biletlarni yuklab bo'lmadi",
+    "actionOk": "Amal bajarildi",
+    "actionFailed": "Amal bajarilmadi",
+    "reasonPlaceholder": "Sababni yozing (oqim jurnaliga yoziladi)",
+    "reasonRequired": "Bu amal uchun sabab majburiy",
+    "confirm": "Tasdiqlash",
+    "cancel": "Bekor qilish",
+    "userTitle": "Oqim markazi",
+    "userSub": "O'zaro harakat oqimi · jarayon va iz",
+    "empty": "Hozircha bilet yo'q",
+    "filterKind": "Turi bo'yicha filtr",
+    "filterClear": "Filtrni tozalash",
+    "detail": {
+      "code": "Raqami",
+      "kind": "Turi",
+      "initiator": "Boshlovchi",
+      "handler": "Qabul qiluvchi",
+      "timeline": "Oqim jurnali",
+      "todoPrefix": "Kutilmoqda: "
+    },
+    "attachment": "Ilova",
+    "status": {
+      "DRAFT": "Qoralama",
+      "PENDING": "Qabul qilishni kutmoqda",
+      "IN_REVIEW": "Ko'rib chiqilmoqda",
+      "SUPPLEMENT_REQUIRED": "To'ldirish talab qilinadi",
+      "SUPPLEMENTING": "To'ldirilmoqda",
+      "APPROVED": "Tasdiqlandi",
+      "REJECTED": "Rad etildi",
+      "SIGNING": "Imzolanmoqda",
+      "SIGNED": "Imzolandi",
+      "COMPLETED": "Yakunlandi",
+      "WITHDRAWN": "Qaytarib olindi",
+      "VOIDED": "Bekor qilindi",
+      "CLOSED": "Yopildi"
+    },
+    "action": {
+      "CREATE": "Bilet yaratish",
+      "EDIT": "Tahrirlash",
+      "SUBMIT": "Topshirish",
+      "REASSIGN": "Qayta tayinlash",
+      "CLAIM": "O'z zimmasiga olish",
+      "REQUEST_SUPPLEMENT": "To'ldirishni talab qilish",
+      "SUBMIT_SUPPLEMENT": "To'ldirishni topshirish",
+      "RESUME_REVIEW": "Qayta ko‘rib chiqish",
+      "APPROVE": "Tasdiqlash",
+      "REJECT": "Rad etish",
+      "WITHDRAW": "Qaytarib olish",
+      "START_SIGNING": "Imzolashni boshlash",
+      "SIGN": "Imzolash",
+      "DECLINE_SIGN": "Imzolashdan bosh tortish",
+      "COMPLETE": "Yakunlash",
+      "EXPIRE": "Muddati o‘tdi",
+      "VOID": "Bekor qilish",
+      "CLOSE": "Yopish",
+      "REOPEN": "Qayta ochish"
+    },
+    "kind": {
+      "TEMPLATE_APPROVAL": "Shablonni ko‘rib chiqish",
+      "BUSINESS_DEVELOPMENT": "Investor jalb qilish",
+      "ROLE_UPGRADE": "Rolni oshirish",
+      "CONTRACT_SIGNING": "Shartnoma imzolash",
+      "AGREEMENT_SUPPLEMENT": "Kelishuvni to'ldirish",
+      "QUALIFICATION_UPLOAD": "Malaka yuklash",
+      "TEAM_JOIN": "Jamoaga qo'shilish",
+      "WITHDRAWAL_REVIEW": "Pul yechishni ko‘rib chiqish"
+    },
+    "todoItem": {
+      "TODO_REVIEW": "Ko‘rib chiqishni kutmoqda",
+      "TODO_SUPPLEMENT": "To'ldirishni kutmoqda",
+      "TODO_NEXT": "Keyingi qadamni kutmoqda",
+      "TODO_SIGN": "Imzolashni kutmoqda",
+      "TODO_COMPLETE": "Yakunlanishini kutmoqda"
+    },
+    "role": {
+      "ADMIN": "Boshqaruv markazi",
+      "AGENT": "Agent",
+      "SERVICE_PROVIDER": "Xizmat ko‘rsatuvchi",
+      "USER": "Foydalanuvchi"
+    },
+    "mirror": {
+      "readonly": "Bu bilet biznes modul tomonidan avtomatik yaratiladi. Bu yerda faqat jarayon va jurnal ko'rinadi, amallarni asl biznes sahifasida bajaring.",
+      "stubHint": "Bu sahifada asl amallar qoladi; jarayon, kutilayotgan ishlar va jurnal oqim markazida ko'rsatiladi.",
+      "goto": {
+        "qualification": "Qabul qilish tekshiruviga o'tish",
+        "teamJoin": "Jamoaga qo'shilish tekshiruviga o'tish",
+        "recruit": "Investor jalb qilishga o‘tish",
+        "cashout": "Pul yechish tekshiruviga o'tish"
+      },
+      "title": {
+        "withdrawalAgent": "Agentning pul yechishini ko‘rib chiqish ¥{{amount}}",
+        "withdrawalProvider": "Xizmat ko‘rsatuvchining pul yechishini ko‘rib chiqish ¥{{amount}}",
+        "recruit": "Investor jalb qilish niyati {{who}}",
+        "roleUpgrade": "Rolni oshirish arizasi {{code}}",
+        "teamJoin": "Jamoaga qo'shilish arizasi {{code}}"
+      }
+    }
   }
 }

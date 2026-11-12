@@ -4,13 +4,15 @@ import { randomBytes, randomInt, createHash } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { QualificationPipelineService } from '../qualification/qualification-pipeline.service';
-import type { ServiceRole } from '../../prisma/prisma-client';
+import type { Role, ServiceRole } from '../../prisma/prisma-client';
 import { Prisma } from '../../prisma/prisma-client';
 import { loadStaffContext } from '../console/staff-context';
 import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, LoginIdentifierType } from './dto/auth.dto';
 import type { JwtUser } from '../common/types/jwt-user';
 import { JWT_REFRESH_SECRET } from './jwt-secrets';
 import { homeForRole } from '../common/identity/role-home';
+import { MemberStateService } from '../policy/member-state.service';
+import { COMPLETE_PROFILE_PATH, MEMBER_STATE } from '../policy/member-state.constants';
 
 /** 密码重置令牌有效期（分钟），文档 §3.2 / §5.5 */
 const RESET_TOKEN_TTL_MIN = 30;
@@ -72,6 +74,8 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly qualificationPipeline: QualificationPipelineService,
+    // 会员状态流转统一入口（@Global PolicyModule 导出；注册时初始化预备会员）
+    private readonly memberState: MemberStateService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -84,10 +88,18 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(dto.password, SALT_ROUNDS);
 
-    // 注册即入驻（P1）：写入实名，**不写 role、不创建资格申请、不写入任何区域维度**。
-    // 区域维度（regionId / regionPath）是访问控制（REGION 作用域）与代理商归属判定的权威输入，
-    // 必须由管理员在入驻审核链路中核验写入，绝不可由未鉴权的注册接口自断言（审查 M1/M2）。
-    // role 变更与资质落地的唯一真源仍是「提交资格申请 → 代理一审 → 总台终审 APPROVED」。
+    // 注册管线改造：注册窗口可选择「用户 / 服务商 / 代理商」角色并填写对应注册信息。
+    // 三种角色注册成功后**统一置为预备会员**（memberState=PRE_ACTIVE），由统一策略层
+    // 拦截全部有偿功能，直至在「完善个人资料」页补齐必填项并通过校验后转正。
+    // 区域维度（regionId / regionPath）仍不接受注册接口自断言（审查 M1）：归属由
+    // 完善资料页选择行政区后由服务端派生写入，或由管理员在入驻审核链路核验写入。
+    const registrationRole: Role =
+      dto.role ??
+      (dto.intent === 'provider'
+        ? 'SERVICE_PROVIDER'
+        : dto.intent === 'agent'
+          ? 'AGENT'
+          : 'USER');
     let user;
     try {
       user = await this.prisma.user.create({
@@ -96,6 +108,13 @@ export class AuthService {
           password: hashedPassword,
           nickname: dto.nickname ?? `用户${dto.phone.slice(-4)}`,
           ...(dto.realName ? { realName: dto.realName } : {}),
+          role: registrationRole,
+          registrationRole,
+          memberState: MEMBER_STATE.PRE_ACTIVE,
+          memberStateUpdatedAt: new Date(),
+          stateVersion: 0,
+          memberLevel: 'PROVISIONAL',
+          identityMaterialCheckStatus: 'NONE',
         },
       });
     } catch (e) {
@@ -111,21 +130,37 @@ export class AuthService {
       throw e;
     }
 
-    return this.generateTokens(user.id, user.phone ?? '');
+    // 状态流转统一入口：初始化预备会员（写状态时间 / 版本 / 展示枚举）
+    await this.memberState.initialize(user.id, registrationRole);
+    const tokens = await this.generateTokens(user.id, user.phone ?? '');
+    return {
+      ...tokens,
+      memberState: MEMBER_STATE.PRE_ACTIVE,
+      // 注册成功后统一引导跳「完善个人资料」页（三角色一致）
+      guide: COMPLETE_PROFILE_PATH,
+    };
   }
 
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findFirst({
       where: this.identifierWhere(dto.type, dto.account),
     });
-    // 防枚举（§10 高）：账户不存在 / 纯第三方账号（无密码）统一返回同一文案，不泄露是否存在
+    // 防枚举（§10 高）：账户不存在 / 纯第三方账号（无密码）统一返回同一文案，不泄露是否存在。
+    // ⚠️ 必须带 code：前端按「错误码」而非状态码区分失败原因，否则「账户被停用」会被
+    //    笼统渲染成「登录失败，请检查手机号和密码」，用户被误导去反复核对密码（见 authStore.login）。
     if (!user || !user.password) {
-      throw new UnauthorizedException('ACCOUNT_OR_PASSWORD_INVALID');
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_OR_PASSWORD_INVALID',
+        message: '账号或密码错误',
+      });
     }
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.password);
     if (!isPasswordValid) {
-      throw new UnauthorizedException('ACCOUNT_OR_PASSWORD_INVALID');
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_OR_PASSWORD_INVALID',
+        message: '账号或密码错误',
+      });
     }
 
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
@@ -177,7 +212,12 @@ export class AuthService {
    */
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.resolveByIdentifier(dto.identifier);
-    if (user) {
+    // D1 模拟送达标记：前端据此区分「没拿到验证码」是「账户不存在/不可用」还是「真实渠道已下发」
+    const simulated = process.env.RESET_DELIVERY_MODE !== 'real';
+    // ⚠️ 已停用账户（status=DISABLED：回收站软删除 isZombie / 服务商挂起）**不发放**重置凭证。
+    //    否则会出现「密码已重置」的虚假成功 —— 但该账户随后仍会被登录闸门拒绝（账户已被停用），
+    //    用户在两个页面之间反复横跳却永远无法登录。停用账户的正确路径是联系管理员恢复。
+    if (user && user.status !== 'DISABLED') {
       const code = this.issueResetCode();
       const hash = createHash('sha256').update(code).digest('hex');
       await this.prisma.user.update({
@@ -192,11 +232,12 @@ export class AuthService {
       // 模拟送达：回带验证码与渠道，前端弹窗展示（D1）。生产接入真实渠道后移除此回带。
       return {
         message: '若账户存在，重置凭证已发送',
+        simulated,
         ...(delivery.dev ? { devChannel: delivery.channel, devCode: code } : {}),
       };
     }
-    // 防枚举：不泄露账户是否存在
-    return { message: '若账户存在，重置凭证已发送' };
+    // 防枚举：不泄露账户是否存在 / 是否被停用
+    return { message: '若账户存在，重置凭证已发送', simulated };
   }
 
   /** 生成 6 位重置验证码（同时作为邮件链接令牌与 SMS 验证码，reset-password 接受其一） */
@@ -238,6 +279,13 @@ export class AuthService {
     ) {
       throw new BadRequestException('RESET_TOKEN_INVALID');
     }
+    // 账户已被停用：即便令牌有效也不改密码 —— 否则同样是「重置成功但仍无法登录」的虚假成功
+    if (user.status === 'DISABLED') {
+      throw new BadRequestException({
+        code: 'ACCOUNT_DISABLED',
+        message: '账户已被停用，请联系客服或管理员恢复',
+      });
+    }
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
@@ -273,6 +321,18 @@ export class AuthService {
         realName: true,
         bio: true,
         email: true,
+        // 「主体资质材料」↔「身份认证资料」单一数据源：登录 / 刷新 / 扫码 / 跨端桥接
+        // 下发的 user 快照必须与 getMe() 的 selectUser 带同一套 9 个身份字段，
+        // 否则业务申请表单首屏只能回填 realName（其余 8 字段为空），dashboard 兜底
+        // 又因「已有值」保护被跳过，表现为「只回填姓名」。
+        gender: true,
+        nation: true,
+        idCard: true,
+        idCardAddress: true,
+        idCardExpire: true,
+        idCardLongTerm: true,
+        idCardFront: true,
+        idCardBack: true,
         vipLevel: true,
         locale: true,
         role: true,
@@ -288,6 +348,13 @@ export class AuthService {
         agentId: true,
         regionPath: true,
         status: true,
+        // —— 注册管线：登录 / 注册 / 刷新响应必须带回会员状态，前端据此刷新权限与引导 ——
+        memberState: true,
+        memberStateUpdatedAt: true,
+        stateVersion: true,
+        registrationRole: true,
+        identityMaterialVerified: true,
+        identityMaterialCheckStatus: true,
         // 账户详情页审计/资产字段
         lastLoginAt: true,
         points: true,
@@ -478,6 +545,12 @@ export class AuthService {
       regionPath: user.regionPath ?? null,
       scope,
       permissions,
+      // —— 注册管线：权限摘要同步回带会员状态与身份材料状态，避免前端只拿到 role/scope ——
+      memberState: user.memberState ?? 0,
+      memberStateUpdatedAt: user.memberStateUpdatedAt ?? null,
+      stateVersion: user.stateVersion ?? 0,
+      registrationRole: user.registrationRole ?? null,
+      identityMaterialVerified: user.identityMaterialVerified ?? false,
       // P1：组织成员关系清单（供前端 accessControlProvider 判断「是否在某组织内」及写操作门控）
       staff: (user.staff ?? []).map((s) => ({
         sid: s.sid,
@@ -498,6 +571,15 @@ export class AuthService {
     avatar: true,
     realName: true,
     bio: true,
+    // 「账户详情」编辑态：保存后 store 快照也必须带上这些字段，否则回显会短暂丢失刚保存的值。
+    gender: true,
+    contactAddress: true,
+    nation: true,
+    idCardBirthDate: true,
+    idCardAddress: true,
+    // 「主体资质材料」与「身份认证资料」同表字段：登录态 / getMe 一并带回，供业务申请表单自动回填
+    idCardExpire: true,
+    idCardLongTerm: true,
     email: true,
     wxOpenid: true,
     idCard: true,
@@ -517,6 +599,14 @@ export class AuthService {
     agentId: true,
     regionPath: true,
     status: true,
+    // —— 注册管线：账户详情展示会员状态与身份材料校验状态 ——
+    memberState: true,
+    memberStateUpdatedAt: true,
+    stateVersion: true,
+    registrationRole: true,
+    identityMaterialVerified: true,
+    identityMaterialCheckStatus: true,
+    identityMaterialCheckMessage: true,
     // 账户详情页审计/资产字段（createdAt 缺失会让「注册/入驻时间」显示 —）
     createdAt: true,
     lastLoginAt: true,
@@ -632,6 +722,17 @@ export class AuthService {
       idCard?: string;
       idCardFront?: string;
       idCardBack?: string;
+      // 「完善个人资料」↔「账户详情」一致性：账户详情页同样是这三个字段的写入入口
+      gender?: string;
+      regionId?: string;
+      contactAddress?: string;
+      // 账户详情「身份认证资料」OCR 结构化字段（民族 / 出生日期 / 住址）
+      nation?: string;
+      idCardBirthDate?: string;
+      idCardAddress?: string;
+      // 「身份认证资料」有效期至 / 长期有效（与业务申请表单「主体资质材料」同表字段）
+      idCardExpire?: string;
+      idCardLongTerm?: boolean;
     },
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
@@ -658,6 +759,20 @@ export class AuthService {
 
     // 实名认证：提交证件号即进入待审（PENDING），认证时间清空，等待管理员裁定
     const identityPending = dto.idCard !== undefined && dto.idCard !== user.idCard;
+    // 所在地：与 /api/user/profile/complete 同口径，服务端按后台区域管理数据派生
+    // regionPath，绝不接受前端自断言；两页因此能回显同一 id 与完整路径。
+    let regionUpdate: Record<string, unknown> = {};
+    if (dto.regionId !== undefined && dto.regionId.trim() !== '') {
+      const region = await this.prisma.region.findUnique({
+        where: { id: dto.regionId.trim() },
+        select: { id: true, regionPath: true, code: true },
+      });
+      if (!region) throw new BadRequestException('所选所在地不存在，请重新选择');
+      regionUpdate = {
+        region: { connect: { id: region.id } },
+        regionPath: region.regionPath ?? region.code,
+      };
+    }
     const data: Record<string, unknown> = {
       ...(dto.nickname !== undefined ? { nickname: dto.nickname } : {}),
       ...(dto.avatar !== undefined ? { avatar: dto.avatar } : {}),
@@ -666,6 +781,14 @@ export class AuthService {
       ...(dto.bio !== undefined ? { bio: dto.bio } : {}),
       ...(dto.email !== undefined ? { email: dto.email } : {}),
       ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
+      ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
+      ...(dto.contactAddress !== undefined ? { contactAddress: dto.contactAddress } : {}),
+      ...(dto.nation !== undefined ? { nation: dto.nation } : {}),
+      ...(dto.idCardBirthDate !== undefined ? { idCardBirthDate: dto.idCardBirthDate } : {}),
+      ...(dto.idCardAddress !== undefined ? { idCardAddress: dto.idCardAddress } : {}),
+      ...(dto.idCardExpire !== undefined ? { idCardExpire: dto.idCardExpire } : {}),
+      ...(dto.idCardLongTerm !== undefined ? { idCardLongTerm: dto.idCardLongTerm } : {}),
+      ...regionUpdate,
       ...(dto.idCard !== undefined ? { idCard: dto.idCard } : {}),
       ...(dto.idCardFront !== undefined ? { idCardFront: dto.idCardFront } : {}),
       ...(dto.idCardBack !== undefined ? { idCardBack: dto.idCardBack } : {}),
@@ -673,6 +796,22 @@ export class AuthService {
     if (identityPending) {
       data.realNameStatus = 'PENDING';
       data.realNameVerifiedAt = null;
+    }
+    // 账户详情页同样是证件材料的写入入口：换号 / 换图后旧的「材料合法性校验通过」必须失效，
+    // 否则用户可用「先校验通过 → 换成无关图片」继续获得高风险功能准入。
+    // 与 /api/user/profile/complete 同口径，仅值变化才撤销，不改会员状态。
+    const materialChanged =
+      (dto.idCard !== undefined && dto.idCard !== (user.idCard ?? '')) ||
+      (dto.idCardFront !== undefined && dto.idCardFront !== (user.idCardFront ?? '')) ||
+      (dto.idCardBack !== undefined && dto.idCardBack !== (user.idCardBack ?? '')) ||
+      // 有效期 / 长期有效属于国徽面材料信息，变更后旧的 VERIFIED 结论同样必须失效
+      (dto.idCardExpire !== undefined && dto.idCardExpire !== (user.idCardExpire ?? '')) ||
+      (dto.idCardLongTerm !== undefined && dto.idCardLongTerm !== (user.idCardLongTerm ?? false));
+    if (materialChanged) {
+      data.identityMaterialVerified = false;
+      data.identityMaterialVerifiedAt = null;
+      data.identityMaterialCheckStatus = 'NONE';
+      data.identityMaterialCheckMessage = null;
     }
 
     const updated = await this.prisma.user.update({
@@ -707,7 +846,12 @@ export class AuthService {
     // 注册产生的新用户 status 默认 ACTIVE，不受此影响。
     const acct = await this.prisma.user.findUnique({ where: { id: userId }, select: { status: true } });
     if (acct?.status === 'DISABLED') {
-      throw new UnauthorizedException('账户已被停用');
+      // ⚠️ 错误码必须与「账号密码错误」区分（ACCOUNT_DISABLED）：两者同为 401，
+      //    前端若只按状态码映射就会把「账户被停用」误报成「密码错误」，用户无从自救。
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_DISABLED',
+        message: '账户已被停用，请联系客服或管理员恢复',
+      });
     }
     // P1：组织内员工上下文快照（随 JWT 携带，供下游服务 / 前端读取；
     // 但真正的鉴权仍以 jwt.strategy 每次请求重算的 req.user.staff 为准）。

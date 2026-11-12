@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
+import { PolicyModule } from './policy/policy.module';
 import { AuthModule } from './auth/auth.module';
 import { AdminModule } from './admin/admin.module';
 import { RegionModule } from './region/region.module';
@@ -34,6 +35,8 @@ import { AppService } from './app.service';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    // @Global：统一权限策略层（APP_GUARD + 会员状态流转入口），必须先于业务模块加载
+    PolicyModule,
     AuthModule,
     AdminModule,
     RegionModule,
