@@ -11,12 +11,14 @@ import {
   type FeatureRule,
 } from './member-state.constants';
 
-/** 策略判定所需的最小用户画像（三维：角色 / 会员状态 / 身份材料状态） */
+/** 策略判定所需的最小用户画像（三维：角色 / 会员状态 / 身份材料状态 + 一维动态授权） */
 export interface PolicySubject {
   id: string;
   role: Role;
   memberState: number;
   identityMaterialVerified: boolean;
+  /** 当前用户有效的动态授权 featureKey 集合（来自 UserFeatureGrant，已过滤状态/有效期/辖区） */
+  grants?: string[];
 }
 
 export interface PolicyDecision {
@@ -68,8 +70,12 @@ export class AccessPolicyService {
       };
     }
 
-    // ② 角色维度
-    if (rule.roles && rule.roles.length > 0 && !rule.roles.includes(subject.role)) {
+    // ② 角色维度（叠加动态授权）：静态角色放行 → 直接过；
+    //    静态角色拒绝但存在该能力的有效授权（grantable）→ 放行；否则拒绝。
+    //    🔴 授权只覆盖角色维，不削弱①会员状态与③身份材料硬前置。
+    const roleAllowed = !rule.roles || rule.roles.length === 0 || rule.roles.includes(subject.role);
+    const granted = !!rule.grantable && !!subject.grants?.includes(rule.key);
+    if (!roleAllowed && !granted) {
       return {
         allowed: false,
         code: 'FEATURE_ROLE_FORBIDDEN',

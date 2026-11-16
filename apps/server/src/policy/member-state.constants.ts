@@ -53,6 +53,12 @@ export interface FeatureRule {
   pattern: RegExp;
   /** 允许的角色；缺省表示所有已转正会员 */
   roles?: Role[];
+  /**
+   * 是否可由 UserFeatureGrant 动态解锁（业务审批通过后的经营许可）。
+   * 🔴 仅覆盖「角色维度」的放行，不削弱会员状态与身份材料硬前置；
+   *    仅标记经营类能力，资金类（WITHDRAW）永不标记。
+   */
+  grantable?: boolean;
 }
 
 /**
@@ -96,6 +102,7 @@ export const FEATURE_CATALOG: FeatureRule[] = [
     key: 'PROVIDER_LISTING', label: '上架付费供给', paid: true, highRisk: true,
     methods: ['POST'], pattern: /^\/api\/templates(?:\/|$)/,
     roles: ['SERVICE_PROVIDER', 'ADMIN'],
+    grantable: true, // 业务审批通过后，AGENT 可获上架能力（身份材料硬前置仍在）
   },
   {
     // web 端 /api/publish/:projectId 与运营端服务商视角的两个 publish 同源（PublishService），
@@ -103,6 +110,7 @@ export const FEATURE_CATALOG: FeatureRule[] = [
     key: 'PUBLISH', label: '对外发布', paid: true, highRisk: true,
     methods: ['POST'],
     pattern: /^\/api\/(?:publish|provider\/(?:works|services)\/[^/]+\/publish)(?:\/|$)/,
+    grantable: true,
   },
   {
     // /api/provider/withdrawals 与 /api/wallet/withdraw 是并列的两个服务商提现入口（资金语义一致）
@@ -116,10 +124,12 @@ export const FEATURE_CATALOG: FeatureRule[] = [
     methods: ['POST'],
     pattern: /^\/api\/(?:agent|provider)\/team\/join-applications\/[^/]+\/accept(?:\/|$)/,
     roles: ['SERVICE_PROVIDER', 'AGENT', 'ADMIN'],
+    grantable: true,
   },
   {
     key: 'PAID_ASSET', label: '付费素材分享', paid: true, highRisk: false,
     methods: ['POST'], pattern: /^\/api\/assets\/[^/]+\/share(?:\/|$)/,
+    grantable: true,
   },
 ];
 

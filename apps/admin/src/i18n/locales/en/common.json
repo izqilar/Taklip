@@ -34,7 +34,8 @@
       "yes": "Yes",
       "no": "No"
     },
-    "delete": "Delete"
+    "delete": "Delete",
+    "longTerm": "Long term"
   },
   "view": {
     "console": "Console",
@@ -365,7 +366,8 @@
       "pendingWithdrawals": "Pending Withdrawals",
       "platformShare": "Platform Commission",
       "agentShare": "Agent Share",
-      "providerShare": "Provider Net"
+      "providerShare": "Provider Net",
+      "licNo": "No."
     },
     "field": {
       "initPassword": "Initial password",
@@ -414,7 +416,20 @@
       "minWithdraw": "Minimum Withdrawal (CNY)",
       "sampleAmount": "Sample Order Amount (CNY)",
       "lastUpdated": "Last Updated",
-      "operator": "Operator"
+      "operator": "Operator",
+      "certName": "Qualification name",
+      "certNo": "Certificate no.",
+      "certType": "Type",
+      "issuer": "Issuing authority",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "auditStatus": "Review status",
+      "description": "Description",
+      "attachments": "Attachments",
+      "businessName": "Business name",
+      "businessTypes": "Business types",
+      "scope": "Scope",
+      "validUntil": "Valid until"
     },
     "btn": {
       "editUser": "Edit user",
@@ -445,7 +460,9 @@
       "activateUser": "Activate & Restore",
       "purgeUser": "Purge Permanently",
       "addCategoryRate": "+ Add Category Rate",
-      "newApply": "＋ New Application"
+      "newApply": "＋ New Application",
+      "newCert": "＋ New qualification",
+      "submitReview": "Submit for review"
     },
     "tag": {
       "enabled": "Enabled",
@@ -453,7 +470,8 @@
       "provider": "Provider",
       "delete": "Delete",
       "apply": "Application",
-      "contract": "Agreement"
+      "contract": "Agreement",
+      "cert": "Certificate"
     },
     "ph": {
       "recruitName": "e.g. XX Culture Media Co., Ltd.",
@@ -546,7 +564,16 @@
       "agentBusinessApplySub": "Qualification change / region adjustment tracking · own scope",
       "agentAgencyContract": "Agency Agreement",
       "agentAgencyContractSub": "Regional agency agreement with the platform · negotiation / signing / effective · own scope",
-      "identityMaterial": "Identity Material"
+      "identityMaterial": "Identity Material",
+      "agentQualProfileV2Sub": "Multi-type legally valid qualifications · masked · status management · own scope",
+      "agentBusinessApplyV2Sub": "Apply for a business operating license · 8 service domains · HQ final review · renewable",
+      "agentQualEdit": "Qualification detail",
+      "agentQualNew": "New qualification",
+      "agentQualSub": "Multi-type legally valid qualifications · masked · status management",
+      "bizApplyDetail": "Business application detail",
+      "bizApplyEdit": "Edit business application",
+      "bizApplyNew": "New business application",
+      "bizApplyFormSub": "Apply for a business operating license · HQ single-level final review · renewable"
     },
     "filter": {
       "status": "Status filter",

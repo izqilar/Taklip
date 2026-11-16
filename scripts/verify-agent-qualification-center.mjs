@@ -16,6 +16,11 @@ const PAGES = [
   ['/agent/role-apply', '资格申请'],
   ['/agent/agency-contract', '代理协议'],
 ];
+// v2 改造新增的独立表单页（与资格申请表单零共用）
+const FORM_PAGES = [
+  ['/agent/qualification-profile/new', '新增主体资质', ['资质名称', '资质类型', '证件编号', '审核状态']],
+  ['/agent/business-apply/new', '新建业务申请', ['业务名称', '业务类型', '作用域', '业务期限', '能力证明', '协议确认']],
+];
 
 const failures = [];
 const consoleErrors = [];
@@ -62,6 +67,20 @@ try {
       console.log('  代理协议页写操作按钮数:', newBtn, newBtn === 0 ? '(只读 OK)' : '(应只读!)');
       if (newBtn > 0) failures.push('agency-contract: unexpected write button');
     }
+  }
+
+  // v2 独立表单页：验证关键字段文案存在、无裸 key、非空白
+  for (const [route, label, fields] of FORM_PAGES) {
+    await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1500);
+    const text = await page.locator('body').innerText();
+    const hasTitle = text.includes(label);
+    const missFields = fields.filter((f) => !text.includes(f));
+    const rawMatch = text.match(RAW_KEY);
+    console.log(`${route} [${label}] title=${hasTitle ? 'OK' : 'MISS'} fields=${missFields.length ? 'MISS:' + missFields.join(',') : 'OK'} rawKey=${rawMatch ? rawMatch[0] : 'none'}`);
+    if (!hasTitle) failures.push(`${route}: missing title ${label}`);
+    if (missFields.length) failures.push(`${route}: missing fields ${missFields.join(',')}`);
+    if (rawMatch) failures.push(`${route}: raw i18n key ${rawMatch[0]}`);
   }
 
   // 过滤无关 console 错误：favicon、以及全局 AI 润色组件对 /api/ai/config|roles 的

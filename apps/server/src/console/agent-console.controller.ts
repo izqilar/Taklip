@@ -1568,4 +1568,94 @@ export class AgentConsoleController {
     }
     return { success, failed };
   }
+
+  /* ══════════════ 主体资质证照（自身域 SELF，ownerId=req.user.id）══════════════ */
+  // 与服务商 ProviderLicense 完全隔离：即便同一人兼具 SP/AGENT 身份，两套证照互不串档。
+  // ADMIN 视察 AGENT 自身域时 ?subject=<被视察 id> 才切 owner，真实 AGENT 恒取本人。
+
+  private agentLicenseOwner(req: ReqUser, subject?: string): string {
+    return subject && req.user.role === 'ADMIN' ? subject : req.user.id;
+  }
+
+  @Get('qualification-licenses')
+  @Roles('AGENT', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async selfLicenses(@Req() req: ReqUser, @Query('subject') subject?: string) {
+    const items = await this.prisma.agentLicense.findMany({
+      where: { ownerId: this.agentLicenseOwner(req, subject) },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { items, total: items.length };
+  }
+
+  @Post('qualification-licenses')
+  @Roles('AGENT', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async createSelfLicense(@Req() req: ReqUser, @Body() body: any, @Query('subject') subject?: string) {
+    const ownerId = this.agentLicenseOwner(req, subject);
+    const name = String(body?.name ?? '').trim();
+    const type = String(body?.type ?? '').trim();
+    const certNo = String(body?.certNo ?? '').trim();
+    const longTerm = !!body?.longTerm;
+    if (!name) throw new BadRequestException('资质名称必填');
+    if (!type) throw new BadRequestException('资质类型必填');
+    if (!certNo) throw new BadRequestException('证件编号必填');
+    if (!longTerm && !body?.validTo) throw new BadRequestException('请填写有效期至，或勾选长期有效');
+    const all = await this.prisma.agentLicense.findMany({ where: { ownerId }, select: { licNo: true } });
+    let max = 1000;
+    for (const l of all) {
+      const n = parseInt((l.licNo || '').replace(/\D/g, ''), 10);
+      if (!isNaN(n) && n > max) max = n;
+    }
+    const row = await this.prisma.agentLicense.create({
+      data: {
+        ownerId,
+        licNo: 'ZZ-' + String(max + 1),
+        name, type, certNo,
+        issuer: body.issuer || null,
+        validFrom: body.validFrom ? new Date(body.validFrom) : null,
+        validTo: longTerm ? null : (body.validTo ? new Date(body.validTo) : null),
+        longTerm,
+        expireRemind: body.expireRemind || null,
+        status: ['待审核', '有效', '已过期', '已驳回'].includes(body.status) ? body.status : '待审核',
+        description: body.description || '',
+        attachments: Array.isArray(body.attachments) ? body.attachments : [],
+      },
+    });
+    await this.audit.log({ actor: req.user, action: 'AGENT_LICENSE_CREATE', targetType: 'AgentLicense', targetId: row.id, after: { name, type } });
+    return row;
+  }
+
+  @Patch('qualification-licenses/:id')
+  @Roles('AGENT', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async updateSelfLicense(@Req() req: ReqUser, @Param('id') id: string, @Body() body: any, @Query('subject') subject?: string) {
+    const cur = await this.prisma.agentLicense.findFirst({ where: { id, ownerId: this.agentLicenseOwner(req, subject) } });
+    if (!cur) throw new NotFoundException('资质项不存在或无权操作');
+    const upd: any = {};
+    if (typeof body?.name === 'string') upd.name = body.name.trim();
+    if (typeof body?.type === 'string') upd.type = body.type;
+    if (typeof body?.certNo === 'string') upd.certNo = body.certNo.trim();
+    if (typeof body?.issuer === 'string') upd.issuer = body.issuer || null;
+    if (body?.validFrom !== undefined) upd.validFrom = body.validFrom ? new Date(body.validFrom) : null;
+    if (typeof body?.longTerm === 'boolean') upd.longTerm = body.longTerm;
+    if (body?.validTo !== undefined) upd.validTo = body.longTerm ? null : (body.validTo ? new Date(body.validTo) : null);
+    if (typeof body?.expireRemind === 'string') upd.expireRemind = body.expireRemind || null;
+    if (typeof body?.status === 'string' && ['待审核', '有效', '已过期', '已驳回'].includes(body.status)) upd.status = body.status;
+    if (typeof body?.description === 'string') upd.description = body.description;
+    if (Array.isArray(body?.attachments)) upd.attachments = body.attachments;
+    await this.audit.log({ actor: req.user, action: 'AGENT_LICENSE_UPDATE', targetType: 'AgentLicense', targetId: id, before: { status: cur.status }, after: upd });
+    return this.prisma.agentLicense.update({ where: { id }, data: upd });
+  }
+
+  @Delete('qualification-licenses/:id')
+  @Roles('AGENT', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async deleteSelfLicense(@Req() req: ReqUser, @Param('id') id: string, @Query('subject') subject?: string) {
+    const cur = await this.prisma.agentLicense.findFirst({ where: { id, ownerId: this.agentLicenseOwner(req, subject) } });
+    if (!cur) throw new NotFoundException('资质项不存在或无权操作');
+    await this.audit.log({ actor: req.user, action: 'AGENT_LICENSE_DELETE', targetType: 'AgentLicense', targetId: id, before: { name: cur.name } });
+    await this.prisma.agentLicense.delete({ where: { id } });
+    return { ok: true };
+  }
 }

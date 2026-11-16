@@ -75,11 +75,24 @@ export class FeaturePolicyGuard implements CanActivate {
     });
     if (!row || row.status === 'DISABLED') return true;
 
+    // 动态授权维：查询该用户当前有效的经营许可（仅 grantable 能力会由 evaluate 采信）。
+    // 有效期、状态在此过滤；辖区覆盖在数据层收敛（grant.scopeRegionPath 由申请审批时锁定）。
+    const now = new Date();
+    const grants = await this.prisma.userFeatureGrant.findMany({
+      where: {
+        userId: row.id,
+        status: 'ACTIVE',
+        OR: [{ validUntil: null }, { validUntil: { gt: now } }],
+      },
+      select: { featureKey: true },
+    });
+
     const subject: PolicySubject = {
       id: row.id,
       role: row.role,
       memberState: row.memberState,
       identityMaterialVerified: row.identityMaterialVerified,
+      grants: grants.map((g) => g.featureKey),
     };
     const decision = this.policy.evaluate(subject, rule);
     if (!decision.allowed) {

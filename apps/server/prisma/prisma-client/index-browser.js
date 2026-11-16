@@ -197,6 +197,80 @@ exports.Prisma.UserScalarFieldEnum = {
   identityMaterialCheckMessage: 'identityMaterialCheckMessage'
 };
 
+exports.Prisma.AgentLicenseScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  licNo: 'licNo',
+  name: 'name',
+  type: 'type',
+  certNo: 'certNo',
+  issuer: 'issuer',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  longTerm: 'longTerm',
+  expireRemind: 'expireRemind',
+  status: 'status',
+  description: 'description',
+  attachments: 'attachments',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BusinessApplicationScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  applicantId: 'applicantId',
+  businessName: 'businessName',
+  businessTypes: 'businessTypes',
+  scopeRegionPath: 'scopeRegionPath',
+  scopeTargets: 'scopeTargets',
+  validFrom: 'validFrom',
+  validUntil: 'validUntil',
+  capabilityProof: 'capabilityProof',
+  description: 'description',
+  agreementAccepted: 'agreementAccepted',
+  status: 'status',
+  reason: 'reason',
+  reviewNote: 'reviewNote',
+  reviewedById: 'reviewedById',
+  reviewedAt: 'reviewedAt',
+  stageEnteredAt: 'stageEnteredAt',
+  cycle: 'cycle',
+  settlementStatus: 'settlementStatus',
+  settlementError: 'settlementError',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.BusinessTransitionScalarFieldEnum = {
+  id: 'id',
+  applicationId: 'applicationId',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  action: 'action',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  actorName: 'actorName',
+  reason: 'reason',
+  snapshot: 'snapshot',
+  idempotencyKey: 'idempotencyKey',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.UserFeatureGrantScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  featureKey: 'featureKey',
+  businessTypeCodes: 'businessTypeCodes',
+  sourceApplicationId: 'sourceApplicationId',
+  scopeRegionPath: 'scopeRegionPath',
+  validFrom: 'validFrom',
+  validUntil: 'validUntil',
+  status: 'status',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.IdentityMaterialCheckScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -1213,6 +1287,66 @@ exports.Prisma.FlowOperationalConfigScalarFieldEnum = {
   updatedBy: 'updatedBy'
 };
 
+exports.Prisma.AiProviderConfigScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  vendor: 'vendor',
+  baseUrl: 'baseUrl',
+  apiKey: 'apiKey',
+  model: 'model',
+  isDefault: 'isDefault',
+  extra: 'extra',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AiRenderRoleScalarFieldEnum = {
+  id: 'id',
+  key: 'key',
+  name: 'name',
+  scene: 'scene',
+  persona: 'persona',
+  defaultTone: 'defaultTone',
+  constraints: 'constraints',
+  enabled: 'enabled',
+  priority: 'priority',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ProfileTagScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  dimension: 'dimension',
+  level: 'level',
+  parentCode: 'parentCode',
+  labels: 'labels',
+  definition: 'definition',
+  positives: 'positives',
+  negatives: 'negatives',
+  sourceType: 'sourceType',
+  sensitivity: 'sensitivity',
+  viewScope: 'viewScope',
+  status: 'status',
+  version: 'version',
+  effectiveFrom: 'effectiveFrom',
+  effectiveTo: 'effectiveTo',
+  sortOrder: 'sortOrder',
+  remark: 'remark',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ProfileTagVersionScalarFieldEnum = {
+  id: 'id',
+  tagId: 'tagId',
+  version: 'version',
+  snapshot: 'snapshot',
+  reason: 'reason',
+  operatorId: 'operatorId',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1394,6 +1528,10 @@ exports.FlowSeat = exports.$Enums.FlowSeat = {
 exports.Prisma.ModelName = {
   Region: 'Region',
   User: 'User',
+  AgentLicense: 'AgentLicense',
+  BusinessApplication: 'BusinessApplication',
+  BusinessTransition: 'BusinessTransition',
+  UserFeatureGrant: 'UserFeatureGrant',
   IdentityMaterialCheck: 'IdentityMaterialCheck',
   Project: 'Project',
   Template: 'Template',
@@ -1459,7 +1597,11 @@ exports.Prisma.ModelName = {
   FlowAttachment: 'FlowAttachment',
   FlowParticipant: 'FlowParticipant',
   FlowSignRecord: 'FlowSignRecord',
-  FlowOperationalConfig: 'FlowOperationalConfig'
+  FlowOperationalConfig: 'FlowOperationalConfig',
+  AiProviderConfig: 'AiProviderConfig',
+  AiRenderRole: 'AiRenderRole',
+  ProfileTag: 'ProfileTag',
+  ProfileTagVersion: 'ProfileTagVersion'
 };
 
 /**

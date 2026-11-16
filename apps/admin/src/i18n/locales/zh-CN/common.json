@@ -34,7 +34,8 @@
       "yes": "是",
       "no": "否"
     },
-    "delete": "删除"
+    "delete": "删除",
+    "longTerm": "长期有效"
   },
   "view": {
     "console": "总台",
@@ -365,7 +366,8 @@
       "pendingWithdrawals": "待处理提现",
       "platformShare": "平台抽成",
       "agentShare": "代理商分账",
-      "providerShare": "服务商实收"
+      "providerShare": "服务商实收",
+      "licNo": "编号"
     },
     "field": {
       "initPassword": "初始密码",
@@ -414,7 +416,20 @@
       "minWithdraw": "最低提现门槛（元）",
       "sampleAmount": "样本订单金额（元）",
       "lastUpdated": "最近更新",
-      "operator": "操作人"
+      "operator": "操作人",
+      "certName": "资质名称",
+      "certNo": "证件编号",
+      "certType": "资质类型",
+      "issuer": "发证机关",
+      "validFrom": "有效期自",
+      "validTo": "有效期至",
+      "auditStatus": "审核状态",
+      "description": "资质说明",
+      "attachments": "资质附件",
+      "businessName": "业务名称",
+      "businessTypes": "业务类型",
+      "scope": "作用域",
+      "validUntil": "有效期至"
     },
     "btn": {
       "editUser": "编辑用户",
@@ -445,7 +460,9 @@
       "activateUser": "激活恢复",
       "purgeUser": "彻底删除",
       "addCategoryRate": "＋ 新增类目费率",
-      "newApply": "＋ 新建申请"
+      "newApply": "＋ 新建申请",
+      "newCert": "＋ 新增资质",
+      "submitReview": "提交终审"
     },
     "tag": {
       "enabled": "启用",
@@ -453,7 +470,8 @@
       "provider": "服务",
       "delete": "删除",
       "apply": "申请",
-      "contract": "协议"
+      "contract": "协议",
+      "cert": "资质"
     },
     "ph": {
       "recruitName": "如：某某文化传媒有限公司",
@@ -546,7 +564,16 @@
       "agentBusinessApplySub": "代理主体资质变更 / 辖区调整申请跟踪 · 自身作用域",
       "agentAgencyContract": "代理协议",
       "agentAgencyContractSub": "与平台签署的区域代理协议 · 协商 / 签署 / 生效全流程 · 自身作用域",
-      "identityMaterial": "身份认证资料"
+      "identityMaterial": "身份认证资料",
+      "agentQualProfileV2Sub": "多类具法律效力主体资质维护 · 脱敏展示 · 状态管理 · 自身作用域",
+      "agentBusinessApplyV2Sub": "申请开展服务业务的经营许可 · 八大服务域 · 总台终审 · 授权到期可续期",
+      "agentQualEdit": "主体资质详情",
+      "agentQualNew": "新增主体资质",
+      "agentQualSub": "多类具法律效力资质维护 · 脱敏展示 · 状态管理",
+      "bizApplyDetail": "业务申请详情",
+      "bizApplyEdit": "编辑业务申请",
+      "bizApplyNew": "新建业务申请",
+      "bizApplyFormSub": "申请开展服务业务的经营许可 · 总台单级终审 · 授权到期可续期"
     },
     "filter": {
       "status": "状态筛选",

@@ -27,6 +27,8 @@ import { SocialActivityModule } from './social-activity/social-activity.module';
 import { WechatMpModule } from './wechat-mp/wechat-mp.module';
 import { RecycleModule } from './recycle/recycle.module';
 import { FlowModule } from './flow/flow.module';
+import { AiModule } from './ai/ai.module';
+import { BusinessModule } from './business/business.module';
 import { HealthController } from './health/health.controller';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -62,6 +64,8 @@ import { AppService } from './app.service';
     WechatMpModule,
     RecycleModule,
     FlowModule,
+    AiModule,
+    BusinessModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

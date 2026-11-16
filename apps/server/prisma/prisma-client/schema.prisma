@@ -215,7 +215,125 @@ model User {
   coupons          UserCoupon[]               @relation("UserCouponUser")
   joinApplications TeamJoinApplication[]      @relation("JoinApplicationUser")
 
+  // —— 代理商「资质中心」自身域（SELF）—— 2026-11-17 独立化改造 ——
+  // 主体资质证照（ownerId 恒 = AGENT 本人 id，与 ProviderLicense 完全隔离）
+  agentLicenses        AgentLicense[]        @relation("AgentLicenseOwner")
+  // 业务申请（applicantId=申请人 AGENT / reviewedById=总台终审人）
+  businessApplications BusinessApplication[] @relation("BusinessApplicant")
+  businessReviews      BusinessApplication[] @relation("BusinessReviewer")
+  // 动态能力授权（审批通过后写入，FeaturePolicyGuard 四维判定读取）
+  featureGrants        UserFeatureGrant[]    @relation("UserFeatureGrantOwner")
+
   @@index([suspendedAt])
+}
+
+/// 代理商主体资质证照（自身域 SELF，ownerId 恒 = AGENT 本人 userId）。
+/// 与服务商 ProviderLicense 完全隔离：即便同一人兼具 SP/AGENT 身份，两套证照互不串档。
+/// 承载多类具有法律效力的主体资质（营业执照/经营许可/行业资质等）+ 审核状态管理。
+model AgentLicense {
+  id           String    @id @default(cuid())
+  ownerId      String    @map("owner_id")
+  licNo        String    @map("lic_no") // ZZ-XXXX（本代理商内自增，非全局唯一）
+  name         String // 资质名称*
+  type         String // 资质类型*（营业执照/经营许可证/行业资质/认证证书/其他）
+  certNo       String    @map("cert_no") // 证件编号*
+  issuer       String?   @map("issuer") // 发证机关
+  validFrom    DateTime? @map("valid_from")
+  validTo      DateTime? @map("valid_to")
+  longTerm     Boolean   @default(false) @map("long_term")
+  expireRemind String?   @map("expire_remind")
+  status       String    @default("待审核") // 待审核 | 有效 | 已过期 | 已驳回
+  description  String?
+  attachments  Json? // [{ name, url }]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  owner User @relation("AgentLicenseOwner", fields: [ownerId], references: [id])
+
+  @@index([ownerId])
+  @@index([ownerId, status])
+}
+
+/// 业务申请（代理商申请开展某类服务业务的经营许可）。
+/// 🔴 与 QualificationApplication（身份关系变更）完全独立：不同表、不同编号、不同管线、不同审批角色。
+model BusinessApplication {
+  id                String    @id @default(cuid())
+  code              String?   @unique // BA-YYMMDD-XXXX 展示号（唯一键，防重）
+  applicantId       String    @map("applicant_id") // 申请人 = AGENT 本人（SELF）
+  businessName      String    @map("business_name") // 业务名称
+  businessTypes     Json      @map("business_types") // 二级服务项编码数组 [{domain,code,label}]
+  scopeRegionPath   String?   @map("scope_region_path") // 收缩后的辖区（必须 = 自身 regionPath 或其子前缀）
+  scopeTargets      Json      @map("scope_targets") // ["SELF","SUB_PROVIDER","REGION_USER"]
+  validFrom         DateTime? @map("valid_from")
+  validUntil        DateTime? @map("valid_until") // null = 长期
+  capabilityProof   Json?     @map("capability_proof") // 能力证明附件 [{name,url}]
+  description       String? // 业务说明（AI 润色长文本）
+  agreementAccepted Boolean   @default(false) @map("agreement_accepted") // 经营承诺书
+  status            String    @default("DRAFT") @map("status") // DRAFT/PENDING/APPROVED/REJECTED/WITHDRAWN/EXPIRED
+  reason            String? // 提交 / 撤回说明
+  reviewNote        String?   @map("review_note") // 总台终审意见
+  reviewedById      String?   @map("reviewed_by_id") // 终审 ADMIN
+  reviewedAt        DateTime? @map("reviewed_at")
+  stageEnteredAt    DateTime? @map("stage_entered_at") // 进入当前状态时间（到期扫描用）
+  cycle             Int       @default(1) // 重提轮次（幂等键 `${action}:${id}:c${cycle}`）
+  settlementStatus  String    @default("NONE") @map("settlement_status") // 授权落地 NONE/PENDING/DONE/FAILED
+  settlementError   String?   @map("settlement_error")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  applicant   User                 @relation("BusinessApplicant", fields: [applicantId], references: [id])
+  reviewer    User?                @relation("BusinessReviewer", fields: [reviewedById], references: [id])
+  transitions BusinessTransition[]
+
+  @@index([applicantId])
+  @@index([status])
+  @@index([status, validUntil])
+  @@index([applicantId, status])
+}
+
+/// 业务申请状态流转记录（每次写 status 必须同事务落一条，与 QualificationTransition 同构但表独立）。
+model BusinessTransition {
+  id             String   @id @default(cuid())
+  applicationId  String   @map("application_id")
+  fromStatus     String   @map("from_status")
+  toStatus       String   @map("to_status")
+  action         String
+  actorId        String   @map("actor_id")
+  actorRole      String   @map("actor_role")
+  actorName      String?  @map("actor_name")
+  reason         String?
+  snapshot       Json?
+  idempotencyKey String?  @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  application BusinessApplication @relation(fields: [applicationId], references: [id])
+
+  @@unique([applicationId, idempotencyKey])
+  @@index([applicationId, createdAt])
+  @@index([action])
+  @@index([actorId])
+}
+
+/// 动态能力授权（审批通过后写入，FeaturePolicyGuard 四维判定读取）。
+/// @@unique([userId, featureKey])：同一能力一条，续期更新有效期而非新增。
+model UserFeatureGrant {
+  id                  String    @id @default(cuid())
+  userId              String    @map("user_id")
+  featureKey          String    @map("feature_key") // FEATURE_CATALOG 稳定 key（PROVIDER_LISTING 等）
+  businessTypeCodes   Json      @map("business_type_codes") // 授权覆盖的二级服务项编码数组
+  sourceApplicationId String?   @map("source_application_id") // 来源业务申请 id（审计溯源）
+  scopeRegionPath     String?   @map("scope_region_path")
+  validFrom           DateTime? @map("valid_from")
+  validUntil          DateTime? @map("valid_until") // null = 长期
+  status              String    @default("ACTIVE") @map("status") // ACTIVE / EXPIRED / REVOKED
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  user User @relation("UserFeatureGrantOwner", fields: [userId], references: [id])
+
+  @@unique([userId, featureKey])
+  @@index([userId, status])
+  @@index([status, validUntil])
 }
 
 /// 身份证材料合法性校验记录（OCR 审计；只存判定结果与可识别字段，不宣称实名认证）
@@ -1967,4 +2085,92 @@ model FlowOperationalConfig {
   updatedBy            String?  @map("updated_by")
 
   @@map("flow_operational_config")
+}
+
+/// AI 模型接入配置（「平台设置 · AI接入」详情页「模型接入」页签）。
+/// 统一以 OpenAI 兼容 /v1/chat/completions 为内部标准；各厂商仅差异 baseUrl/鉴权/模型名。
+/// apiKey 落库加密由 service 层处理，查询一律脱敏返回。
+model AiProviderConfig {
+  id        String   @id @default(cuid())
+  name      String   @map("name") // 展示名，如「生产-OpenAI」
+  vendor    String   @map("vendor") // openai|google|claude|ollama|ccswitch|custom
+  baseUrl   String   @map("base_url") // OpenAI 兼容 /v1 基址
+  apiKey    String?  @map("api_key") // ollama 可空；落库加密
+  model     String   @map("model") // 模型名，如 gpt-4o-mini / qwen2.5:7b
+  isDefault Boolean  @default(false) @map("is_default") // 全局至多一个默认 provider
+  /// 厂商扩展：temperature、org、extraHeaders 等（运行时合并进请求体/头）
+  extra     Json?    @map("extra")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([vendor])
+  @@map("ai_provider_config")
+}
+
+/// AI 渲染角色（「平台设置 · AI接入」详情页「渲染角色设置」页签 · 智能体角色设计）。
+/// 按调用场景（scene/key）绑定人设与约束，文本模块命中后叠加到系统提示，约束润色风格与边界。
+model AiRenderRole {
+  id          String   @id @default(cuid())
+  key         String   @unique @map("key") // 场景/角色键，如 apply_reason（与 AiSceneKey 一致）
+  name        String   @map("name") // 展示名，如「申请文书润色师」
+  scene       String   @map("scene") // 适用场景分类键（与调用场景键一致）
+  /// 系统人设提示词（智能体角色设计核心）
+  persona     String   @map("persona")
+  defaultTone String   @default("formal") @map("default_tone") // formal|concise|warm|polite
+  /// 配置约束说明（如「不得杜撰资质事实」），拼接进系统提示约束段
+  constraints String?  @map("constraints")
+  enabled     Boolean  @default(true) @map("enabled")
+  priority    Int      @default(0) @map("priority") // 同场景多角色命中时取大者
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([scene])
+  @@index([enabled])
+  @@map("ai_render_role")
+}
+
+/// 用户画像标签字典（总台唯一真源）：四视角只读消费，ADMIN 维护。
+/// code 为稳定标识（生成后不可变）；改名 = 新建 + 旧停用 + 映射，历史数据绑定采集时版本。
+/// level: L1(维度) | L2(标签) | L3(可选值)；L3 通过 parentCode 归属 L2。
+model ProfileTag {
+  id            String    @id @default(cuid())
+  code          String    @unique // 稳定标识，如 personalStrength.copywriting
+  dimension     String // L1 维度标识；L1 自身与 dimension 相同
+  level         String    @default("L2") @map("level") // L1 | L2 | L3
+  parentCode    String?   @map("parent_code") // L3 归属的 L2 code
+  labels        Json // 6 语显示名 {zh-CN,en,kk-CN,ky-CN,ug,uz-CN}
+  definition    String? // 口径三要素：适用对象｜判定条件｜排除条件
+  positives     Json? // 正例数组
+  negatives     Json? // 反例数组
+  sourceType    String    @default("SELF") @map("source_type") // SELF|INFERRED|REVIEW|FACT
+  sensitivity   String    @default("BUSINESS") @map("sensitivity") // NORMAL|BUSINESS|SENSITIVE
+  viewScope     Json      @map("view_scope") // 适用视角 ["U","S","A","M"]
+  status        String    @default("DRAFT") @map("status") // DRAFT|ACTIVE|DISABLED
+  version       Int       @default(1) @map("version") // 口径版本号
+  effectiveFrom DateTime? @map("effective_from") // 生效时间
+  effectiveTo   DateTime? @map("effective_to") // 失效时间
+  sortOrder     Int       @default(0) @map("sort_order") // 同维度内展示顺序
+  remark        String? // 最近一次变更原因
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([dimension, level])
+  @@index([status])
+  @@index([parentCode])
+  @@map("profile_tag")
+}
+
+/// 画像标签口径版本快照：口径修订即升版并留档，历史勾选绑定采集时版本解释。
+model ProfileTagVersion {
+  id         String   @id @default(cuid())
+  tagId      String   @map("tag_id") // 指向 ProfileTag.id
+  version    Int // 版本号
+  snapshot   Json // 该版本完整字段快照
+  reason     String? // 变更原因（必填于业务层）
+  operatorId String?  @map("operator_id") // 操作人 user id
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([tagId, version])
+  @@index([tagId])
+  @@map("profile_tag_version")
 }

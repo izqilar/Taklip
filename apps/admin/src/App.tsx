@@ -103,6 +103,9 @@ const AgentQualificationProfile = lazy(() => import('./pages/agentQualificationC
 const AgentBusinessApply = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentBusinessApply })));
 const AgentRoleApply = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentRoleApply })));
 const AgentAgencyContract = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentAgencyContract })));
+// 代理商资质中心 · 独立表单页（主体资质证照 / 业务申请）
+const AgentQualificationDetail = lazy(() => import('./pages/agent/AgentQualificationDetail').then((m) => ({ default: m.AgentQualificationDetail })));
+const AgentBusinessApplyForm = lazy(() => import('./pages/agent/AgentBusinessApplyForm').then((m) => ({ default: m.AgentBusinessApplyForm })));
 const AgentInvest = lazy(() => import('./pages/agentInvest').then((m) => ({ default: m.AgentInvest })));
 const AgentPool = lazy(() => import('./pages/agentPool').then((m) => ({ default: m.AgentPool })));
 const SPStudio = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.SPStudio })));
@@ -445,7 +448,11 @@ export const App = () => (
                 <Route path="/agent/contract" element={<AgentContracts />} />
                 {/* 资质中心（代理商自身域 SELF） */}
                 <Route path="/agent/qualification-profile" element={<AgentQualificationProfile />} />
+                <Route path="/agent/qualification-profile/new" element={<AgentQualificationDetail />} />
+                <Route path="/agent/qualification-profile/:id" element={<AgentQualificationDetail />} />
                 <Route path="/agent/business-apply" element={<AgentBusinessApply />} />
+                <Route path="/agent/business-apply/new" element={<AgentBusinessApplyForm />} />
+                <Route path="/agent/business-apply/:id" element={<AgentBusinessApplyForm />} />
                 <Route path="/agent/role-apply" element={<AgentRoleApply />} />
                 <Route path="/agent/agency-contract" element={<AgentAgencyContract />} />
                 {/* 辖区运营：意见反馈（复用辖区工单）/ 通知公告（复用收件箱） */}
