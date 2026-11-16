@@ -173,11 +173,14 @@
       "changeRegion": "رايوننى ئۆزگەرت",
       "disable": "Disable",
       "andPublish": "& publish",
-      "approvePublish": "Approve & publish"
+      "approvePublish": "Approve & publish",
+      "newApply": "＋ 新建申请"
     },
     "tag": {
       "enabled": "قوزغىتىلدى",
-      "agent": "ۋاكالەتچى"
+      "agent": "ۋاكالەتچى",
+      "apply": "申请",
+      "contract": "协议"
     },
     "ph": {
       "searchBuyerTemplate": "سېتىۋالغۇچى/قېلىپ ئىزدە",
@@ -223,7 +226,16 @@
       "pendingWithdraw": "Pending withdrawals",
       "coupons": "Coupons & benefits",
       "myMessages": "My messages",
-      "publishManage": "Publish management"
+      "publishManage": "Publish management",
+      "agentQualificationProfile": "主体资质",
+      "agentQualificationProfileSub": "代理商主体身份材料与证照 · 脱敏展示 · 审计留痕",
+      "agentRoleApply": "资格申请",
+      "agentRoleApplySub": "代理商主体身份关系与层级变更申请 · 加入上级团队或辖区调整 · 自身作用域",
+      "agentBusinessApply": "业务申请",
+      "agentBusinessApplySub": "代理主体资质变更 / 辖区调整申请跟踪 · 自身作用域",
+      "agentAgencyContract": "代理协议",
+      "agentAgencyContractSub": "与平台签署的区域代理协议 · 协商 / 签署 / 生效全流程 · 自身作用域",
+      "identityMaterial": "身份认证资料"
     },
     "filter": {
       "status": "ھالەت سۈزگۈچ",
@@ -279,7 +291,10 @@
       "msgSubmitted": "Message submitted",
       "fbSubmitted": "Feedback submitted",
       "regionTreeFailed": "Failed to load region tree",
-      "reviewFailed": "Review failed"
+      "reviewFailed": "Review failed",
+      "certUploaded": "证件影像已选择，保存后生效",
+      "certUploadFail": "证件影像上传失败",
+      "saveFail": "保存失败，请重试"
     },
     "chart": {
       "regionGmv": "رايون ئومۇمىي ئېقىمى",
@@ -334,7 +349,8 @@
       "console": "Console"
     },
     "empty": {
-      "noPendingNotice": "No pending authority notices"
+      "noPendingNotice": "No pending authority notices",
+      "noProfile": "暂无主体资质资料"
     },
     "desc": {
       "agentFb": "As an agent, your feedback belongs to this region; you may negotiate or escalate to the console.",
@@ -373,6 +389,17 @@
       "footprintsHint": "كۈچكە ئىگە خاتىرىلەر بولسا بەتتە ئۆچۈرۈش چەكلىنىدۇ؛ ئىناۋەتسىز خاتىرىلەر بىللە تازىلىنىدۇ.",
       "cleanableTitle": "بىللە تازىلىنىدىغىنى (ئىناۋەتسىز خاتىرىلەر)",
       "safe": "كەسپىي خاتىرە يوق؛ بەتتە ئۆچۈرۈشكە بولىدۇ"
+    },
+    "chip": {
+      "agentSelf": "代理商 · 自身作用域"
+    },
+    "hint": {
+      "identityMaterial": "脱敏展示 · 提交即触发人工审核"
+    },
+    "tip": {
+      "idCardAudit": "提交后需人工审核，审核期间不可再次修改",
+      "readonlyNoWrite": "只读观测模式下不可编辑",
+      "readonlyObserve": "当前为只读观测模式，编辑与保存已禁用；如需修改请在顶栏「权限模式」切换为超级管理员。"
     }
   },
   "group": {
@@ -484,7 +511,11 @@
       "messages": "كەسپىي ئۇقتۇرۇشلار",
       "team": "گۇرۇپپا باشقۇرۇش",
       "walletOwn": "مېنىڭ خىزانەم",
-      "flow-tickets": "ئېقىم مەركىزى"
+      "flow-tickets": "ئېقىم مەركىزى",
+      "qualificationProfile": "主体资质",
+      "businessApply": "业务申请",
+      "roleApply": "资格申请",
+      "agencyContract": "代理协议"
     },
     "admin": {
       "qualifications": "ئورۇنلىشىش تەستىقى",
@@ -507,6 +538,7 @@
       "fonts": "خەت نۇسخىلىرىنى باشقۇرۇش",
       "audit-logs": "مەشغۇلات خاتىرىسى",
       "redline-words": "چەكلەنگەن سۆزلەر",
+      "profile-tags": "ئىشلەتكۈچى ئارخىپى خەتكۈچلىرى",
       "service-review": "مۇلازىمەتلەرنى تەكشۈرۈش",
       "work-review": "ئەسەرلەرنى تەكشۈرۈش",
       "invest": "مەبلەغدار ئىلتىماسلىرى",
@@ -664,5 +696,42 @@
         "teamJoin": "گۇرۇپپىغا قوشۇلۇش ئىلتىماسى {{code}}"
       }
     }
+  },
+  "team": {
+    "filterConsole": "باشقۇرۇش مەركىزى",
+    "queueLoadFailed": "قوشۇلۇش ئىلتىماسى تىزىمىنى يۈكلەش مەغلۇپ بولدى",
+    "rejectNoteRequired": "رەت قىلىش سەۋەبىنى كىرگۈزۈڭ",
+    "accepted": "قوبۇل قىلىندى، ئەزا خادىم رولى تىزىمىغا قوشۇلدى",
+    "acceptFailed": "قوبۇل قىلىش مەغلۇپ بولدى",
+    "rejected": "رەت قىلىندى، رەت قىلىش تەپسىلاتى ئىلتىماس قىلغۇچىغا ئەۋەتىلدى",
+    "rejectFailed": "رەت قىلىش مەغلۇپ بولدى",
+    "colCode": "ئىلتىماس نومۇرى",
+    "colApplicant": "ئىلتىماس قىلغۇچى",
+    "colPhone": "تېلېفون",
+    "colOrg": "نىشان تەشكىلات",
+    "colLayer": "قاتلام",
+    "colRegion": "رايون",
+    "colCreatedAt": "يوللانغان ۋاقتى",
+    "confirmAccept": "بۇ ئىلتىماسنى قوبۇل قىلىشنى جەزملەشتۈرەمسىز؟",
+    "acceptNote": "قوبۇل قىلغاندىن كېيىن بۇ ئىشلەتكۈچى بۇ كوماندىنىڭ ئەزاسى بولىدۇ، سۈكۈتتىكى رولى تۆۋەندىكىچە (خادىم رولى بەتتىن تەڭشەڭ):",
+    "acceptNoteConsole": "قوبۇل قىلىش نىشان تەشكىلات نامىدا بۇ ئىشلەتكۈچىنى ئۇنىڭ كوماندىسىغا قوشىدۇ (سۈكۈتتە ئەڭ تۆۋەن ھوقۇق رولى؛ شۇ تەشكىلاتنىڭ خادىم رولى بەتىدە تەڭشەشكە بولىدۇ).",
+    "defaultRole": "سۈكۈتتىكى رول",
+    "accept": "قوبۇل قىلىش",
+    "reject": "رەت قىلىش",
+    "manageTitle": "كوماندا باشقۇرۇش",
+    "manageSub": "قوشۇلۇش ئىلتىماسى تىزىمى · مەنبەسى: توردىكى كىرىش تونېلى",
+    "manageSubConsole": "پۈتكۈل سۇپىنىڭ قوشۇلۇش ئىلتىماسى نازارەتچىلىكى · كېسىشمە تەشكىلات، تىپى / ھالىتى / كىلىتچە سۆز بويىچە سۈزگىلى بولىدۇ",
+    "manageNotice": "قوشۇلۇش پەقەت كوماندا ئەزالىق مۇناسىۋىتى ئورنىتىدۇ، ئىلتىماس قىلغۇچى يەنىلا ئادەتتىكى ئىشلەتكۈچى؛ سالاھىيەت دەرىجىسىنى ئۆستۈرۈش (تەمىنلىگۈچى / ۋاكالەتچى بولۇش) ئۈچۈن باشقۇرۇش تەرەپ تەستىقلىغان كىرىشنى تاللاڭ.",
+    "consoleNotice": "باشقۇرۇش نازارەتچىلىكى: پۈتكۈل سۇپىدىكى بارلىق تەمىنلىگۈچى / ۋاكالەتچىنىڭ قوشۇلۇش ئىلتىماسىنى كۆرەلەيسىز؛ قوبۇل قىلىش / رەت قىلىش بىۋاسىتە نىشان تەشكىلاتقا تەسىر كۆرسىتىدۇ (باشقۇرۇش دەرىجىسى ئۆستۈرۈلگەن).",
+    "queueTitle": "قوشۇلۇش ئىلتىماسى تىزىمى",
+    "pendingCount": "كۈتۈلمەكتە",
+    "queueUnit": "تۈر",
+    "totalCount": "جەمئىي",
+    "readonlyHint": "پەقەت ئوقۇش (كوماندا باشقۇرۇش ھوقۇقى كېرەك)",
+    "filterAllOrg": "بارلىق تەشكىلات",
+    "filterProvider": "تەمىنلىگۈچى",
+    "filterAgent": "ۋاكالەتچى",
+    "filterAllStatus": "بارلىق ھالەت",
+    "searchPlaceholder": "ئىلتىماس قىلغۇچى / تېلېفون نومۇرىنى ئىزدەش"
   }
 }

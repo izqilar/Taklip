@@ -41,6 +41,9 @@ import {
   AccountBookOutlined, // 结算总览 / 账单明细（账本）
   PictureOutlined, // 模板审核（模板缩略图）
   CustomerServiceOutlined, // 我的客户（客户关系）
+  ThunderboltOutlined, // AI 接入（平台设置 · AI 润色接入）
+  TagsOutlined, // 用户画像标签字典（平台设置 · 画像口径唯一真源）
+  SafetyCertificateOutlined, // 代理商·资格申请（自身域，区别于辖区资质审核的 SafetyOutlined）
 } from '@ant-design/icons';
 import type { LayerKey } from './permGroups';
 
@@ -85,6 +88,7 @@ export type BadgeKey =
   | 'messagePending' // 用户视角·业务消息：本人可见、已发布、未读(无回执)的业务消息数（待处理子集）
   | 'feedbackPending' // 用户视角·我的反馈：本人发起、未关闭的工单数（待回复子集）
   | 'joinPending' // 服务商/代理商·团队管理：本组织收到的「加入团队」在途(PENDING)申请数
+  | 'joinPendingAll' // 总台·团队管理：全平台跨组织「加入团队」在途(PENDING)申请总数（治理监察台角标）
   // ── 代理商视角新增角标语义键（v2 红线闸口 + 辖区治理）──
   | 'onboarding' // 代理商·入驻审批：辖区待初审/复审的入驻申请数
   | 'qualification' // 代理商·资质审核：辖区资质待审数
@@ -329,6 +333,14 @@ export const resources: ResourceProps[] = [
     list: '/regions',
     meta: META('区域管理', 'console', { group: 'system', icon: <EnvironmentOutlined /> }),
   },
+  // ── 团队管理（总台治理视角）：跨组织全量「加入团队」申请监察台 ──
+  // 原置于「工作台设置」独立分组；该分组仅承载此一项、对总台已无意义，
+  // 本轮迁移至「平台设置」分组、置于「角色与权限」之上（与 SP/AGENT 视角的 teamsetting 分组解耦）。
+  {
+    name: 'admin/team',
+    list: '/admin/team',
+    meta: META('团队管理', 'console', { group: 'system', icon: <TeamOutlined />, badgeKey: 'joinPendingAll' }),
+  },
   {
     name: 'admin/roles',
     list: '/admin/roles',
@@ -343,6 +355,18 @@ export const resources: ResourceProps[] = [
     name: 'admin/settings',
     list: '/admin/settings',
     meta: META('系统设置', 'console', { group: 'system', icon: <SettingOutlined /> }),
+  },
+  // ── 用户画像标签字典（平台设置组）：四视角画像口径的唯一真源，ADMIN 维护。
+  //    仅维护字典本身；用户勾选值采集与「用户画像」板块后置（见 docs/用户画像-总台字典与口径先行策略.md）。──
+  {
+    name: 'admin/profile-tags',
+    list: '/admin/profile-tags',
+    meta: META('用户画像标签字典', 'console', { group: 'system', icon: <TagsOutlined /> }),
+  },
+  {
+    name: 'admin/ai-providers',
+    list: '/admin/ai-providers',
+    meta: META('AI接入', 'console', { group: 'system', icon: <ThunderboltOutlined /> }),
   },
   {
     name: 'admin/fonts',
@@ -452,6 +476,30 @@ export const resources: ResourceProps[] = [
     name: 'agent/contract',
     list: '/agent/contract',
     meta: META('合同管理', 'agent', { group: 'providersupervise', icon: <FileProtectOutlined /> }),
+  },
+  // ── 资质中心（代理商自身域 SELF，与「辖区治理」审别人严格分离）──
+  // 对标服务商视角 group='qualification'：主体资质 / 业务申请 / 资格申请 / 代理协议，
+  // 数据恒取登录者本人（req.user.id），不按 regionPath 收敛，ADMIN 视察走 ?subject=。
+  // ⚠️ name 为稳定标识，与「资质审核 agent/qualification」「辖区合同 agent/contract」互不复用。
+  {
+    name: 'agent/qualification-profile',
+    list: '/agent/qualification-profile',
+    meta: META(t('menu.agent.qualificationProfile', '主体资质'), 'agent', { group: 'qualification', icon: <IdcardOutlined /> }),
+  },
+  {
+    name: 'agent/business-apply',
+    list: '/agent/business-apply',
+    meta: META(t('menu.agent.businessApply', '业务申请'), 'agent', { group: 'qualification', icon: <FileDoneOutlined /> }),
+  },
+  {
+    name: 'agent/role-apply',
+    list: '/agent/role-apply',
+    meta: META(t('menu.agent.roleApply', '资格申请'), 'agent', { group: 'qualification', icon: <SafetyCertificateOutlined /> }),
+  },
+  {
+    name: 'agent/agency-contract',
+    list: '/agent/agency-contract',
+    meta: META(t('menu.agent.agencyContract', '代理协议'), 'agent', { group: 'qualification', icon: <FileProtectOutlined /> }),
   },
   // ── 内容审核（v2 红线把关核心，独立成组）──
   {

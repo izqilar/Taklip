@@ -58,6 +58,7 @@ const OrderList = lazy(() => import('./pages/orders').then((m) => ({ default: m.
 const FeedbackList = lazy(() => import('./pages/feedback').then((m) => ({ default: m.FeedbackList })));
 const MessageList = lazy(() => import('./pages/messages').then((m) => ({ default: m.MessageList })));
 const SettingsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.SettingsPage })));
+const AiProvidersPage = lazy(() => import('./pages/ai-providers').then((m) => ({ default: m.AiProvidersPage })));
 const FontAdminList = lazy(() => import('./pages/fonts').then((m) => ({ default: m.FontAdminList })));
 const PlaceholderRegistryAdmin = lazy(() =>
   import('./pages/placeholders').then((m) => ({ default: m.PlaceholderRegistryAdmin })),
@@ -65,6 +66,7 @@ const PlaceholderRegistryAdmin = lazy(() =>
 const TemplateReviewList = lazy(() => import('./pages/templates').then((m) => ({ default: m.TemplateReviewList })));
 const RolesPage = lazy(() => import('./pages/roles').then((m) => ({ default: m.RolesPage })));
 const TeamManagePage = lazy(() => import('./pages/teamManage').then((m) => ({ default: m.TeamManagePage })));
+const AdminTeamManagePage = lazy(() => import('./pages/adminTeamManage').then((m) => ({ default: m.AdminTeamManagePage })));
 const QualificationReviewPage = lazy(() =>
   import('./pages/qualificationReview').then((m) => ({ default: m.QualificationReviewPage })),
 );
@@ -76,6 +78,9 @@ const FlowTicketsPage = lazy(() =>
 );
 const RedlineWordAdmin = lazy(() =>
   import('./pages/redlineWordAdmin').then((m) => ({ default: m.RedlineWordAdmin })),
+);
+const ProfileTagDictAdmin = lazy(() =>
+  import('./pages/profileTagDict').then((m) => ({ default: m.ProfileTagDictAdmin })),
 );
 const ProfilePage = lazy(() => import('./pages/account/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const AgentDashboard = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentDashboard })));
@@ -93,6 +98,11 @@ const AgentComplaints = lazy(() => import('./pages/agentComplaints').then((m) =>
 const AgentQualifications = lazy(() => import('./pages/agentQualifications').then((m) => ({ default: m.AgentQualifications })));
 const AgentWithdrawReview = lazy(() => import('./pages/agentWithdrawReview').then((m) => ({ default: m.AgentWithdrawReview })));
 const AgentContracts = lazy(() => import('./pages/agentContracts').then((m) => ({ default: m.AgentContracts })));
+// ── 代理商「资质中心」（自身域 SELF）：4 页独立组件，与辖区治理页严格分离 ──
+const AgentQualificationProfile = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentQualificationProfile })));
+const AgentBusinessApply = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentBusinessApply })));
+const AgentRoleApply = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentRoleApply })));
+const AgentAgencyContract = lazy(() => import('./pages/agentQualificationCenter').then((m) => ({ default: m.AgentAgencyContract })));
 const AgentInvest = lazy(() => import('./pages/agentInvest').then((m) => ({ default: m.AgentInvest })));
 const AgentPool = lazy(() => import('./pages/agentPool').then((m) => ({ default: m.AgentPool })));
 const SPStudio = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.SPStudio })));
@@ -112,6 +122,8 @@ const UserMessages = lazy(() => import('./pages/userPages').then((m) => ({ defau
 const UserWorks = lazy(() => import('./pages/userPages').then((m) => ({ default: m.UserWorks })));
 const UserComplaintNew = lazy(() => import('./pages/user/UserComplaintNew').then((m) => ({ default: m.UserComplaintNew })));
 const UserApply = lazy(() => import('./pages/user/UserApply').then((m) => ({ default: m.UserApply })));
+/** 业务申请表单：由「资格申请」详情页「新建业务申请」进入（与 web /user/apply-form 同构） */
+const UserApplyForm = lazy(() => import('./pages/user/UserApplyForm').then((m) => ({ default: m.UserApplyForm })));
 const UserComplaintDetail = lazy(() => import('./pages/user/UserComplaintDetail').then((m) => ({ default: m.UserComplaintDetail })));
 const UserNoticeFill = lazy(() => import('./pages/user/UserNoticeFill').then((m) => ({ default: m.UserNoticeFill })));
 // 用户视角 · 请柬事务中心：内嵌 Web 端「请柬批量生成」详情页（iframe 原样挂载，§18）
@@ -166,6 +178,8 @@ const SPClients = lazy(() => import('./pages/providerPages').then((m) => ({ defa
 const SPComplaints = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPComplaints })));
 const SPApply = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPApply })));
 const SpQualificationApply = lazy(() => import('./pages/provider/SpQualificationApply').then((m) => ({ default: m.SpQualificationApply })));
+/** 服务商业务申请表单（独立页，由 /sp/qualification-apply 页头「新建业务申请」进入） */
+const SpApplyForm = lazy(() => import('./pages/provider/SpApplyForm').then((m) => ({ default: m.SpApplyForm })));
 const SPNotices = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPNotices })));
 const SPNoticeDetail = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPNoticeDetail })));
 const SPMessages = lazy(() => import('./pages/providerPages').then((m) => ({ default: m.SPMessages })));
@@ -356,6 +370,8 @@ export const App = () => (
                 <Route path="/admin/feedback" element={<FeedbackList />} />
                 <Route path="/admin/messages" element={<MessageList />} />
                 <Route path="/admin/settings" element={<SettingsPage />} />
+                {/* 平台设置 · AI接入（模型接入 + 渲染角色设置） */}
+                <Route path="/admin/ai-providers" element={<AiProvidersPage />} />
                 {/* 总台：字体管理（CP 目录扫描入库 / 清理失效） */}
                 <Route path="/admin/fonts" element={<FontAdminList />} />
                 {/* 总台：占位符管理（v2 占位符真相源，运营端独占写） */}
@@ -363,12 +379,16 @@ export const App = () => (
                 {/* 总台：模板审核 / 角色与权限（M2 真实化） */}
                 <Route path="/admin/templates" element={<TemplateReviewList />} />
                 <Route path="/admin/roles" element={<RolesPage />} />
+                {/* 总台·团队管理：全平台「加入团队」申请监察台（跨组织治理） */}
+                <Route path="/admin/team" element={<AdminTeamManagePage />} />
                 {/* 入驻审批台：用户资格升级（USER → 服务商 / 代理商）两阶段审核 */}
                 <Route path="/admin/qualifications" element={<QualificationReviewPage />} />
                 <Route path="/admin/qualifications/:id" element={<QualificationDetailPage />} />
                 <Route path="/admin/flow-tickets" element={<FlowTicketsPage />} />
                 {/* 总台：红线词库管理（决策点 8 · DB 可配置 + 总台可维护） */}
                 <Route path="/admin/redline-words" element={<RedlineWordAdmin />} />
+                {/* 总台：用户画像标签字典（平台设置组 · 口径唯一真源 · ADMIN-only） */}
+                <Route path="/admin/profile-tags" element={<ProfileTagDictAdmin />} />
                 {/* 总台治理模块占位（Phase 0）：内容审核 / 招商拓展 / 财务中心 / 合同中枢
                     后续 Phase 1–4 接真实后端端点，复用对应 agent/SP 组件（ALL 作用域）。 */}
                 <Route
@@ -423,6 +443,11 @@ export const App = () => (
                 <Route path="/agent/qualification" element={<ProviderReviewList />} />
                 <Route path="/agent/apply" element={<AgentQualifications />} />
                 <Route path="/agent/contract" element={<AgentContracts />} />
+                {/* 资质中心（代理商自身域 SELF） */}
+                <Route path="/agent/qualification-profile" element={<AgentQualificationProfile />} />
+                <Route path="/agent/business-apply" element={<AgentBusinessApply />} />
+                <Route path="/agent/role-apply" element={<AgentRoleApply />} />
+                <Route path="/agent/agency-contract" element={<AgentAgencyContract />} />
                 {/* 辖区运营：意见反馈（复用辖区工单）/ 通知公告（复用收件箱） */}
                 <Route path="/agent/complaints" element={<AgentComplaints />} />
                 <Route path="/agent/notices" element={<AgentNotices />} />
@@ -510,6 +535,8 @@ export const App = () => (
                 <Route path="/sp/apply/new" element={<SPApplyDetail />} />
                 <Route path="/sp/apply/:id" element={<SPApplyDetail />} />
                 <Route path="/sp/qualification-apply" element={<SpQualificationApply />} />
+                {/* 服务商业务申请表单（详情页「新建业务申请」进入，与 web /user/apply-form 管线同构） */}
+                <Route path="/sp/apply-form" element={<SpApplyForm />} />
                 <Route path="/sp/contract" element={<SPContract />} />
                 <Route path="/sp/contract/:id" element={<SPContractDetail />} />
                 <Route path="/sp/income" element={<SPIncome />} />
@@ -541,8 +568,10 @@ export const App = () => (
                 <Route path="/user/messages" element={<UserMessages />} />
                 <Route path="/user/wallet" element={<UserWallet />} />
                 <Route path="/user/coupons" element={<UserCoupons />} />
-                {/* 入驻申请（JOIN 加入 / SETTLE 入驻双隧道，与 web 端 /user/apply 同构） */}
+                {/* 资格申请详情页（我的身份 + 我的申请，与 web 端 /user/apply 同构） */}
                 <Route path="/user/apply" element={<UserApply />} />
+                {/* 业务申请表单（详情页「新建业务申请」进入，与 web 端 /user/apply-form 同构） */}
+                <Route path="/user/apply-form" element={<UserApplyForm />} />
                 {/* 请柬事务中心：iframe 原样内嵌 Web 端批量请柬生成详情页（§18） */}
                 {/* 请柬事务中心（独立一级分组，路由路径与 web 端逐一对齐） */}
                 <Route path="/user/invitations/fields" element={<UserTemplateFieldDesign />} />

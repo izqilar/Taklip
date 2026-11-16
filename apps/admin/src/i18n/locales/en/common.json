@@ -125,6 +125,7 @@
       "zombie-users": "Zombie Users",
       "audit-logs": "Operation Logs",
       "redline-words": "Redline Words",
+      "profile-tags": "Profile Tag Dictionary",
       "service-review": "Service Review",
       "work-review": "Work Review",
       "invest": "Recruitment Applications",
@@ -159,7 +160,11 @@
       "roles": "Staff Roles",
       "gallery": "My Gallery",
       "walletOwn": "My Wallet",
-      "flow-tickets": "Workflow Center"
+      "flow-tickets": "Workflow Center",
+      "qualificationProfile": "Profile",
+      "businessApply": "Business Applications",
+      "roleApply": "Role Applications",
+      "agencyContract": "Agency Agreement"
     },
     "sp": {
       "center": "Service Center",
@@ -439,13 +444,16 @@
       "deleteUser": "Delete",
       "activateUser": "Activate & Restore",
       "purgeUser": "Purge Permanently",
-      "addCategoryRate": "+ Add Category Rate"
+      "addCategoryRate": "+ Add Category Rate",
+      "newApply": "＋ New Application"
     },
     "tag": {
       "enabled": "Enabled",
       "agent": "Agent",
       "provider": "Provider",
-      "delete": "Delete"
+      "delete": "Delete",
+      "apply": "Application",
+      "contract": "Agreement"
     },
     "ph": {
       "recruitName": "e.g. XX Culture Media Co., Ltd.",
@@ -529,7 +537,16 @@
       "platformFeeRate": "Platform Commission",
       "providerSplitRule": "Provider Share Rules",
       "splitTrial": "Share Calculation",
-      "categoryFeeRate": "Category Rates"
+      "categoryFeeRate": "Category Rates",
+      "agentQualificationProfile": "Qualification Profile",
+      "agentQualificationProfileSub": "Agent entity identity & certificates · masked · audit trail",
+      "agentRoleApply": "Role Applications",
+      "agentRoleApplySub": "Agent identity & hierarchy changes · join parent team or region adjustment · own scope",
+      "agentBusinessApply": "Business Applications",
+      "agentBusinessApplySub": "Qualification change / region adjustment tracking · own scope",
+      "agentAgencyContract": "Agency Agreement",
+      "agentAgencyContractSub": "Regional agency agreement with the platform · negotiation / signing / effective · own scope",
+      "identityMaterial": "Identity Material"
     },
     "filter": {
       "status": "Status filter",
@@ -623,7 +640,10 @@
       "recruitCreated": "Recruitment lead registered",
       "recruitStageUpdated": "Stage updated",
       "deleteOk": "Account deleted",
-      "deleteFailed": "Deletion failed"
+      "deleteFailed": "Deletion failed",
+      "certUploaded": "Certificate image selected; effective after saving",
+      "certUploadFail": "Certificate image upload failed",
+      "saveFail": "Save failed, please retry"
     },
     "chart": {
       "regionGmv": "Region GMV",
@@ -700,7 +720,8 @@
       "noQualification": "No onboarding applications in your region",
       "noWithdraw": "No withdrawals in your region",
       "noRecruit": "No recruitment leads in your region",
-      "noPendingNotice": "No pending authority notices"
+      "noPendingNotice": "No pending authority notices",
+      "noProfile": "No qualification profile yet"
     },
     "desc": {
       "agentContractSub": "Provider contracts in region · read-only (signing/editing done by the provider)",
@@ -955,6 +976,67 @@
       "footprintsHint": "Permanent deletion is blocked while active records exist; invalid records will be purged together.",
       "cleanableTitle": "Will be purged together (invalid records)",
       "safe": "No business records; safe to permanently delete"
+    },
+    "profileTagDict": {
+      "title": "Profile Tag Dictionary",
+      "desc": "Single source of truth for profile dimensions across four views. Disabled tags are kept; definition changes bump version with audit trail.",
+      "loadFail": "Failed to load dictionary",
+      "created": "Tag created",
+      "updated": "Definition updated and version bumped",
+      "saveFail": "Save failed",
+      "toggleFail": "Status change failed",
+      "statusReason": "Admin toggled profile tag",
+      "versionFail": "Failed to load version history",
+      "total": "Total",
+      "items": "items",
+      "allDims": "All dimensions",
+      "add": "Add tag",
+      "level": "Level",
+      "label": "Label (Chinese)",
+      "code": "Stable code",
+      "source": "Source",
+      "sensitivity": "Sensitivity",
+      "version": "Version",
+      "status": "Status",
+      "actions": "Actions",
+      "edit": "Edit definition",
+      "history": "Versions",
+      "disableConfirm": "Disable this tag? Historical selections keep their original version.",
+      "disable": "Disable",
+      "enable": "Enable",
+      "noDefinition": "(no definition)",
+      "views": "Views",
+      "remark": "Remark",
+      "editTitle": "Edit definition",
+      "addTitle": "Add profile tag",
+      "codeRequired": "Enter a stable code",
+      "dimension": "Dimension",
+      "parentCode": "Parent tag (for L3)",
+      "i18nLabels": "Labels in 6 locales (all required)",
+      "definition": "Definition (applies to | criteria | excludes)",
+      "positives": "Positive examples (one per line)",
+      "negatives": "Negative examples (one per line)",
+      "sourceType": "Source type",
+      "sortOrder": "Sort order",
+      "initialStatus": "Initial status",
+      "reason": "Change reason (required, audited)",
+      "reasonRequired": "Enter a change reason",
+      "reasonCol": "Change reason",
+      "operator": "Operator",
+      "time": "Time",
+      "latestSnapshot": "Latest version snapshot",
+      "snapshot": "Snapshot"
+    },
+    "chip": {
+      "agentSelf": "Agent · Own scope"
+    },
+    "hint": {
+      "identityMaterial": "Masked display · submission triggers manual review"
+    },
+    "tip": {
+      "idCardAudit": "Manual review required after submission; locked while pending",
+      "readonlyNoWrite": "Editing disabled in read-only mode",
+      "readonlyObserve": "Read-only mode: editing and saving are disabled. Switch to super admin in \"Permission Mode\" to modify."
     }
   },
   "auth": {
@@ -1114,5 +1196,42 @@
         "teamJoin": "Team join application {{code}}"
       }
     }
+  },
+  "team": {
+    "filterConsole": "Console",
+    "queueLoadFailed": "Failed to load join-application queue",
+    "rejectNoteRequired": "Please enter the rejection reason",
+    "accepted": "Accepted. Member added to the organization's staff roles",
+    "acceptFailed": "Failed to accept",
+    "rejected": "Rejected. Rejection details sent to the applicant",
+    "rejectFailed": "Failed to reject",
+    "colCode": "Application No.",
+    "colApplicant": "Applicant",
+    "colPhone": "Phone",
+    "colOrg": "Target Organization",
+    "colLayer": "Layer",
+    "colRegion": "Region",
+    "colCreatedAt": "Submitted At",
+    "confirmAccept": "Confirm acceptance of this application?",
+    "acceptNote": "After acceptance the user becomes a member of this team. Default role below (adjust in Staff Roles):",
+    "acceptNoteConsole": "Accepting adds this user to the target organization's team on its behalf (minimum-permission role by default; adjustable in that organization's Staff Roles).",
+    "defaultRole": "Default Role",
+    "accept": "Accept",
+    "reject": "Reject",
+    "manageTitle": "Team Management",
+    "manageSub": "Join-application queue · Source: web onboarding join tunnel",
+    "manageSubConsole": "Platform-wide Join-Team application oversight · cross-organization, filter by org type / status / keyword",
+    "manageNotice": "Joining only establishes team membership; the applicant remains a regular user. For qualification upgrade (become Provider/Agent), use Onboarding approved by the Console.",
+    "consoleNotice": "Console oversight: view all Provider/Agent Join-Team applications platform-wide; accept/reject acts directly on the target organization (governance escalation).",
+    "queueTitle": "Join-Application Queue",
+    "pendingCount": "Pending",
+    "queueUnit": "items",
+    "totalCount": "Total",
+    "readonlyHint": "Read-only (requires team management permission)",
+    "filterAllOrg": "All Organizations",
+    "filterProvider": "Provider",
+    "filterAgent": "Agent",
+    "filterAllStatus": "All Statuses",
+    "searchPlaceholder": "Search applicant / phone"
   }
 }

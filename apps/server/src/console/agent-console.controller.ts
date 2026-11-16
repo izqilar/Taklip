@@ -1043,6 +1043,74 @@ export class AgentConsoleController {
     return { items, total, page: p, pageSize: ps };
   }
 
+  /* ══════════════════ 自身域 · 代理协议（AGENCY 合同，SELF 作用域） ══════════════════
+   * 与上面「辖区合同」严格区分：此处查的是**代理商自己**与平台签署的区域代理协议
+   * （ProviderContract.type='AGENCY'、合同号 HT-YYYY-AGxxx、providerId=登录者本人），
+   * 属自身域（SELF），绝不可按 regionPath 前缀过滤——那会把辖区服务商合同混进来。
+   * ADMIN 视察 agent 视角时可用 ?subject=<代理商id> 读取被视察对象自身的代理协议。
+   * 签约 / 编辑属服务商与总台职能，代理商本页只读。
+   */
+
+  /** 解析代理协议自身域目标用户：ADMIN+subject→被视察代理商；否则登录者本人（SELF）。 */
+  private async resolveAgencyContractOwner(req: ReqUser, subject?: string): Promise<string> {
+    if (subject && req.user.role === 'ADMIN') {
+      const agent = await this.prisma.user.findUnique({
+        where: { id: subject },
+        select: { id: true, role: true },
+      });
+      if (!agent || agent.role !== 'AGENT') throw new ForbiddenException('被视察对象不是有效代理商');
+      return agent.id;
+    }
+    // 自身域恒取登录者：ADMIN 无 subject 时取自身（一般无 AGENCY 合同，返回空），
+    // AGENT 自助取自身。不按 regionPath 收敛。
+    return req.user.id;
+  }
+
+  /** 我的代理协议列表（SELF：providerId=本人, type=AGENCY） */
+  @Get('agency-contracts')
+  @Roles('AGENT', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async agencyContracts(
+    @Req() req: ReqUser,
+    @Query('signStage') signStage?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('subject') subject?: string,
+  ) {
+    const ownerId = await this.resolveAgencyContractOwner(req, subject);
+    const where: any = { providerId: ownerId, type: 'AGENCY' };
+    if (signStage) where.signStage = signStage;
+    const p = page ? Number(page) : 1;
+    const ps = Math.min(pageSize ? Number(pageSize) : 20, 100);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.providerContract.findMany({
+        where,
+        skip: (p - 1) * ps,
+        take: ps,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.providerContract.count({ where }),
+    ]);
+    return { items, total, page: p, pageSize: ps };
+  }
+
+  /** 我的代理协议详情（SELF；以 id + providerId + type 三重收敛，杜绝交叉读取） */
+  @Get('agency-contracts/:id')
+  @Roles('AGENT', 'ADMIN')
+  @UseGuards(RolesGuard)
+  async agencyContractDetail(
+    @Req() req: ReqUser,
+    @Param('id') id: string,
+    @Query('subject') subject?: string,
+  ) {
+    const ownerId = await this.resolveAgencyContractOwner(req, subject);
+    const item = await this.prisma.providerContract.findFirst({
+      where: { id, providerId: ownerId, type: 'AGENCY' },
+    });
+    if (!item) throw new NotFoundException('代理协议不存在或无权查看');
+    return item;
+  }
+
   /* ══════════════════ 辖区提现初审（代理一审 → 总台终审） ══════════════════
    * 代理商对辖区服务商提现做「一审」标记（reviewStage），**不触碰资金闸门**（status 仍 pending）；
    * 资金放行（status pending→paid）与驳回退款仅总台 ADMIN 终审执行。辖区按 provider.regionPath 收敛。

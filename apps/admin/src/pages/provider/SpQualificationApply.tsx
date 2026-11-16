@@ -2,13 +2,26 @@
  * 服务商视角 · 资格申请（运营端镜像，挂在「资质中心」分组）
  *
  * 与 web 端 apps/web/src/user/Apply.tsx 及运营端「用户视角」UserApply.tsx **同构**：
- * 字段结构、记录展示、折叠 / 展开交互、状态操作规则三端完全一致。
+ * 页头「新建业务申请」+「我的身份」+「我的申请」，字段结构 / 记录展示 /
+ * 折叠展开交互 / 状态操作规则三端完全一致。
  *
- * 业务规则（产品裁定，补充于本轮）：
- *  - 服务商「新建申请」只暴露两个选项，且都落在 AGENT 层：
+ * 🔴 2026-11-13 第十一轮：原页内表单（「新建申请」+「申请说明」两个 Panel）整体移除，
+ *    新建业务统一经页头「新建业务申请」按钮进入**独立表单页 /sp/apply-form**
+ *    （SpApplyForm.tsx），与 web /user/apply → /user/apply-form 管线同构：
+ *      · 表单页按业务类型区分布局：加入代理商团队 → 目标代理商；成为代理商 → 代理辖区；
+ *      · 主体资质材料 / 申请说明 / 操作提示 / 提交回执全部迁移到表单页；
+ *      · 深链带 from=sp（表单提交 / 取消回本页）与 userId（固化被视察服务商，
+ *        防止跨路由 / 刷新丢失 objectScope 后回落演示用户）。
+ *    服务商自助工作台与「超级管理员 → 服务商视角」共用本组件 / 路由，两个入口天然同时生效。
+ *
+ * 🔴 「编辑并重新提交」链路（第十轮定稿）**保持零改动**：仍走
+ *    /user/apply-form?edit=&kind=&from=sp&userId= 就地重提原单，避免破坏既有验收契约。
+ *    表单页 SpApplyForm 若被误带 ?edit= 会自动转回该页面，不会出现两个重提入口。
+ *
+ * 业务规则（不变）：服务商「新建申请」只暴露两个选项，且都落在 AGENT 层：
  *      ① 加入代理商团队（JOIN，orgType=AGENT）→ 提交给该代理商受理；
  *      ② 成为代理商（SETTLE，kind='agent'）→ 提交给管理总台审核。
- *  - 无「服务商」选项（既不能加入服务商团队，也不能成为服务商）。
+ *  无「服务商」选项（既不能加入服务商团队，也不能成为服务商）。
  *
  * 数据作用域：所有端点都带 `userId=<objectScope.id>`；服务商自助时 objectScope 为空，
  * 服务端 `UserConsoleController.resolveUserId` 恒取本人（见同文件 resolveUserId 注释），
@@ -17,7 +30,8 @@
  * ⚠️ 术语：正式文案统一「入驻 / 资格」，不用「入住」。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Input, Radio, Select, message } from 'antd';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, message } from 'antd';
 import { useCustom } from '@refinedev/core';
 import { PageHead } from '../../components/ui/PageHead';
 import { Panel } from '../../components/ui/Panel';
@@ -27,69 +41,37 @@ import { useLayer } from '../../providers/layerContext';
 import { t } from '../../i18n/t';
 import { T } from '../../config/theme';
 import { cleanCode } from '../../config/labels';
-import { API_URL, authHeaders, jsonHeaders } from '../../utility';
+import { API_URL, authHeaders } from '../../utility';
 import { ApplyTable } from '../../components/user/applyTable';
-import { roleLabelOf, scopeDisplayName, type ApplyRowView, type ApplyKind, type OrgLayer } from '../../components/user/applyDetail';
-
-type ApplyMode = ApplyKind;
-
-interface RegionNode {
-  id: string;
-  name: string;
-  level: number;
-  regionPath: string | null;
-  children?: RegionNode[];
-}
-
-interface JoinTarget {
-  id: string;
-  name: string;
-  phone: string | null;
-  regionLabel: string | null;
-  regionPath: string | null;
-}
-
-
-const MAX_REASON = 500;
+import { roleLabelOf, scopeDisplayName, type ApplyRowView, type OrgLayer } from '../../components/user/applyDetail';
 
 const A = (k: string, zh: string) => t(`common:userCenter.apply.${k}`, zh);
 
 const dt = (v: any) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—');
 const maskPhone = (p?: string | null) => (p ? `${p.slice(0, 3)}****${p.slice(-4)}` : '—');
 
-export const SpQualificationApply = () => {
+/**
+ * variant='agent'：代理商「资质中心 · 资格申请」复用本组件（同一套身份卡 + 申请隧道），
+ * 仅切换视角文案与表单回跳，数据作用域仍恒取登录者本人（SELF）。缺省 'sp' 行为零回归。
+ */
+export const SpQualificationApply = ({ variant = 'sp' }: { variant?: 'sp' | 'agent' } = {}) => {
+  const isAgent = variant === 'agent';
+  const navigate = useNavigate();
+  const location = useLocation();
   const { objectScope, readonly } = useLayer();
-  const uid = objectScope?.id;
+  /** 视察对象优先取 objectScope；表单页 /sp/apply-form 刷新后带回的 ?userId= 作 URL 兜底，
+   *  与 UserApplyForm 第十轮同口径，避免跨路由 / 刷新后回落演示用户造成串档。 */
+  const [params] = useSearchParams();
+  const uid = objectScope?.id || params.get('userId') || '';
   const qs = uid ? `?userId=${uid}` : '';
 
-  /* ── 表单状态 ── */
-  const [mode, setMode] = useState<ApplyMode>('JOIN');
-  // 服务商视角仅允许落到 AGENT 层：① JOIN 加入代理商团队 ② SETTLE 成为代理商
-  const layer: OrgLayer = 'AGENT';
-  const [tree, setTree] = useState<RegionNode[]>([]);
-  const [provinceId, setProvinceId] = useState('');
-  const [cityId, setCityId] = useState('');
-  const [districtId, setDistrictId] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [targetId, setTargetId] = useState('');
-  const [reason, setReason] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const isJoin = mode === 'JOIN';
-  const provinces = useMemo(() => tree.filter((r) => r.level === 1), [tree]);
-  const cities = useMemo(() => provinces.find((p) => p.id === provinceId)?.children ?? [], [provinces, provinceId]);
-  const districts = useMemo(() => cities.find((c) => c.id === cityId)?.children ?? [], [cities, cityId]);
-
-  /** 当前已选区域（取最末一级） */
-  const selectedRegion = useMemo(() => {
-    const p = provinces.find((x) => x.id === provinceId);
-    if (!p) return null;
-    const c = cities.find((x) => x.id === cityId);
-    const d = districts.find((x) => x.id === districtId);
-    const last = d ?? c ?? p;
-    const names = [p.name, c?.name, d?.name].filter(Boolean) as string[];
-    return { id: last.id, label: names.join(' / '), regionPath: last.regionPath ?? null };
-  }, [provinces, cities, districts, provinceId, cityId, districtId]);
+  /** 提交 / 撤回回执：与用户视角 UserApply / web 端同款（表单页带 state.toast 返回） */
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  useEffect(() => {
+    const back = (location.state as any)?.toast;
+    if (back) setNotice({ tone: 'ok', text: back });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   /* ── 列表数据 ── */
   const { data: joinData, isLoading: loadingJoins, refetch: refetchJoins } = useCustom<any[]>({
@@ -107,12 +89,6 @@ export const SpQualificationApply = () => {
     method: 'get',
     queryOptions: { retry: false },
   });
-  // 加入代理商团队：候选团队恒为 AGENT 层（与业务规则一致）
-  const targets = useCustom<JoinTarget[]>({
-    url: `user/join-targets?orgType=AGENT&regionId=${selectedRegion?.id ?? ''}&keyword=${encodeURIComponent(keyword)}`,
-    method: 'get',
-    queryOptions: { retry: false, enabled: isJoin },
-  }).data?.data;
 
   const rows: ApplyRowView[] = useMemo(() => {
     const joins = (Array.isArray(joinData?.data) ? joinData!.data : []) as any[];
@@ -151,68 +127,10 @@ export const SpQualificationApply = () => {
   /** 已加入团队：由「加入」通道中已通过的申请推出（无需额外端点） */
   const joinedTeams = rows.filter((r) => r.kind === 'JOIN' && r.status === 'APPROVED').map((r) => r.orgName);
 
-  /* ── 区域树 ── */
-  useEffect(() => {
-    fetch(`${API_URL}/regions/tree`, { headers: authHeaders() })
-      .then((r) => r.json())
-      .then((b) => setTree(Array.isArray(b) ? b : []))
-      .catch(() => setTree([]));
-  }, []);
-
-  /* ── 目标切换：旧选择不再在候选列表里则清空 ── */
-  useEffect(() => {
-    if (targets && !targets.some((x) => x.id === targetId)) setTargetId('');
-  }, [targets, targetId]);
-
   const reload = useCallback(() => {
     refetchJoins();
     refetchQuals();
   }, [refetchJoins, refetchQuals]);
-
-  async function submit() {
-    const reasonText = reason.trim();
-    if (!reasonText) return void message.warning(A('reasonRequired', '请填写申请说明'));
-    if (isJoin && !targetId) return void message.warning(A('needTarget', '请选择要加入的团队'));
-    if (!isJoin && layer === 'AGENT' && !selectedRegion) return void message.warning(A('spNeedRegion', '请选择完整的代理辖区（省 / 市 / 区县）'));
-
-    setSubmitting(true);
-    try {
-      const path = isJoin ? 'user/join-applications' : 'user/qualifications';
-      const body = isJoin
-        ? {
-            userId: uid,
-            orgType: 'AGENT',
-            orgId: targetId,
-            regionPath: selectedRegion?.regionPath ?? null,
-            regionLabel: selectedRegion?.label ?? null,
-            reason: reasonText,
-          }
-        : {
-            userId: uid,
-            kind: 'agent',
-            reason: reasonText,
-            serviceScopes: [] as string[],
-            regionPath: selectedRegion?.regionPath ?? null,
-            regionLabel: selectedRegion?.label ?? null,
-          };
-      const res = await fetch(`${API_URL}/${path}`, {
-        method: 'POST',
-        headers: jsonHeaders(),
-        body: JSON.stringify(body),
-      });
-      const b = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(Array.isArray(b?.message) ? b.message.join('; ') : b?.message || '提交失败');
-      if (b?.duplicated) message.info(A('duplicated', '你已提交过同类申请，请勿重复提交'));
-      else message.success(A('submitted', '申请已提交，请等待审批'));
-      setReason('');
-      setTargetId('');
-      reload();
-    } catch (e: any) {
-      message.error(e?.message || A('submitFailed', '提交失败，请稍后重试'));
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   async function withdraw(row: ApplyRowView) {
     try {
@@ -259,42 +177,57 @@ export const SpQualificationApply = () => {
     }
   }
 
+  /** 编辑并重新提交：第十轮链路零改动 —— 进入 /user/apply-form 就地重提原单，
+   *  from=sp 保证提交 / 取消后回本页；userId 固化被视察服务商。 */
   function editResubmitAdmin(row: ApplyRowView) {
-    message.info(A('editResubmitHint', '编辑并重新提交请在 web 端「资格申请」页操作'));
+    const from = isAgent ? 'agent' : 'sp';
+    navigate(
+      `/user/apply-form?edit=${encodeURIComponent(row.id)}&kind=${row.kind === 'JOIN' ? 'JOIN' : 'SETTLE'}&from=${from}${uid ? `&userId=${encodeURIComponent(uid)}` : ''}`,
+    );
   }
 
-  const radioCard = (checked: boolean, label: string, desc: string, onClick: () => void) => (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        display: 'block',
-        width: '100%',
-        textAlign: 'left',
-        padding: '9px 12px',
-        borderRadius: 10,
-        border: `1px solid ${checked ? T.accent : T.border}`,
-        background: checked ? (T.accentSoft ?? T.panel2) : T.bg,
-        cursor: 'pointer',
-        marginBottom: 8,
-      }}
-    >
-      <div style={{ fontSize: 13.5, fontWeight: checked ? 650 : 500, color: checked ? T.accent : T.ink1 }}>{label}</div>
-      <div style={{ fontSize: 12, color: T.ink3, marginTop: 2, lineHeight: 1.4 }}>{desc}</div>
-    </button>
-  );
-
-  const fieldLabel = (text: string) => (
-    <div style={{ marginBottom: 6, fontSize: 12.5, fontWeight: 600, color: T.ink3 }}>{text}</div>
-  );
+  /** 新建业务申请：与 web /user/apply → /user/apply-form 同构的独立表单页跳转。
+   *  userId 固化 objectScope（ADMIN 视察时跨路由 / 刷新不丢对象），from=sp 决定回跳。 */
+  function newApply() {
+    const path = isAgent ? '/user/apply-form' : '/sp/apply-form';
+    const from = isAgent ? 'agent' : 'sp';
+    navigate(`${path}?from=${from}${uid ? `&userId=${encodeURIComponent(uid)}` : ''}`);
+  }
 
   return (
     <>
+      {/* 🔴 第七轮：页头不传昵称标签（姓名 / 编号 / 角色 / 手机号只由「我的身份」身份卡承载） */}
       <PageHead
-        title={A('spTitle', '资格申请')}
-        sub={A('spSub', '加入已有代理商团队（由代理商受理），或申请升级为代理商（由管理总台审核）')}
+        title={isAgent ? t('pages.sec.agentRoleApply', '资格申请') : A('spTitle', '资格申请')}
+        sub={
+          isAgent
+            ? t('pages.sec.agentRoleApplySub', '代理商主体身份关系与层级变更申请 · 加入上级团队或辖区调整 · 自身作用域')
+            : A('spSub', '加入已有代理商团队（由代理商受理），或申请升级为代理商（由管理总台审核）')
+        }
         chip={readonly ? A('readonlyChip', '只读') : undefined}
+        extra={
+          <Button type="primary" data-testid="apply-new-btn" onClick={newApply}>
+            {A('newApply', '新建业务申请')}
+          </Button>
+        }
       />
+
+      {/* 提交 / 重新提交回执：与用户视角 UserApply / web 端同款内联提示（成功绿） */}
+      {notice && (
+        <div
+          data-testid="apply-notice"
+          style={{
+            borderRadius: 10,
+            border: `1px solid ${notice.tone === 'ok' ? 'rgba(20,103,107,.30)' : 'rgba(192,43,51,.30)'}`,
+            background: notice.tone === 'ok' ? 'rgba(20,103,107,.06)' : 'rgba(192,43,51,.06)',
+            padding: '10px 12px',
+            fontSize: 12.5,
+            color: notice.tone === 'ok' ? '#0f5a4e' : '#8f1d24',
+          }}
+        >
+          {notice.text}
+        </div>
+      )}
 
       {/* ── 身份卡 ── */}
       <Panel title={A('identityTitle', '我的身份')}>
@@ -368,122 +301,6 @@ export const SpQualificationApply = () => {
             如需代为提交申请或撤回，请在顶栏「权限模式」切换到超级管理员后操作。
           </div>
         </Panel>
-      )}
-
-      {/* ── 新建申请（只读视角隐藏写入口）── */}
-      {canWrite && (
-        <>
-          <Panel title={A('spWayTitle', '新建申请')}>
-            <div style={{ padding: '14px 16px', display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
-              <div>
-                {fieldLabel(A('mode.label', '申请类型'))}
-                {radioCard(
-                  isJoin,
-                  A('mode.joinAgent', '加入代理商团队'),
-                  A('mode.joinAgentDesc', '加入已有代理商团队，身份仍为服务商，由该代理商受理'),
-                  () => setMode('JOIN'),
-                )}
-                {radioCard(
-                  !isJoin,
-                  A('mode.settleAgent', '成为代理商'),
-                  A('mode.settleAgentDesc', '资格升级为代理商主体，由管理总台审核'),
-                  () => setMode('SETTLE'),
-                )}
-              </div>
-            </div>
-
-            {/* 成为代理商：必须选择完整辖区（省 / 市 / 区县） */}
-            {!isJoin && (
-              <div style={{ padding: '0 16px 14px' }}>
-                {fieldLabel(A('region.agentLabel', '代理辖区'))}
-                <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
-                  <Select
-                    value={provinceId || undefined}
-                    placeholder={A('region.province', '请选择省份')}
-                    allowClear
-                    options={provinces.map((p) => ({ value: p.id, label: p.name }))}
-                    onChange={(v) => {
-                      setProvinceId(v ?? '');
-                      setCityId('');
-                      setDistrictId('');
-                    }}
-                  />
-                  <Select
-                    value={cityId || undefined}
-                    placeholder={A('region.city', '请选择城市')}
-                    disabled={!provinceId}
-                    allowClear
-                    options={cities.map((c) => ({ value: c.id, label: c.name }))}
-                    onChange={(v) => {
-                      setCityId(v ?? '');
-                      setDistrictId('');
-                    }}
-                  />
-                  <Select
-                    value={districtId || undefined}
-                    placeholder={A('region.district', '请选择区县')}
-                    disabled={!cityId}
-                    allowClear
-                    options={districts.map((d) => ({ value: d.id, label: d.name }))}
-                    onChange={(v) => setDistrictId(v ?? '')}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* 加入代理商团队：选择目标代理商 */}
-            {isJoin && (
-              <div style={{ padding: '0 16px 14px' }}>
-                {fieldLabel(A('target.agentLabel', '目标代理商'))}
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                  <Input
-                    value={keyword}
-                    onChange={(e) => setKeyword(e.target.value)}
-                    placeholder={A('target.search', '搜索代理商名称 / 手机号…')}
-                    style={{ maxWidth: 320 }}
-                    allowClear
-                  />
-                  <span style={{ fontSize: 12, color: T.ink3 }}>
-                    {A('target.count', '匹配团队')}：{targets?.length ?? 0}
-                  </span>
-                </div>
-                <Select
-                  value={targetId || undefined}
-                  placeholder={A('target.placeholder', '请选择要加入的代理商团队')}
-                  style={{ width: '100%', maxWidth: 460 }}
-                  options={(targets ?? []).map((o) => ({
-                    value: o.id,
-                    label: `${o.name}${o.regionLabel ? ` · ${o.regionLabel}` : ''}`,
-                  }))}
-                  onChange={(v) => setTargetId(v ?? '')}
-                />
-              </div>
-            )}
-          </Panel>
-
-          <Panel title={A('reasonTitle', '申请说明')}>
-            <div style={{ padding: '14px 16px' }}>
-              <Input.TextArea
-                value={reason}
-                maxLength={MAX_REASON}
-                rows={5}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder={A('spReasonPlaceholder', '请填写你的特长或申请理由，便于受理方了解…')}
-              />
-              <div style={{ marginTop: 6, display: 'flex', justifyContent: 'space-between', fontSize: 12, color: T.ink3 }}>
-                <span>{A('spReasonHint', '岗位 / 资质由受理方在接收时确定')}</span>
-                <span>
-                  {reason.length} / {MAX_REASON}
-                </span>
-              </div>
-              <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
-                <Button type="primary" loading={submitting} onClick={submit}>
-                  {A('submit', '提交申请')}
-                </Button>
-              </div>
-            </div>
-          </Panel>
-        </>
       )}
     </>
   );

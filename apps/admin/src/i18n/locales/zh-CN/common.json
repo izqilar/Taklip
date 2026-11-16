@@ -125,6 +125,7 @@
       "zombie-users": "僵尸用户",
       "audit-logs": "操作日志",
       "redline-words": "红线词库",
+      "profile-tags": "用户画像标签字典",
       "service-review": "服务审核",
       "work-review": "作品审核",
       "invest": "招商申请",
@@ -159,7 +160,11 @@
       "roles": "员工角色",
       "gallery": "我的图库",
       "walletOwn": "我的钱包",
-      "flow-tickets": "流转中心"
+      "flow-tickets": "流转中心",
+      "qualificationProfile": "主体资质",
+      "businessApply": "业务申请",
+      "roleApply": "资格申请",
+      "agencyContract": "代理协议"
     },
     "sp": {
       "center": "服务商中心",
@@ -439,13 +444,16 @@
       "deleteUser": "删除",
       "activateUser": "激活恢复",
       "purgeUser": "彻底删除",
-      "addCategoryRate": "＋ 新增类目费率"
+      "addCategoryRate": "＋ 新增类目费率",
+      "newApply": "＋ 新建申请"
     },
     "tag": {
       "enabled": "启用",
       "agent": "代理",
       "provider": "服务",
-      "delete": "删除"
+      "delete": "删除",
+      "apply": "申请",
+      "contract": "协议"
     },
     "ph": {
       "recruitName": "如：某某文化传媒有限公司",
@@ -529,7 +537,16 @@
       "platformFeeRate": "平台抽成比",
       "providerSplitRule": "服务商分账规则",
       "splitTrial": "分账试算",
-      "categoryFeeRate": "类目费率"
+      "categoryFeeRate": "类目费率",
+      "agentQualificationProfile": "主体资质",
+      "agentQualificationProfileSub": "代理商主体身份材料与证照 · 脱敏展示 · 审计留痕",
+      "agentRoleApply": "资格申请",
+      "agentRoleApplySub": "代理商主体身份关系与层级变更申请 · 加入上级团队或辖区调整 · 自身作用域",
+      "agentBusinessApply": "业务申请",
+      "agentBusinessApplySub": "代理主体资质变更 / 辖区调整申请跟踪 · 自身作用域",
+      "agentAgencyContract": "代理协议",
+      "agentAgencyContractSub": "与平台签署的区域代理协议 · 协商 / 签署 / 生效全流程 · 自身作用域",
+      "identityMaterial": "身份认证资料"
     },
     "filter": {
       "status": "状态筛选",
@@ -627,7 +644,10 @@
       "recruitCreated": "招商意向已登记",
       "recruitStageUpdated": "阶段已更新",
       "deleteOk": "已删除该账号",
-      "deleteFailed": "删除失败"
+      "deleteFailed": "删除失败",
+      "certUploaded": "证件影像已选择，保存后生效",
+      "certUploadFail": "证件影像上传失败",
+      "saveFail": "保存失败，请重试"
     },
     "chart": {
       "regionGmv": "辖区总流水",
@@ -704,7 +724,8 @@
       "noQualification": "辖区内暂无资格申请",
       "noWithdraw": "辖区内暂无提现",
       "noRecruit": "辖区内暂无招商意向",
-      "noPendingNotice": "暂无待审权威公告"
+      "noPendingNotice": "暂无待审权威公告",
+      "noProfile": "暂无主体资质资料"
     },
     "desc": {
       "agentContractSub": "辖区内服务商合同 · 只读可见（签约 / 编辑由服务商自身完成）",
@@ -959,6 +980,67 @@
       "footprintsHint": "存在生效业务留痕时不可彻底删除；失效留痕将随彻底删除一并清理。",
       "cleanableTitle": "将随彻底删除一并清理（失效留痕）",
       "safe": "无业务留痕，可安全彻底删除"
+    },
+    "profileTagDict": {
+      "title": "用户画像标签字典",
+      "desc": "四视角画像口径的唯一真源。停用不删除，口径变更自动升版并留痕；本页仅维护字典，不采集用户勾选值。",
+      "loadFail": "字典加载失败",
+      "created": "已新增标签",
+      "updated": "口径已更新并升版",
+      "saveFail": "保存失败",
+      "toggleFail": "状态切换失败",
+      "statusReason": "总台启停画像标签",
+      "versionFail": "版本历史加载失败",
+      "total": "共",
+      "items": "条",
+      "allDims": "全部维度",
+      "add": "新增标签",
+      "level": "层级",
+      "label": "显示名（中文）",
+      "code": "稳定标识",
+      "source": "来源",
+      "sensitivity": "敏感度",
+      "version": "版本",
+      "status": "状态",
+      "actions": "操作",
+      "edit": "编辑口径",
+      "history": "版本",
+      "disableConfirm": "确认停用？历史勾选仍按原版本解释",
+      "disable": "停用",
+      "enable": "启用",
+      "noDefinition": "（无口径定义）",
+      "views": "适用视角",
+      "remark": "备注",
+      "editTitle": "编辑口径",
+      "addTitle": "新增画像标签",
+      "codeRequired": "请输入稳定标识",
+      "dimension": "所属维度",
+      "parentCode": "父标签（L3 必填）",
+      "i18nLabels": "6 语显示名（全部必填）",
+      "definition": "口径定义（适用对象｜判定条件｜排除条件）",
+      "positives": "正例（每行一条）",
+      "negatives": "反例（每行一条）",
+      "sourceType": "来源类型",
+      "sortOrder": "排序权重",
+      "initialStatus": "初始状态",
+      "reason": "变更原因（必填，写入留痕）",
+      "reasonRequired": "请填写变更原因",
+      "reasonCol": "变更原因",
+      "operator": "操作人",
+      "time": "时间",
+      "latestSnapshot": "最新版本快照",
+      "snapshot": "快照"
+    },
+    "chip": {
+      "agentSelf": "代理商 · 自身作用域"
+    },
+    "hint": {
+      "identityMaterial": "脱敏展示 · 提交即触发人工审核"
+    },
+    "tip": {
+      "idCardAudit": "提交后需人工审核，审核期间不可再次修改",
+      "readonlyNoWrite": "只读观测模式下不可编辑",
+      "readonlyObserve": "当前为只读观测模式，编辑与保存已禁用；如需修改请在顶栏「权限模式」切换为超级管理员。"
     }
   },
   "auth": {
@@ -1118,5 +1200,42 @@
         "teamJoin": "团队加入申请 {{code}}"
       }
     }
+  },
+  "team": {
+    "filterConsole": "管理总台",
+    "queueLoadFailed": "申请员工消息队列加载失败",
+    "rejectNoteRequired": "请填写拒绝详情",
+    "accepted": "已接收，成员已加入「员工角色」列表",
+    "acceptFailed": "接收失败",
+    "rejected": "已拒绝，拒绝详情已发送给申请人",
+    "rejectFailed": "拒绝失败",
+    "colCode": "申请编号",
+    "colApplicant": "申请人",
+    "colPhone": "手机",
+    "colOrg": "目标组织",
+    "colLayer": "申请层次",
+    "colRegion": "所属区域",
+    "colCreatedAt": "申请时间",
+    "confirmAccept": "确认接收该申请？",
+    "acceptNote": "接收后该用户即成为本团队成员，默认岗位如下（可在「员工角色」页调整权限）：",
+    "acceptNoteConsole": "接收后将代表目标组织把该用户加入其团队（默认最小权限岗位，可在该组织「员工角色」页调整）。",
+    "defaultRole": "默认岗位",
+    "accept": "接收",
+    "reject": "拒绝",
+    "manageTitle": "团队管理",
+    "manageSub": "申请员工消息队列 · 成员来源：web 端「入驻申请」加入隧道",
+    "manageSubConsole": "全平台「加入团队」申请监察台 · 跨组织全量，支持按组织类型 / 状态 / 关键字筛选",
+    "manageNotice": "「加入」仅建立团队成员关系，申请人身份仍是普通用户；资格升级（成为服务商 / 代理商）请走「入驻」由总台审批。",
+    "consoleNotice": "总台监察台：可查看全平台所有服务商 / 代理商的「加入团队」申请；接收 / 拒绝将直接作用于目标组织（治理升级）。",
+    "queueTitle": "申请员工消息队列",
+    "pendingCount": "待接收",
+    "queueUnit": "条",
+    "totalCount": "累计",
+    "readonlyHint": "只读（需团队管理权限）",
+    "filterAllOrg": "全部组织",
+    "filterProvider": "服务商",
+    "filterAgent": "代理商",
+    "filterAllStatus": "全部状态",
+    "searchPlaceholder": "搜索申请人 / 手机号"
   }
 }

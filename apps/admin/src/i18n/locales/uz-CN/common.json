@@ -173,11 +173,14 @@
       "changeRegion": "Change region",
       "disable": "Disable",
       "andPublish": "& publish",
-      "approvePublish": "Approve & publish"
+      "approvePublish": "Approve & publish",
+      "newApply": "＋ 新建申请"
     },
     "tag": {
       "enabled": "Enabled",
-      "agent": "Agent"
+      "agent": "Agent",
+      "apply": "申请",
+      "contract": "协议"
     },
     "ph": {
       "searchBuyerTemplate": "Search buyer / template",
@@ -223,7 +226,16 @@
       "pendingWithdraw": "Pending withdrawals",
       "coupons": "Coupons & benefits",
       "myMessages": "My messages",
-      "publishManage": "Publish management"
+      "publishManage": "Publish management",
+      "agentQualificationProfile": "主体资质",
+      "agentQualificationProfileSub": "代理商主体身份材料与证照 · 脱敏展示 · 审计留痕",
+      "agentRoleApply": "资格申请",
+      "agentRoleApplySub": "代理商主体身份关系与层级变更申请 · 加入上级团队或辖区调整 · 自身作用域",
+      "agentBusinessApply": "业务申请",
+      "agentBusinessApplySub": "代理主体资质变更 / 辖区调整申请跟踪 · 自身作用域",
+      "agentAgencyContract": "代理协议",
+      "agentAgencyContractSub": "与平台签署的区域代理协议 · 协商 / 签署 / 生效全流程 · 自身作用域",
+      "identityMaterial": "身份认证资料"
     },
     "filter": {
       "status": "Status filter",
@@ -279,7 +291,10 @@
       "msgSubmitted": "Message submitted",
       "fbSubmitted": "Feedback submitted",
       "regionTreeFailed": "Failed to load region tree",
-      "reviewFailed": "Review failed"
+      "reviewFailed": "Review failed",
+      "certUploaded": "证件影像已选择，保存后生效",
+      "certUploadFail": "证件影像上传失败",
+      "saveFail": "保存失败，请重试"
     },
     "chart": {
       "regionGmv": "Region GMV",
@@ -334,7 +349,8 @@
       "console": "Console"
     },
     "empty": {
-      "noPendingNotice": "No pending authority notices"
+      "noPendingNotice": "No pending authority notices",
+      "noProfile": "暂无主体资质资料"
     },
     "desc": {
       "agentFb": "As an agent, your feedback belongs to this region; you may negotiate or escalate to the console.",
@@ -373,6 +389,17 @@
       "footprintsHint": "Amaldagi yozuvlar mavjud bo‘lsa butunlay o‘chirish taqiqlanadi; yaroqsiz yozuvlar birga tozalanadi.",
       "cleanableTitle": "Birga tozalanadigan (yaroqsiz yozuvlar)",
       "safe": "Biznes yozuvi yo‘q; butunlay o‘chirish mumkin"
+    },
+    "chip": {
+      "agentSelf": "代理商 · 自身作用域"
+    },
+    "hint": {
+      "identityMaterial": "脱敏展示 · 提交即触发人工审核"
+    },
+    "tip": {
+      "idCardAudit": "提交后需人工审核，审核期间不可再次修改",
+      "readonlyNoWrite": "只读观测模式下不可编辑",
+      "readonlyObserve": "当前为只读观测模式，编辑与保存已禁用；如需修改请在顶栏「权限模式」切换为超级管理员。"
     }
   },
   "group": {
@@ -484,7 +511,11 @@
       "messages": "Ishiy xabarlar",
       "team": "Jamoani boshqarish",
       "walletOwn": "Mening hamyonim",
-      "flow-tickets": "Oqim markazi"
+      "flow-tickets": "Oqim markazi",
+      "qualificationProfile": "主体资质",
+      "businessApply": "业务申请",
+      "roleApply": "资格申请",
+      "agencyContract": "代理协议"
     },
     "admin": {
       "qualifications": "O'rnashishni ko'rib chiqish",
@@ -507,6 +538,7 @@
       "fonts": "Shriftlarni boshqarish",
       "audit-logs": "Amallar jurnali",
       "redline-words": "Taqiqlangan so'zlar",
+      "profile-tags": "Foydalanuvchi profili teglari",
       "service-review": "Xizmatlarni ko'rib chiqish",
       "work-review": "Ishlarni ko'rib chiqish",
       "invest": "Investor arizalari",
@@ -664,5 +696,42 @@
         "teamJoin": "Jamoaga qo'shilish arizasi {{code}}"
       }
     }
+  },
+  "team": {
+    "filterConsole": "Boshqaruv markazi",
+    "queueLoadFailed": "Qo'shilish arizalari ro'yxatini yuklash muvaffaqiyatsiz yakunlandi",
+    "rejectNoteRequired": "Rad etish sababini kiriting",
+    "accepted": "Qabul qilindi. A'zo tashkilotning xodim rollariga qo'shildi",
+    "acceptFailed": "Qabul qilish muvaffaqiyatsiz yakunlandi",
+    "rejected": "Rad etildi. Rad etish tafsilotlari ariza beruvchiga yuborildi",
+    "rejectFailed": "Rad etish muvaffaqiyatsiz yakunlandi",
+    "colCode": "Ariza №",
+    "colApplicant": "Ariza beruvchi",
+    "colPhone": "Telefon",
+    "colOrg": "Maqsadli tashkilot",
+    "colLayer": "Qatlam",
+    "colRegion": "Hudud",
+    "colCreatedAt": "Yuborilgan vaqti",
+    "confirmAccept": "Ushbu arizani qabul qilishni tasdiqlaysizmi?",
+    "acceptNote": "Qabul qilingandan so'ng bu foydalanuvchi ushbu jamoa a'zosi bo'ladi. Standart roli quyidagicha (Xodim rollaridan sozlash mumkin):",
+    "acceptNoteConsole": "Qabul qilish bu foydalanuvchini maqsadli tashkilot nomidan uning jamoasiga qo'shadi (standart ravishda eng kam huquqli rol; shu tashkilotning Xodim rollaridan sozlash mumkin).",
+    "defaultRole": "Standart rol",
+    "accept": "Qabul qilish",
+    "reject": "Rad etish",
+    "manageTitle": "Jamoa boshqaruvi",
+    "manageSub": "Qo'shilish arizalari ro'yxati · Manbai: veb-ro'yxatdan o'tish qo'shilish tunnelli",
+    "manageSubConsole": "Butun platforma bo'ylab Qo'shilish-Jamoa arizalarini nazorat qilish · tashkilotlararo, turi / holati / kalit so'z bo'yicha filtrlanadi",
+    "manageNotice": "Qo'shilish faqat jamoa a'zoligini o'rnatadi, ariza beruvchi hali ham oddiy foydalanuvchi; malakani oshirish (Ta'minotchi / Agent bo'lish) uchun Boshqarma tasdiqlagan ro'yxatdan o'tishni tanlang.",
+    "consoleNotice": "Boshqarma nazorati: platformaning barcha Ta'minotchi / Agent qo'shilish arizalarini ko'rishingiz mumkin; qabul qilish / rad etish to'g'ridan-to'g'ri maqsadli tashkilotga ta'sir qiladi (boshqaruv darajasi oshirildi).",
+    "queueTitle": "Qo'shilish arizalari ro'yxati",
+    "pendingCount": "Kutmoqda",
+    "queueUnit": "ta",
+    "totalCount": "Jami",
+    "readonlyHint": "Faqat o'qish (jamoa boshqaruvi huquqi kerak)",
+    "filterAllOrg": "Barcha tashkilotlar",
+    "filterProvider": "Ta'minotchi",
+    "filterAgent": "Agent",
+    "filterAllStatus": "Barcha holatlar",
+    "searchPlaceholder": "Ariza beruvchi / telefonni qidirish"
   }
 }
