@@ -27,7 +27,10 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
 const SHOT_DIR = path.join(__dirname, '../shots');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
-const SUBJECT_KEYWORD = process.env.SUBJECT_KEYWORD || 'Matao';
+// 🔴 昵称 Matao 已更名 Kadinas01，按昵称检索会静默无结果；改用稳定手机号
+const SUBJECT_KEYWORD = process.env.SUBJECT_KEYWORD || '13900009988';
+// 🔴 检索关键字（手机号）≠ 身份卡展示姓名（昵称），断言须分开使用，否则姓名/字段顺序恒失败
+const EXPECT_NAME = process.env.SUBJECT_NAME || 'Kadinas01';
 const EXPECT_HEADERS = ['单号', '申请人', '申请类型', '主体名称', '业务状态', '申请时间', '操作'];
 const EXPECT_ACTIONS = ['撤回', '编辑并重新提交'];
 
@@ -116,7 +119,8 @@ const selectSubject = async (page, keyword) => {
 
   // 点「检索」触发真实请求
   await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === '检索');
+    // 实际 innerText 是「检 索」（字间空格），不能用全等匹配
+    const btn = [...document.querySelectorAll('button')].find((b) => /检\s*索/.test((b.innerText || '').trim()));
     btn?.click();
   });
 
@@ -146,8 +150,9 @@ const selectSubject = async (page, keyword) => {
 
   await new Promise((r) => setTimeout(r, 2500));
   // 选中后顶栏出现「当前对象：xxx」标签，作为选中生效的证据
+  // 顶栏「当前对象」展示的是昵称（Kadinas01），检索用的是手机号，故只校验手机号出现在对象栏
   const confirmed = await page.evaluate(
-    (kw) => (document.body.innerText || '').includes(`当前对象：${kw}`),
+    (kw) => (document.body.innerText || '').includes(kw) && (document.body.innerText || '').includes('当前对象'),
     keyword,
   );
   return { ok: confirmed, label: picked, confirmed };
@@ -163,28 +168,44 @@ const selectSubject = async (page, keyword) => {
 const readIdentityCard = (page) =>
   page.evaluate(() => {
     const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
-    // 编号形态两端不同：web 用户是 cuid（c + 24 位），服务商是 provider_001 这类短号，
-    // 故按「含数字的 ASCII 短标识」判定，排除姓名（Matao，无数字）与角色枚举。
-    const codeOf = (tokens, phone) =>
-      tokens.find(
-        (t) => /^[a-z0-9][a-z0-9_-]{5,}$/i.test(t) && /\d/.test(t) && t !== phone,
-      ) ?? '';
-    const codeEl = [...document.querySelectorAll('div,span,b,strong,p')].find(
-      (el) => el.children.length === 0 && codeOf([norm(el.textContent)], '') !== '',
+    const ROLE_WORDS = ['普通用户', '服务商', '代理商', '管理员'];
+    // 🔴 编号判定必须「优先真编号」：昵称现为 Kadinas01（含数字、8 位 ASCII），
+    //    旧规则「首个含数字的 ASCII 标识」会把它当成编号 ⇒ 姓名取成空串。
+    //    用户编号是 cuid（c + 20 位以上小写字母数字），服务商是 provider_001 这类前缀短号。
+    const codeOf = (tokens, phone) => {
+      const cand = tokens.filter(
+        (t) =>
+          /^[a-z0-9][a-z0-9_-]{5,}$/i.test(t) &&
+          /\d/.test(t) &&
+          t !== phone &&
+          !ROLE_WORDS.includes(t),
+      );
+      return (
+        cand.find((t) => /^c[a-z0-9]{20,}$/.test(t)) ??
+        cand.find((t) => /^[a-z]+_[a-z0-9]+$/i.test(t)) ??
+        [...cand].sort((a, b) => b.length - a.length)[0] ??
+        ''
+      );
+    };
+    // 🔴 从「掩码手机号」叶子反查卡片容器：不能从「首个 code-like 文本」出发，
+    //    表格里的申请单号（JA-2026…）同样符合编号形态，会把整页当身份卡（姓名取成侧栏菜单、角色取错）。
+    const isPhone = (t) => /^1\d{2}\*{4}\d{4}$/.test(t);
+    const phoneEl = [...document.querySelectorAll('div,span,b,strong,p')].find(
+      (el) => el.children.length === 0 && isPhone(norm(el.textContent)),
     );
-    if (!codeEl) return null;
-    let scope = codeEl;
+    if (!phoneEl) return null;
+    let scope = phoneEl;
     for (let i = 0; i < 8 && scope; i++) {
-      const txt = norm(scope.innerText);
-      if (/1\d{2}\*{4}\d{4}/.test(txt)) break;
+      const toks = norm(scope.innerText).split(' ').filter(Boolean);
+      if (codeOf(toks, '') && ROLE_WORDS.some((r) => toks.includes(r))) break;
       scope = scope.parentElement;
     }
     const text = norm(scope?.innerText ?? '');
     const tokens = text.split(' ').filter(Boolean);
-    const phone = tokens.find((t) => /^1\d{2}\*{4}\d{4}$/.test(t)) ?? '';
+    const phone = tokens.find(isPhone) ?? '';
     const code = codeOf(tokens, phone);
     // 角色按「整词」判定：主体名可能内含「服务商」三字（如「天山雄鹰金牌服务商」），包含式匹配会误判
-    const role = tokens.find((t) => ['普通用户', '服务商', '代理商', '管理员'].includes(t)) ?? '';
+    const role = tokens.find((t) => ROLE_WORDS.includes(t)) ?? '';
     // 姓名 = 编号前一个 token（头像首字母单字则再前一个）
     const ci = tokens.indexOf(code);
     let name = ci > 0 ? tokens[ci - 1] : '';
@@ -410,17 +431,18 @@ try {
         webIdentity.phone === adminIdentity.phone,
       `web=${webIdentity?.code}/${webIdentity?.role}/${webIdentity?.phone} | admin=${adminIdentity?.code}/${adminIdentity?.role}/${adminIdentity?.phone}`,
     );
-    // 姓名须为「纯姓名」：与 web 端同名，且卡片内不存在「（角色·手机号）」这种检索标签残留
+    // 姓名须为「纯姓名」：与展示昵称一致，且卡片内不存在「（角色·手机号）」这种检索标签残留
+    // 🔴 检索关键字是手机号 13900009988、卡片里是掩码 139****9988 / 昵称 Kadinas01，两者不可混用
     const plainName = (x, expected) =>
       !!x && x.name === expected && !(x.text ?? '').includes(`（${x.role}·`);
     check(
       '我的身份 · 姓名两端均为纯姓名（不带角色/手机号后缀）',
-      plainName(webIdentity, SUBJECT_KEYWORD) && plainName(adminIdentity, SUBJECT_KEYWORD),
+      plainName(webIdentity, EXPECT_NAME) && plainName(adminIdentity, EXPECT_NAME),
       `web=${webIdentity?.name} | admin=${adminIdentity?.name}`,
     );
     const ordered = (x) => {
-      if (!x) return false;
-      const iN = x.text.indexOf(SUBJECT_KEYWORD);
+      if (!x || !x.name || !x.code || !x.role || !x.phone) return false;
+      const iN = x.text.indexOf(EXPECT_NAME);
       const iC = x.text.indexOf(x.code);
       const iR = x.text.indexOf(x.role);
       const iP = x.text.indexOf(x.phone);

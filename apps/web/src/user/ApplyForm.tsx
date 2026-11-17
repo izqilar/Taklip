@@ -15,15 +15,25 @@
  * ⚠️ 术语：正式文案统一用「入驻」（settle in），不用「入住」（hotel check-in）。
  *
  * 🔴 主体资质材料（2026-11-12 定稿）：与账户详情「身份认证资料」是**同一份 User 表资料的两个视图**。
- *   字段真源 = @h5design/qualification/identity-material.ts；回填走 readIdentityMaterial(user)，
+ *   字段真源 = @h5design/qualification/identity-material.ts；回填走
+ *   readIdentityMaterial(/api/user/dashboard.profile)（与运营端用户视角同一权威来源），
  *   提交只带 identity 对象，服务端同事务写 User 表（单一数据源，禁止再传材料副本 / 另建资料表）。
  *   「身份认证资料」缺项的字段留空由用户手填；提交前对带 * 字段逐项校验。
+ *
+ * 🔴 2026-11-12 第四轮（效果图「我的申请（加入）.png」）：「主体资质材料」板块不再只属于入驻隧道。
+ *    申请类型=「加入」且申请层次=服务商 / 代理商时同样展示；与入驻共用**同一段 JSX**
+ *    （字段项 / 字段文案 / 布局样式 / 控件类型 / 回填来源 / 回显 / 交互零分叉），
+ *    仅放宽显示条件，避免复制出第二份板块实现。JOIN 提交契约不变（不新增必填拦截）。
+ *
+ * 🔴 2026-11-13 第六轮：本页三个板块 = 业务申请表单（申请类型等）/ 主体资质材料 / 申请说明。
+ *    「主体资质材料」从第一个板块内拆出，成为其下方**独立 Panel**（标题栏 + 浅米底字段区），
+ *    组件选型 / 字段 / 布局严格对齐运营端 `UserApplyForm.tsx` 的同名 Panel（效果图附件2）。
+ *    同时申请类型 / 申请层次单选卡补 role="radio" + 稳定 testid，供双端一致性验收独立定位。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import { useAuthStore } from '@/store/authStore';
 import { Panel } from './shared';
 import { CertUpload } from './CertUpload';
 import { clearApplyPrefill, readApplyPrefill, type ApplyPrefill } from './applyPrefill';
@@ -37,9 +47,12 @@ import {
   type IdentityMaterialFields,
 } from '@h5design/qualification';
 import { CertPhotoBox } from '@h5design/qualification-ui';
+import { LongTextInput } from '@h5design/long-text';
 
 type ApplyMode = 'JOIN' | 'SETTLE';
-type OrgLayer = 'PROVIDER' | 'AGENT';
+/** 申请层次：PROVIDER=服务商 / AGENT=代理商 / CONSOLE=管理总台（虚拟团队，orgId 固定 'console'）。
+ *  CONSOLE 仅在「加入」隧道可选：加入管理总台员工团队，由平台管理员审核。 */
+type OrgLayer = 'PROVIDER' | 'AGENT' | 'CONSOLE';
 
 interface RegionNode {
   id: string;
@@ -115,7 +128,6 @@ export default function ApplyForm() {
   const editId = params.get('edit') || '';
   /** 原申请所属隧道（JOIN / SETTLE）：决定回填接口与重提端点。缺省时按 SETTLE 试、失败回退 JOIN */
   const editKindParam = (params.get('kind') || '').toUpperCase();
-  const user = useAuthStore((s) => s.user);
 
   /* ── 表单状态 ── */
   const [mode, setMode] = useState<ApplyMode>('JOIN');
@@ -130,6 +142,8 @@ export default function ApplyForm() {
   const [scopes, setScopes] = useState<string[]>([]);
   /* ── 主体资质材料：直接引用「身份认证资料」的 User 表字段（单一数据源） ── */
   const [identity, setIdentity] = useState<IdentityMaterialFields>(EMPTY_IDENTITY_MATERIAL);
+  /** 用户手动改过的身份字段（含主动清空）：权威资料异步到达时不得回灌覆盖 */
+  const touchedRef = useRef<Set<keyof IdentityMaterialFields>>(new Set());
   /** 身份证两面影像上传中标记 */
   const [certBusy, setCertBusy] = useState<'front' | 'back' | ''>('');
   /** 其他资质附件（申请单业务数据，非身份资料副本） */
@@ -175,44 +189,67 @@ export default function ApplyForm() {
   }, [tree, provinceId, cityId, districtId]);
 
   const isJoin = mode === 'JOIN';
+  /** 加入管理总台：虚拟团队（orgId='console'），不检索 / 不选择归属团队，由平台管理员审核 */
+  const isConsoleJoin = isJoin && layer === 'CONSOLE';
+  /** 「主体资质材料」显示范围：入驻全层次 + 加入 × 服务商 / 代理商。
+   *  加入 × 管理总台为虚拟团队隧道，不展示材料（与「加入」隧道不提交材料一致）。 */
+  const showMaterialPanel = !isJoin || layer === 'PROVIDER' || layer === 'AGENT';
 
   /* ── 初始化：区域树 ── */
   useEffect(() => {
     api.get<any[]>('/api/regions/tree').then((r) => setTree(r ?? [])).catch(() => setTree([]));
   }, []);
 
-  /* ── ① 主体资质材料：从「身份认证资料」（User 表 / 登录态 user）自动回填 ──
-   * 🔴 2026-11-12 修复「只回填姓名」：登录响应 validateUser 曾只带 realName，
-   *    其余 8 字段缺失，故此处必须**逐字段合并**而非整体覆盖；mergeIdentityMaterial
-   *    只补空字段，天然不覆盖用户已输入 / 预填 / 重提载入的非空值。 */
-  useEffect(() => {
-    if (!user) return;
-    setIdentity((prev) => mergeIdentityMaterial(prev, readIdentityMaterial(user as any)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-
-  /* ── ①-b 权威数据源：/api/user/dashboard 的 profile 恒为完整 User 表投影 ──
-   * 与 effect① 同用 mergeIdentityMaterial 逐字段补空：
-   *  - 登录态缺 8 个字段时，由这里补齐（修复「只回填姓名」的根因）；
-   *  - 登录态已有值 / 用户已输入 / 预填 / 重提载入的值一律不被覆盖。 */
+  /* ── ① 主体资质材料：唯一取值来源 = /api/user/dashboard 的 profile（User 表 9 字段完整投影）──
+   * 🔴 与运营端用户视角 `UserApply.tsx` 同口径：**不读登录态 localStorage 快照**。
+   *    Web 的 user_info 是登录时刻快照，身份漂移守卫调用 /api/auth/me 时又只静默刷新
+   *    realName，其余 8 个身份字段会长期停留在旧值；如果先把这份「混合 / 陈旧」快照
+   *    写入 identity，再用只补空字段的 mergeIdentityMaterial 合并 dashboard 权威值，
+   *    已非空的旧值永远无法被纠正 ⇒ 错填、且随请求时序忽对忽错（回填不稳定）。
+   *    故首屏身份资料只由权威 profile 回填；运营端同款以稳定 profileKey 在异步到达后确定性重同步。
+   *  - 权威资料里为空的字段保持空，由用户手填（部分字段为空场景不出现幻值）；
+   *  - mergeIdentityMaterial 只补空字段，不覆盖用户已输入 / 预填 / 重提载入的非空值。 */
+  const [profileIdentity, setProfileIdentity] = useState<IdentityMaterialFields | null>(null);
   useEffect(() => {
     let alive = true;
     api
       .get<any>('/api/user/dashboard')
       .then((d) => {
-        if (!alive) return;
-        const next = readIdentityMaterial(d?.profile);
-        setIdentity((prev) => mergeIdentityMaterial(prev, next));
+        if (alive) setProfileIdentity(readIdentityMaterial(d?.profile));
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
-
-  /* ── ② 注册即入驻（/onboarding）带入的预填资料（覆盖资料回填） ── */
+  /** 稳定快照键：profile 异步到达 / 内容变化时触发一次确定性重同步，避免对象引用抖动 */
+  const profileKey = profileIdentity ? JSON.stringify(profileIdentity) : '';
   useEffect(() => {
-    const incoming = (location.state as any)?.prefill ?? readApplyPrefill();
+    if (!profileIdentity) return;
+    setIdentity((prev) => {
+      const merged = mergeIdentityMaterial(prev, profileIdentity);
+      if (touchedRef.current.size === 0) return merged;
+      // 用户已手动改过（含主动清空）的字段以当前表单值为准，避免权威资料异步到达时异常覆盖
+      const out: IdentityMaterialFields = { ...merged };
+      touchedRef.current.forEach((k) => {
+        (out as unknown as Record<string, unknown>)[k] = prev[k];
+      });
+      return out;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileKey]);
+
+  /* ── ② 注册即入驻（/onboarding）带入的预填资料（覆盖资料回填） ──
+   * 🔴 「新建业务申请」带 fresh 标记 = 全新表单：清掉 sessionStorage 里上一轮入驻预填，
+   *    避免重复创建业务申请时把旧姓名 / 证件号错填进新表单，且刷新页面后也不会复活。
+   *    预填字段只在显式携带且非空时映射；certLongTerm 缺省时不得把权威资料的 true 冲成 false。 */
+  useEffect(() => {
+    const nav = location.state as any;
+    if (nav?.fresh) {
+      clearApplyPrefill();
+      return;
+    }
+    const incoming = nav?.prefill ?? readApplyPrefill();
     if (!incoming) return;
     setPrefill(incoming);
     setMode('SETTLE');
@@ -221,10 +258,10 @@ export default function ApplyForm() {
     if (Array.isArray(incoming.serviceScopes)) setScopes(incoming.serviceScopes);
     setIdentity((p) => ({
       ...p,
-      ...(incoming.applicantName != null ? { realName: incoming.applicantName } : {}),
-      ...(incoming.certNo != null ? { idCard: incoming.certNo } : {}),
-      ...(incoming.certExpire != null ? { idCardExpire: incoming.certExpire } : {}),
-      idCardLongTerm: !!incoming.certLongTerm,
+      ...(incoming.applicantName ? { realName: incoming.applicantName } : {}),
+      ...(incoming.certNo ? { idCard: incoming.certNo } : {}),
+      ...(incoming.certExpire ? { idCardExpire: incoming.certExpire } : {}),
+      ...(incoming.certLongTerm != null ? { idCardLongTerm: !!incoming.certLongTerm } : {}),
     }));
     if (Array.isArray(incoming.attachments)) setAttachments(incoming.attachments);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -266,15 +303,20 @@ export default function ApplyForm() {
         if (q.orgType) {
           setEditKind('JOIN');
           setMode('JOIN');
-          setLayer(q.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER');
+          // CONSOLE = 加入管理总台（虚拟团队，无归属团队下拉）；其余沿用服务商 / 代理商
+          setLayer(q.orgType === 'CONSOLE' ? 'CONSOLE' : q.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER');
           setTargetId(q.orgId ?? '');
-          setTargetFallback({
-            id: q.orgId,
-            name: q.orgName ?? '原团队',
-            phone: null,
-            regionLabel: q.regionLabel ?? null,
-            regionPath: q.regionPath ?? null,
-          });
+          setTargetFallback(
+            q.orgType === 'CONSOLE'
+              ? null
+              : {
+                  id: q.orgId,
+                  name: q.orgName ?? '原团队',
+                  phone: null,
+                  regionLabel: q.regionLabel ?? null,
+                  regionPath: q.regionPath ?? null,
+                },
+          );
           return;
         }
         setEditKind('SETTLE');
@@ -333,9 +375,9 @@ export default function ApplyForm() {
     setEditRegionPath(null);
   }, [tree, editRegionPath]);
 
-  /* ── 层次 / 区域变化 → 重新检索可加入团队 ── */
+  /* ── 层次 / 区域变化 → 重新检索可加入团队（管理总台为虚拟团队，无需检索） ── */
   useEffect(() => {
-    if (!isJoin) {
+    if (!isJoin || layer === 'CONSOLE') {
       setTargets([]);
       setTargetId('');
       return;
@@ -374,6 +416,7 @@ export default function ApplyForm() {
 
   /** 写入单个身份资料字段（User 表字段），同时清掉该字段的校验错误 */
   const setId = <K extends keyof IdentityMaterialFields>(key: K, value: IdentityMaterialFields[K]) => {
+    touchedRef.current.add(key);
     setIdentity((prev) => ({ ...prev, [key]: value }));
     clearErr(key);
   };
@@ -394,7 +437,8 @@ export default function ApplyForm() {
   function validate(): Record<string, string> {
     const errs: Record<string, string> = {};
     if (isJoin) {
-      if (!targetId) errs.target = t('userCenter.apply.needTarget');
+      // 加入管理总台：虚拟团队无需归属团队选择，仅校验申请说明
+      if (!isConsoleJoin && !targetId) errs.target = t('userCenter.apply.needTarget');
       if (!reason.trim()) errs.reason = t('userCenter.apply.reasonRequired');
       return errs;
     }
@@ -436,19 +480,22 @@ export default function ApplyForm() {
       // 隧道判定：重提时以**原单所属隧道**为准（编辑期已锁定申请类型，此处为纵深防御）
       const tunnelJoin = editingId ? editKind === 'JOIN' : isJoin;
       if (tunnelJoin) {
+        // 管理总台 = 虚拟团队：orgType=CONSOLE，后端固定 orgId='console'，无需传归属团队
+        const joinOrgType = isConsoleJoin ? 'CONSOLE' : layer;
+        const joinOrgId = isConsoleJoin ? undefined : targetId;
         if (editingId) {
           // 原单就地重提：沿用单号与团队关系，只更新可编辑内容，状态回 PENDING 重新进队列
           await api.post(`/api/user/join-applications/${editingId}/resubmit`, {
-            orgType: layer,
-            orgId: targetId,
+            orgType: joinOrgType,
+            orgId: joinOrgId,
             regionPath: selectedRegion?.regionPath ?? null,
             regionLabel: selectedRegion?.label ?? null,
             reason: reason.trim(),
           });
         } else {
           await api.post('/api/user/join-applications', {
-            orgType: layer,
-            orgId: targetId,
+            orgType: joinOrgType,
+            orgId: joinOrgId,
             regionPath: selectedRegion?.regionPath ?? null,
             regionLabel: selectedRegion?.label ?? null,
             reason: reason.trim(),
@@ -496,15 +543,21 @@ export default function ApplyForm() {
     desc,
     onClick,
     disabled,
+    testId,
   }: {
     checked: boolean;
     label: string;
     desc?: string;
     onClick: () => void;
     disabled?: boolean;
+    /** 与运营端同名单选卡的 testid，供双端一致性验收按枚举定位 */
+    testId?: string;
   }) => (
     <button
       type="button"
+      role="radio"
+      aria-checked={checked}
+      data-testid={testId}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       title={
@@ -521,6 +574,8 @@ export default function ApplyForm() {
       }`}
     >
       <span
+        aria-hidden
+        data-testid={testId ? `${testId}-dot` : undefined}
         className={`mt-[3px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
           checked ? 'border-[#D24830]' : 'border-[rgba(74,60,42,0.30)]'
         }`}
@@ -605,7 +660,7 @@ export default function ApplyForm() {
     <div className="space-y-4">
       {/* ── 主卡片：业务申请表单 ── */}
       <Panel title={t('userCenter.apply.formTitle', { defaultValue: '业务申请表单' })}>
-        <div className="space-y-4 px-4 py-4">
+        <div className="space-y-4 px-4 py-4" data-testid="panel-apply-type">
           {editingId && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D24830]/40 bg-[rgba(210,72,48,0.06)] px-3 py-2 text-[12.5px] text-[#8f1d24]">
               <span>
@@ -667,6 +722,7 @@ export default function ApplyForm() {
               <Label>{t('userCenter.apply.mode.label')}</Label>
               <div className="space-y-2">
                 <Radio
+                  testId="apply-radio-JOIN"
                   checked={mode === 'JOIN'}
                   label={t('userCenter.apply.mode.join')}
                   desc={t('userCenter.apply.mode.joinDesc')}
@@ -674,11 +730,16 @@ export default function ApplyForm() {
                   onClick={() => setMode('JOIN')}
                 />
                 <Radio
+                  testId="apply-radio-SETTLE"
                   checked={mode === 'SETTLE'}
                   label={t('userCenter.apply.mode.settle')}
                   desc={t('userCenter.apply.mode.settleDesc')}
                   disabled={!!editingId}
-                  onClick={() => setMode('SETTLE')}
+                  onClick={() => {
+                    // 管理总台层次仅属于「加入」隧道；切到入驻时回落到服务商，避免非法组合
+                    if (layer === 'CONSOLE') setLayer('PROVIDER');
+                    setMode('SETTLE');
+                  }}
                 />
               </div>
             </div>
@@ -686,28 +747,45 @@ export default function ApplyForm() {
               <Label>{t('userCenter.apply.layer.label')}</Label>
               <div className="space-y-2">
                 <Radio
+                  testId="apply-radio-PROVIDER"
                   checked={layer === 'PROVIDER'}
                   label={t('userCenter.apply.layer.provider')}
                   desc={t('userCenter.apply.layer.providerDesc')}
                   onClick={() => setLayer('PROVIDER')}
                 />
                 <Radio
+                  testId="apply-radio-AGENT"
                   checked={layer === 'AGENT'}
                   label={t('userCenter.apply.layer.agent')}
                   desc={t('userCenter.apply.layer.agentDesc')}
                   onClick={() => setLayer('AGENT')}
                 />
+                {/* 管理总台：仅「加入」隧道可选（入驻管线不展示，保持原有两项） */}
+                {isJoin && (
+                  <Radio
+                    testId="apply-radio-CONSOLE"
+                    checked={layer === 'CONSOLE'}
+                    label={t('userCenter.apply.layer.console', { defaultValue: '管理总台' })}
+                    desc={t('userCenter.apply.layer.consoleDesc', {
+                      defaultValue: '加入平台管理总台员工团队，由平台管理员审核',
+                    })}
+                    onClick={() => setLayer('CONSOLE')}
+                  />
+                )}
               </div>
             </div>
             {/* 操作提示：位于「申请层次」列右侧的选择指引 */}
-            <div className="rounded-[10px] border border-[rgba(74,60,42,0.12)] bg-[#fffefb] px-3 py-2.5">
+            <div
+              className="rounded-[10px] border border-[rgba(74,60,42,0.12)] bg-[#fffefb] px-3 py-2.5"
+              data-testid="apply-operation-tip"
+            >
               <div className="mb-1 text-[13px] font-semibold text-[#1d4ed8]">
                 {t('userCenter.apply.operationTipTitle', { defaultValue: '操作提示' })}
               </div>
               <ul className="space-y-1 text-[12px] leading-snug text-[#2563eb]">
                 <li>
                   {t('userCenter.apply.operationTip1', {
-                    defaultValue: '想加入已有的服务商 / 代理商团队，请选择「加入」，通过后获得团队员工身份。',
+                    defaultValue: '想加入已有的服务商 / 代理商 / 管理总台团队，请选择「加入」，通过后获得团队员工身份。',
                   })}
                 </li>
                 <li>
@@ -800,6 +878,8 @@ export default function ApplyForm() {
                     <button
                       key={s.value}
                       type="button"
+                      aria-pressed={on}
+                      data-testid={`apply-scope-${s.value}`}
                       onClick={() => {
                         setScopes(on ? scopes.filter((x) => x !== s.value) : [...scopes, s.value]);
                         clearErr('scopes');
@@ -819,8 +899,8 @@ export default function ApplyForm() {
             </div>
           )}
 
-          {/* ── 归属团队（仅加入隧道） ── */}
-          {isJoin && (
+          {/* ── 归属团队（仅加入隧道，管理总台为虚拟团队无需选择） ── */}
+          {isJoin && !isConsoleJoin && (
             <div>
               <Label required>{t('userCenter.apply.target.label')}</Label>
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -854,10 +934,18 @@ export default function ApplyForm() {
             </div>
           )}
 
-          {/* ── 主体资质材料（仅入驻隧道）：字段 = 账户详情「身份认证资料」User 表字段 ── */}
-          {!isJoin && (
-            <div className="rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#faf7f1] p-3" data-testid="panel-identity-material">
-              <Label>{t('userCenter.apply.material.title', { defaultValue: '主体资质材料' })}</Label>
+        </div>
+      </Panel>
+
+      {/* ── 主体资质材料：从「申请类型」板块拆出，作为其下方独立板块 ──
+          组件 / 字段 / 布局严格对齐运营端 UserApplyForm 的同名 Panel：
+          标题栏（Panel title）+ 浅米底字段区（bg-[#faf7f1]），字段 = 账户详情「身份认证资料」User 表 9 字段。
+          🔴 data-testid 放在外层包裹 div（含标题栏），保证既有 E2E 的板块文本 / 位置 / 截图断言不漂移。
+          入驻 + 加入×服务商/代理商 仍共用同一段 JSX，禁止复制第二份实现。 */}
+      {showMaterialPanel && (
+        <div data-testid="panel-identity-material">
+          <Panel title={t('userCenter.apply.material.title', { defaultValue: '主体资质材料' })}>
+            <div className="bg-[#faf7f1] px-4 py-4">
               <p className="mb-2 text-[12px] leading-snug text-[#6e5f4a]">
                 {t('userCenter.apply.material.hint', {
                   defaultValue: '材料随申请一并提交，代理商据此做资质一审；请填写与证件一致的信息。',
@@ -1024,6 +1112,8 @@ export default function ApplyForm() {
                     clearErr('attachments');
                   }}
                   tone="light"
+                  showIcon={false}
+                  boxBg="#f4f1ec"
                   accept="image/*,.pdf"
                   hint={t('userCenter.apply.material.attachmentsPh', {
                     defaultValue: '每行一个附件链接（营业执照 / 身份证正反面等）',
@@ -1034,33 +1124,26 @@ export default function ApplyForm() {
                 )}
               </div>
             </div>
-          )}
+          </Panel>
         </div>
-      </Panel>
+      )}
 
       {/* ── 申请说明 ── */}
       <Panel title={t('userCenter.apply.reasonTitle')}>
         <div className="px-4 py-4">
-          <textarea
+          <LongTextInput
             value={reason}
             maxLength={MAX_REASON}
-            onChange={(e) => {
-              setReason(e.target.value);
+            onChange={(v) => {
+              setReason(v);
               clearErr('reason');
             }}
             rows={5}
             placeholder={t('userCenter.apply.reasonPlaceholder')}
-            className={`w-full rounded-[10px] border p-3 text-[13.5px] outline-none ${
-              fieldErrors.reason ? 'border-[#c02b33]' : 'border-[rgba(74,60,42,0.16)]'
-            } focus:border-[#D24830]`}
+            error={fieldErrors.reason}
+            aiScene="apply_reason"
           />
-          <div className="mt-1 flex items-center justify-between text-[12px] text-[#6e5f4a]">
-            <span>{t('userCenter.apply.reasonHint')}</span>
-            <span className="tabular-nums">
-              {reason.length} / {MAX_REASON}
-            </span>
-          </div>
-          {fieldErrors.reason && <p className="mt-1 text-[12px] text-[#8f1d24]">{fieldErrors.reason}</p>}
+          <div className="mt-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.reasonHint')}</div>
           {error && <p className="mt-2 text-[13px] text-[#8f1d24]">{error}</p>}
           {toast && <p className="mt-2 text-[13px] text-[#0f5a4e]">{toast}</p>}
           <div className="mt-3 flex justify-end gap-3">

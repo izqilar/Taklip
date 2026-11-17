@@ -24,12 +24,23 @@ export async function consumeBridgeSession(): Promise<void> {
     });
     const data = await res.json().catch(() => null);
     if (res.ok && data?.accessToken) {
-      localStorage.setItem(TOKEN_KEY, data.accessToken);
-      // 与登录流程一致：把服务端给的 home 并入 user 落盘，刷新后工作台路由仍可读
-      localStorage.setItem(
-        USER_KEY,
-        JSON.stringify({ ...(data.user ?? {}), home: data.home }),
-      );
+      // 🔴 角色层门禁（与 web bootstrap 对称）：运营端仅接 ADMIN / AGENT / SERVICE_PROVIDER。
+      //    票据身份若为终端用户（origin=web / role=USER），绝不能在本端落库会话。
+      //    注意：超管「用户视角视察」走 subject 机制（运营端内部），不依赖本票据落 USER 会话，不受影响。
+      const home = data.home;
+      const origin = home?.origin;
+      const role = data.user?.role;
+      const isConsole = origin
+        ? origin === 'admin'
+        : role === 'ADMIN' || role === 'AGENT' || role === 'SERVICE_PROVIDER';
+      if (isConsole) {
+        localStorage.setItem(TOKEN_KEY, data.accessToken);
+        // 与登录流程一致：把服务端给的 home 并入 user 落盘，刷新后工作台路由仍可读
+        localStorage.setItem(
+          USER_KEY,
+          JSON.stringify({ ...(data.user ?? {}), home: data.home }),
+        );
+      }
     }
     // 清理 URL，避免刷新页面时重复触发
     const url = new URL(window.location.href);

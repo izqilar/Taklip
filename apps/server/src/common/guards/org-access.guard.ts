@@ -52,6 +52,14 @@ export class OrgAccessGuard implements CanActivate {
       throw new UnauthorizedException('需要登录后访问');
     }
 
+    // 0) 平台超级管理员：所有角色层（PROVIDER / AGENT / CONSOLE）恒有全权管理与编辑权限，
+    //    不受 requirePerm 限制。视察窗口下 InspectSubjectGuard 会把 role 改写为被视察对象
+    //    （如 ADMIN 视察代理商 → role=AGENT），此时 originalRole 仍是 ADMIN —— 必须据此放行，
+    //    否则跨层端点（如 provider/team）会把超级管理员误判成「非该组织有效成员」。
+    if (user.originalRole === 'ADMIN' || user.role === 'ADMIN') {
+      return true;
+    }
+
     // 1) legacy 角色命中 → 放行（拥有者拥有完整权限，不受 requirePerm 限制）
     if (meta.layer && LEGACY_ROLES[meta.layer]?.includes(user.role)) {
       return true;

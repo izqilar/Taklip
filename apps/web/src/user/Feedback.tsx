@@ -13,6 +13,7 @@ import {
   type Column,
   type ChipFilterDef,
 } from './shared';
+import { LongTextInput } from '@h5design/long-text';
 
 /** 反馈状态 → 双角色徽章（镜像运营端 TICKET_STATUS 色语义） */
 const ticketTone = (status?: string): 'warn' | 'accent' | 'bad' | 'ok' => {
@@ -127,14 +128,14 @@ function NewFeedbackModal({ onClose, onSubmitted }: { onClose: () => void; onSub
             <option key={tp} value={tp}>{t(`common:userCenter.ticketType.${tp}`)}</option>
           ))}
         </select>
-        <textarea
+        <LongTextInput
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(v) => setContent(v)}
           rows={4}
           placeholder={t('common:userCenter.feedback.contentPlaceholder')}
-          className="w-full rounded-lg border border-[rgba(74,60,42,0.16)] p-3 text-sm outline-none focus:border-[#D24830]"
+          error={err}
+          aiScene="feedback"
         />
-        {err && <p className="mt-1 text-xs text-red-500">{err}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-600">{t('common:button.cancel')}</button>
           <button type="button" disabled={saving} onClick={submit} className="rounded-lg bg-[#D24830] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">

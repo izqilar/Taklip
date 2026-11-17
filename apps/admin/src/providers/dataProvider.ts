@@ -42,6 +42,9 @@ const POLICY_DENIED_CODES = new Set([
  *        使 ADMIN 视察视角可代被视察对象执行操作。
  */
 export function withSubject(path: string, method?: string): string {
+  // 调用方已显式指定 subject（如流转中心深链按「工单受理组织」覆盖视察对象）时不得再注入，
+  // 否则 ?subject=A&subject=B 被 Express 解析成数组，服务端视察守卫会静默跳过改写。
+  if (/[?&]subject=/.test(path)) return path;
   const role = getStoredUser<{ role?: string }>()?.role;
   const subject = getSubject();
   if (role === 'ADMIN' && subject) {

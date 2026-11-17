@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Select, Form, Input, Typography, Tag, Drawer, Descriptions, message as antdMessage } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { dataProvider } from '../providers/dataProvider';
 import { getStoredUser } from '../utility';
 import { StatusTag } from '../components/common/StatusTag';
@@ -577,7 +578,7 @@ export const MessageList = () => {
             rules={[{ required: true, message: t('pages.msg.plsInputContent') }]}
             style={{ marginBottom: 0 }}
           >
-            <Input.TextArea rows={6} maxLength={4000} placeholder={t("pages.field.msgContent")} />
+            <LongTextArea rows={6} maxLength={4000} placeholder={t("pages.field.msgContent")} aiScene="message" />
           </Form.Item>
         </Form>
       </ReviewModal>

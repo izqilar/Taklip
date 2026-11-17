@@ -1,4 +1,11 @@
 {
+  "aiPolish": {
+    "polish": "AI билан сайқаллаш",
+    "polishing": "Сайқалланмоқда…",
+    "revert": "Сайқаллашни бекор қилиш",
+    "error": "Сайқаллаш муваффақиятсиз бўлди",
+    "emptyText": "Аввал матн киритинг"
+  },
   "member": {
     "imageOnly": "Please select an image file",
     "qualityHint": "The photo may have quality issues; retake or choose another photo. You can still submit and retry: ",

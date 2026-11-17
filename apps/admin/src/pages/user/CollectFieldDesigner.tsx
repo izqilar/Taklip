@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildCollectDefs, type CollectFieldDef, type CollectRegistryEntry } from '@h5design/core';
 import { C, inputStyle, btnGhost, useWcT } from './socialCircleParts';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 
 export interface CollectFieldDesignerProps {
   /** 受控：当前选中的占位符 key 集合 */
@@ -81,11 +82,13 @@ function PreviewControl({ def, tt }: { def: CollectFieldDef; tt: (k: string, f: 
 
   if (def.kind === 'textarea') {
     return (
-      <textarea
+      <LongTextArea
         readOnly
         rows={2}
+        maxLength={2000}
         placeholder={ph}
         style={{ ...readonlyInput, resize: 'none', minHeight: 52 }}
+        aiScene="note"
       />
     );
   }

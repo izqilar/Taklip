@@ -13,6 +13,7 @@ import { QUICK_MAKE_TYPES, getQuickMakeType, type QuickMakeType, type QuickMakeF
 import { applyFormData } from './applyFormData';
 import type { Project } from '@h5design/core';
 import { SchemaThumbnail } from '@/components/SchemaThumbnail';
+import { LongTextInput } from '@h5design/long-text';
 
 const STEP_TITLES = ['selectType', 'selectTemplate', 'fillForm'] as const;
 
@@ -209,12 +210,13 @@ export default function QuickMakeWizard() {
                 </label>
 
                 {f.type === 'textarea' ? (
-                  <textarea
+                  <LongTextInput
                     value={values[f.bind] || ''}
-                    onChange={(e) => setValues((v) => ({ ...v, [f.bind]: e.target.value }))}
+                    onChange={(v) => setValues((s) => ({ ...s, [f.bind]: v }))}
                     rows={3}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#D24830]"
                     placeholder={t(`quickMake.fields.${f.bind}`)}
+                    maxLength={1000}
+                    aiScene="note"
                   />
                 ) : f.type === 'image' ? (
                   <ImageField

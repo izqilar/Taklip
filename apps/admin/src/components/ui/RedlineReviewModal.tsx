@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Input, Checkbox, Tag, Typography, Divider, Alert, Button } from 'antd';
+import { LongTextArea } from './LongTextArea';
 import { T } from '../../config/theme';
 
 const { Text } = Typography;
@@ -212,7 +213,7 @@ export const RedlineReviewModal = ({
               审核意见{mode === 'reject' ? '（必填）' : '（可选）'}
               <span style={{ color: T.downInk }}> *</span>
             </Text>
-            <Input.TextArea
+            <LongTextArea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={3}
@@ -222,6 +223,7 @@ export const RedlineReviewModal = ({
                   ? '请说明驳回/红线拦截的具体原因，将反馈给服务商'
                   : '可填写放行说明（可选）'
               }
+              aiScene="review_opinion"
             />
           </div>
         </div>

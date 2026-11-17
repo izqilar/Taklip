@@ -142,12 +142,16 @@ try {
 
   /* ── S0 双端表单「入驻 × 代理商」链路静态校验（板块共用 + 同款提交契约）── */
   const webForm = fs.readFileSync(path.join(ROOT, 'apps/web/src/user/ApplyForm.tsx'), 'utf8');
-  const adminForm = fs.readFileSync(path.join(ROOT, 'apps/admin/src/pages/user/UserApply.tsx'), 'utf8');
-  check('S0 web 材料板块仅受入驻隧道约束（代理商同款）', /\{!isJoin && \(/.test(webForm) && /data-testid="panel-identity-material"/.test(webForm));
-  check('S0 运营端材料板块仅受入驻隧道约束（代理商同款）', /\{!isJoin && \(/.test(adminForm) && /data-testid="panel-identity-material"/.test(adminForm));
+  const adminForm = fs.readFileSync(path.join(ROOT, 'apps/admin/src/pages/user/UserApplyForm.tsx'), 'utf8');
+  check('S0 web 材料板块覆盖 加入×服务商/代理商 与 入驻（单份 JSX）', /\{showMaterialPanel && \(/.test(webForm) && /const showMaterialPanel = !isJoin \|\| layer === 'PROVIDER' \|\| layer === 'AGENT'/.test(webForm) && /data-testid="panel-identity-material"/.test(webForm));
+  check('S0 运营端材料板块覆盖 加入×服务商/代理商 与 入驻（单份 JSX）', /\{showMaterialPanel && \(/.test(adminForm) && /const showMaterialPanel = !isJoin \|\| layer === 'PROVIDER' \|\| layer === 'AGENT'/.test(adminForm) && /data-testid="panel-identity-material"/.test(adminForm));
   check('S0 双端提交都只带 identity 对象', (webForm.match(/identity: toIdentityMaterialInput\(identity\)/g) ?? []).length === 1 && (adminForm.match(/identity: toIdentityMaterialInput\(identity\)/g) ?? []).length === 1);
   check('S0 双端按申请层次派生 kind=agent', /layer === 'AGENT' \? 'agent' : 'provider'/.test(webForm) && /layer === 'AGENT' \? 'agent' : 'provider'/.test(adminForm));
-  check('S0 双端身份资料校验不区分层次', /if \(!isJoin\) \{/.test(adminForm) && /if \(!identity\.realName\.trim\(\)\)/.test(webForm));
+  // 2026-11-13 第九轮：运营端材料校验块守卫由 isJoin 改为 tunnelJoin（编辑重提按原单隧道）。
+  check('S0 双端身份资料校验不区分层次',
+    /const tunnelJoin = editingId \? editKind === 'JOIN' : isJoin/.test(adminForm)
+    && /if \(!tunnelJoin\) \{/.test(adminForm)
+    && /if \(!identity\.realName\.trim\(\)\)/.test(webForm));
   check(`S0 当前场景 kind=${AGENT ? 'agent' : 'provider'}`, basePayload.kind === (AGENT ? 'agent' : 'provider'));
   if (AGENT) {
     check('S0 代理商提交无需服务类型', !('serviceScopes' in basePayload));

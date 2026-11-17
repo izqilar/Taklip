@@ -31,6 +31,7 @@ import {
   type MemberListColumn,
 } from '@h5design/core';
 import CollectFieldDesigner from './CollectFieldDesigner';
+import { LongTextInput } from '@h5design/long-text';
 import {
   CircleTypeBadge,
   CIRCLE_TYPES,
@@ -614,11 +615,12 @@ export default function SocialCircleDetail() {
       const val = f === 'address' ? draft.address : f === 'remark' ? draft.remark : '';
       return (
         <Field key={f} label={label} className="sm:col-span-2">
-          <textarea
-            className={INPUT}
-            rows={2}
+          <LongTextInput
             value={val}
-            onChange={(e) => set(f === 'address' ? { address: e.target.value } : { remark: e.target.value })}
+            onChange={(v) => set(f === 'address' ? { address: v } : { remark: v })}
+            rows={2}
+            maxLength={500}
+            aiScene="note"
           />
         </Field>
       );
@@ -1247,7 +1249,7 @@ export default function SocialCircleDetail() {
               </select>
             </Field>
             <Field label={t('common:userCenter.circle.col.desc', { defaultValue: '简介' })}>
-              <textarea className={INPUT} rows={2} value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+              <LongTextInput value={editDesc} onChange={(v) => setEditDesc(v)} rows={2} maxLength={1000} aiScene="note" />
             </Field>
             <Field label={t('common:userCenter.circle.col.tags', { defaultValue: '标签' })} hint={t('common:userCenter.circle.tagsHint', { defaultValue: '多个标签用逗号分隔，如：北京, 婚礼, 2027' })}>
               <input className={INPUT} value={editTags} onChange={(e) => setEditTags(e.target.value)} />

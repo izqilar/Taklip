@@ -12,3 +12,4 @@ export * from './region';
 export * from './role';
 export * from './apply-content';
 export * from './identity-material';
+export * from './identity-cert-rules';

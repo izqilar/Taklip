@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Avatar, AutoComplete, Button, Checkbox, DatePicker, Input, Modal, Select, Spin, Tooltip, message } from 'antd';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 import dayjs from 'dayjs';
 import {
   EditOutlined,
@@ -24,7 +25,21 @@ import { useLayer } from '../../providers/layerContext';
 import { AvatarCropperModal } from '../../components/ui/AvatarCropperModal';
 import { RegionCascader } from '../../components/RegionCascader';
 // 2026-11-12：证件影像框与「业务申请表单 · 主体资质材料」共用同一共享组件（16:10 + hover 三按钮）。
-import { CertPhotoBox } from '@h5design/qualification-ui';
+// 2026-11-14：「身份认证资料」抽取为共享标准模块，四视角共用同一套字段顺序 / 联动 / 回填 / 校验 / 提示。
+import {
+  CertPhotoBox,
+  IdentityMaterialPanel,
+  useIdentityCertLinkage,
+  type IdentityCertFieldSpec,
+  type IdentityMaterialValues,
+} from '@h5design/qualification-ui';
+import {
+  isValidIdCard as isValidIdCardCore,
+  normalizeIdCardInput,
+  IDENTITY_CERT_TEXT,
+  type IdentityCertState,
+  type IdentityCertFieldKey,
+} from '@h5design/qualification';
 
 /** 账户详情页（运营端）：四层角色通用，按角色渲染 4 个全宽 panel。仅 operator 自身可编辑。 */
 
@@ -146,18 +161,10 @@ export const isEmail = (v?: string | null) => !!v && /^[^\s@]+@[^\s@]+\.[^\s@]+$
 
 /**
  * 大陆二代身份证号：18 位 + GB 11643-1999 mod 11-2 校验位验真。
- * 与服务端 `AuthService.isValidIdCard` 同一算法（服务端会二次校验，前端仅为即时反馈）。
+ * 与服务端 `AuthService.isValidIdCard` 同一算法；实现已收敛到共享规则内核，
+ * 避免 web / 运营端各写一份造成口径漂移。
  */
-export function isValidIdCard(v?: string | null) {
-  if (!v) return false;
-  const id = v.trim().toUpperCase();
-  if (!/^\d{17}[\dX]$/.test(id)) return false;
-  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
-  const checks = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
-  let sum = 0;
-  for (let i = 0; i < 17; i += 1) sum += Number(id[i]) * weights[i];
-  return checks[sum % 11] === id[17];
-}
+export const isValidIdCard = isValidIdCardCore;
 
 /** 上传图片到素材库：返回 URL，失败抛错 */
 async function uploadImageFile(file: File): Promise<string> {
@@ -465,7 +472,8 @@ export const ProfilePage = () => {
     const idCardInput = typeof payload.idCard === 'string' ? payload.idCard : undefined;
     const emailInput = typeof payload.email === 'string' ? payload.email : undefined;
     if (idCardInput !== undefined && idCardInput !== '' && !isValidIdCard(idCardInput)) {
-      message.error('身份证号校验失败：应为 18 位，且校验位不正确');
+      // 文案与 web 端、共享面板行内错误同源
+      message.error(IDENTITY_CERT_TEXT.invalidIdCard);
       return;
     }
     if (emailInput !== undefined && emailInput !== '' && !isEmail(emailInput)) {
@@ -629,12 +637,13 @@ export const ProfilePage = () => {
             <br />
             变更将写入操作审计（操作者 / 时间 / 理由 / 变更字段清单），敏感值在审计快照中保持脱敏。
           </div>
-          <Input.TextArea
+          <LongTextArea
             rows={3}
             value={reasonText}
             data-testid="edit-reason"
             placeholder="例如：用户致电申请更正手机号，已核验身份"
             onChange={(e) => setReasonText(e.target.value)}
+            aiScene="note"
           />
         </div>
       </Modal>
@@ -1171,7 +1180,17 @@ const UserSections = (p: SectionProps) => {
   );
 };
 
-/* ───────── 身份认证资料（四层角色通用） ───────── */
+/* ───────── 身份认证资料（四层角色通用 · 共享标准模块） ───────── */
+
+/**
+ * 共享面板外壳：`raw` 跳过 Panel 自动生成的 `.profile-grid`，
+ * 由共享模块把字段网格、工具行、提示条分区渲染，避免工具行被当成网格单元。
+ */
+const IdentityPanelShell = (p: {
+  title: string;
+  hint: string;
+  children?: React.ReactNode;
+}) => <Panel title={p.title} hint={p.hint} raw>{p.children}</Panel>;
 
 /**
  * 证件影像单元格（2026-11-12）：与「业务申请表单 · 主体资质材料」共用共享 `CertPhotoBox`。
@@ -1180,7 +1199,7 @@ const UserSections = (p: SectionProps) => {
  *  - 上传仍走既有素材通道 POST /api/assets/upload，落库随整页「保存」一起提交。
  */
 const CertImageField = ({
-  label, side, url, editing, readOnly, onChange,
+  label, side, url, editing, readOnly, onChange, fieldKey, fieldIndex,
 }: {
   label: string;
   side: 'front' | 'back';
@@ -1188,6 +1207,8 @@ const CertImageField = ({
   editing: boolean;
   readOnly?: boolean;
   onChange: (url: string) => void;
+  fieldKey?: string;
+  fieldIndex?: number;
 }) => {
   const [uploading, setUploading] = useState(false);
   const src = url ? absUrl(url) : '';
@@ -1202,7 +1223,7 @@ const CertImageField = ({
       .finally(() => setUploading(false));
   };
   return (
-    <div className="pfield">
+    <div className="pfield" data-field-key={fieldKey} data-field-index={fieldIndex}>
       <span className="pf-label">{label}</span>
       <div style={{ width: '100%', maxWidth: 248 }}>
         <CertPhotoBox
@@ -1219,6 +1240,11 @@ const CertImageField = ({
   );
 };
 
+/**
+ * 运营端四视角（用户 / 服务商 / 代理商 / 管理总台）唯一身份认证资料实现。
+ * 2026-11-14：字段顺序、联动、回填、校验、提示全部委托共享模块；
+ * 本组件只把 antd 控件适配成共享模块需要的渲染器。
+ */
 const IdentityPanel = ({
   profile,
   editing,
@@ -1240,192 +1266,233 @@ const IdentityPanel = ({
   /** 超管「显示完整信息」：查看态身份证号由掩码切明文（编辑态本就明文） */
   revealPii?: boolean;
 }) => {
-  // 身份证号为空 → 查看态统一「待完善」徽章（与 web 端 ValueOrPending 同口径）
-  const idValue = (editing ? form.idCard : profile.idCard) ?? '';
-  /**
-   * 只在「本次编辑真的改动了证件号」时提示校验失败：
-   * 历史数据里可能存在校验位不合法的旧号，一进编辑态就报红会误导操作者；
-   * 未改动时保存也不会提交该字段（save() 只提交变化项）。
-   */
-  const idChanged = editing && form.idCard !== undefined && (form.idCard ?? '') !== (profile.idCard ?? '');
-  const idInvalid = !!idValue && idChanged && !isValidIdCard(idValue);
-  const nameValue = (editing ? form.realName : profile.realName) ?? '';
-  const genderValue = (editing ? form.gender : profile.gender) ?? '';
-  const nationValue = (editing ? form.nation : profile.nation) ?? '';
-  const birthValue = (editing ? form.idCardBirthDate : profile.idCardBirthDate) ?? '';
-  const addrValue = (editing ? form.idCardAddress : profile.idCardAddress) ?? '';
-  const expireValue = (editing ? form.idCardExpire : profile.idCardExpire) ?? '';
+  const asStr = (v: unknown) => (v == null ? '' : String(v));
+  const pick = (k: string, fromView: boolean) =>
+    asStr(fromView ? (profile as any)[k] : (form as any)[k]);
+  const identityForm: IdentityMaterialValues = {
+    idCardFront: pick('idCardFront', !editing),
+    idCardBack: pick('idCardBack', !editing),
+    realName: pick('realName', !editing),
+    gender: pick('gender', !editing),
+    nation: pick('nation', !editing),
+    idCard: pick('idCard', !editing),
+    idCardBirthDate: pick('idCardBirthDate', !editing),
+    idCardAddress: pick('idCardAddress', !editing),
+    idCardExpire: pick('idCardExpire', !editing),
+    idCardLongTerm: editing ? longTerm : !!profile.idCardLongTerm,
+  };
+  const identityView: IdentityMaterialValues = {
+    idCardFront: asStr(profile.idCardFront),
+    idCardBack: asStr(profile.idCardBack),
+    realName: asStr(profile.realName),
+    gender: asStr(profile.gender),
+    nation: asStr(profile.nation),
+    idCard: asStr(profile.idCard),
+    idCardBirthDate: asStr(profile.idCardBirthDate),
+    idCardAddress: asStr(profile.idCardAddress),
+    idCardExpire: asStr(profile.idCardExpire),
+    idCardLongTerm: !!profile.idCardLongTerm,
+  };
 
-  return (
-    <Panel title="身份认证资料" hint="实名认证与证件影像">
-      <CertImageField
-        label="身份证 · 人像面"
-        side="front"
-        url={editing ? form.idCardFront : profile.idCardFront}
-        editing={editing}
-        readOnly={readOnly}
-        onChange={(u) => setForm((f) => ({ ...f, idCardFront: u }))}
-      />
-      <CertImageField
-        label="身份证 · 国徽面"
-        side="back"
-        url={editing ? form.idCardBack : profile.idCardBack}
-        editing={editing}
-        readOnly={readOnly}
-        onChange={(u) => setForm((f) => ({ ...f, idCardBack: u }))}
-      />
-      {/* 姓名 */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">姓名</span>
-          <Input
-            size="small"
-            value={nameValue}
-            placeholder="真实姓名"
-            onChange={(e) => setForm((f) => ({ ...f, realName: e.target.value }))}
-          />
-        </div>
-      ) : (
-        <Field label="姓名" value={nameValue || <StatusTag type="warn">待完善</StatusTag>} />
-      )}
-      {/* 性别 */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">性别</span>
-          <Select
-            size="small"
-            style={{ width: '100%' }}
-            value={genderValue || undefined}
-            onChange={(v) => setForm((f) => ({ ...f, gender: v }))}
-            options={GENDER_OPTS}
-            placeholder="请选择性别"
-          />
-        </div>
-      ) : (
-        <Field
-          label="性别"
-          value={genderValue ? genderLabel(genderValue) : <StatusTag type="warn">待完善</StatusTag>}
+  /* 共享联动控制器：证件号 → 出生日期 → 周岁 → 有效期 / 长期有效 */
+  const identityState: IdentityCertState = {
+    idCard: identityForm.idCard,
+    idCardBirthDate: identityForm.idCardBirthDate,
+    idCardExpire: identityForm.idCardExpire,
+    idCardLongTerm: identityForm.idCardLongTerm,
+  };
+  const patchIdentity = (next: IdentityCertState) => {
+    setForm((f) => ({
+      ...f,
+      idCard: next.idCard,
+      idCardBirthDate: next.idCardBirthDate,
+      idCardExpire: next.idCardExpire,
+    }));
+    setLongTerm(next.idCardLongTerm);
+  };
+  const linkage = useIdentityCertLinkage({
+    state: identityState,
+    baselineIdCard: asStr(profile.idCard),
+    patch: patchIdentity,
+  });
+
+  /** 非联动字段写回（姓名 / 性别 / 民族 / 住址 / 证件影像） */
+  const onPlainEdit = (key: IdentityCertFieldKey, v: string) => {
+    if (!['idCardFront', 'idCardBack', 'realName', 'gender', 'nation', 'idCardAddress'].includes(key)) return;
+    setForm((f) => ({ ...f, [key as EditableKey]: v }));
+  };
+
+  /** 编辑态控件 / 查看态字段的宿主适配（共享模块决定顺序与 onEdit） */
+  const renderField = (spec: IdentityCertFieldSpec): React.ReactNode => {
+    const active = spec.editing;
+    // data-testid 与 web 端同源（spec.testId）：两端 E2E 可用同一组选择器驱动五视角一致的行为。
+    const wrap = (children: React.ReactNode) => (
+      <div className="pfield" data-field-key={spec.key} data-field-index={spec.index} data-testid={`identity-field-${spec.key}`}>
+        <span className="pf-label">{spec.label}</span>
+        <div data-testid={spec.testId}>{children}</div>
+      </div>
+    );
+    const viewField = (value: React.ReactNode) => (
+      <Field label={spec.label} value={value} fieldKey={spec.key} fieldIndex={spec.index} />
+    );
+    const pending = <StatusTag type="warn">待完善</StatusTag>;
+
+    if (spec.key === 'idCardFront' || spec.key === 'idCardBack') {
+      const side = spec.key === 'idCardFront' ? 'front' : 'back';
+      return (
+        <CertImageField
+          label={spec.label}
+          side={side}
+          url={spec.url}
+          editing={active}
+          readOnly={spec.readOnly}
+          onChange={(u) => spec.onEdit(u)}
+          fieldKey={spec.key}
+          fieldIndex={spec.index}
         />
-      )}
-      {/* 民族（可输入可下拉组合框，与 web 端同口径，接入 56 民族） */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">民族</span>
-          <AutoComplete
-            size="small"
-            style={{ width: '100%' }}
-            value={nationValue || undefined}
-            onChange={(v) => setForm((f) => ({ ...f, nation: v }))}
-            options={NATIONS_56.map((n) => ({ value: n, label: n }))}
-            filterOption={(input, opt) => (opt?.value ?? '').includes(input)}
-            placeholder="可输入或选择民族"
-          />
-        </div>
-      ) : (
-        <Field label="民族" value={nationValue || <StatusTag type="warn">待完善</StatusTag>} />
-      )}
-      {/* 出生日期（日历组件，与 web 端同口径） */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">出生日期</span>
-          <DatePicker
-            size="small"
-            style={{ width: '100%' }}
-            value={birthValue ? dayjs(birthValue) : null}
-            format="YYYY-MM-DD"
-            onChange={(d) => setForm((f) => ({ ...f, idCardBirthDate: d ? d.format('YYYY-MM-DD') : '' }))}
-            placeholder="选择出生日期"
-          />
-        </div>
-      ) : (
-        <Field label="出生日期" value={birthValue || <StatusTag type="warn">待完善</StatusTag>} />
-      )}
-      {/* 身份证号 */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">身份证号</span>
-          <div>
+      );
+    }
+    if (active) {
+      switch (spec.key) {
+        case 'realName':
+          return wrap(
             <Input
               size="small"
-              value={idValue}
-              maxLength={18}
-              placeholder="18 位身份证号"
-              status={idInvalid ? 'error' : undefined}
-              onChange={(e) => setForm((f) => ({ ...f, idCard: e.target.value.trim() }))}
-            />
-            {idInvalid && (
-              <div style={{ marginTop: 4, fontSize: 12, color: T.down }}>
-                身份证号校验失败：应为 18 位，末位可为 X，校验位不正确
-              </div>
-            )}
-          </div>
+              value={spec.value}
+              placeholder="真实姓名"
+              onChange={(e) => spec.onEdit(e.target.value)}
+            />,
+          );
+        case 'gender':
+          return wrap(
+            <Select
+              size="small"
+              style={{ width: '100%' }}
+              value={spec.value || undefined}
+              onChange={(v) => spec.onEdit(v)}
+              options={GENDER_OPTS}
+              placeholder="请选择性别"
+            />,
+          );
+        case 'nation':
+          return wrap(
+            <AutoComplete
+              size="small"
+              style={{ width: '100%' }}
+              value={spec.value || undefined}
+              onChange={(v) => spec.onEdit(v)}
+              options={NATIONS_56.map((n) => ({ value: n, label: n }))}
+              filterOption={(input, opt) => (opt?.value ?? '').includes(input)}
+              placeholder="可输入或选择民族"
+            />,
+          );
+        case 'idCard':
+          return wrap(
+            <div>
+              <Input
+                size="small"
+                value={spec.value}
+                maxLength={18}
+                placeholder="18 位身份证号"
+                status={spec.error ? 'error' : undefined}
+                onChange={(e) => spec.onEdit(normalizeIdCardInput(e.target.value))}
+              />
+              {spec.error && (
+                <div style={{ marginTop: 4, fontSize: 12, color: T.down }}>{spec.error}</div>
+              )}
+            </div>,
+          );
+        case 'idCardBirthDate':
+          return wrap(
+            <DatePicker
+              size="small"
+              style={{ width: '100%' }}
+              value={spec.value ? dayjs(spec.value) : null}
+              format="YYYY-MM-DD"
+              onChange={(d) => spec.onEdit(d ? d.format('YYYY-MM-DD') : '')}
+              placeholder="选择出生日期"
+            />,
+          );
+        case 'idCardAddress':
+          return wrap(
+            <Input
+              size="small"
+              value={spec.value}
+              placeholder="身份证登记住址"
+              onChange={(e) => spec.onEdit(e.target.value)}
+            />,
+          );
+        case 'idCardExpire':
+          return wrap(
+            <DatePicker
+              size="small"
+              style={{ width: '100%' }}
+              value={spec.value ? dayjs(spec.value) : null}
+              format="YYYY-MM-DD"
+              disabled={spec.disabled}
+              onChange={(d) => spec.onEdit(d ? d.format('YYYY-MM-DD') : '')}
+              placeholder="年 /月/日"
+            />,
+          );
+        case 'idCardLongTerm':
+          return wrap(
+            <Checkbox checked={spec.checked} onChange={(e) => spec.onEdit(e.target.checked)}>
+              {spec.label}
+            </Checkbox>,
+          );
+        default:
+          return null;
+      }
+    }
+    switch (spec.key) {
+      case 'realName':
+        return viewField(spec.viewValue || pending);
+      case 'gender':
+        return viewField(spec.viewValue ? genderLabel(spec.viewValue) : pending);
+      case 'nation':
+        return viewField(spec.viewValue || pending);
+      case 'idCard':
+        return viewField(
+          profile.idCard ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              {revealPii ? profile.idCard : maskId(profile.idCard)}
+              {!readOnly && (
+                <Tooltip title="提交后需人工审核，审核期间不可再次修改">
+                  <IdcardOutlined style={{ color: T.ink3 }} />
+                </Tooltip>
+              )}
+            </span>
+          ) : pending,
+        );
+      case 'idCardBirthDate':
+        return viewField(spec.viewValue || pending);
+      case 'idCardAddress':
+        return viewField(spec.viewValue || pending);
+      case 'idCardExpire':
+        return viewField(profile.idCardLongTerm ? '长期有效' : (spec.viewValue || pending));
+      case 'idCardLongTerm':
+        return viewField(profile.idCardLongTerm ? '是' : '否');
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <IdentityMaterialPanel
+      linkage={linkage}
+      form={identityForm}
+      view={identityView}
+      editing={editing}
+      readOnly={readOnly}
+      onPlainEdit={onPlainEdit}
+      renderField={renderField}
+      Panel={IdentityPanelShell}
+      renderGrid={(children) => (
+        <div className="profile-grid" data-testid="panel-identity-material">
+          {children}
         </div>
-      ) : (
-        <Field
-          label="身份证号"
-          value={
-            profile.idCard ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                {revealPii ? profile.idCard : maskId(profile.idCard)}
-                {!readOnly && (
-                  <Tooltip title="提交后需人工审核，审核期间不可再次修改">
-                    <IdcardOutlined style={{ color: T.ink3 }} />
-                  </Tooltip>
-                )}
-              </span>
-            ) : (
-              <StatusTag type="warn">待完善</StatusTag>
-            )
-          }
-        />
       )}
-      {/* 住址 */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">住址</span>
-          <Input
-            size="small"
-            value={addrValue}
-            placeholder="身份证登记住址"
-            onChange={(e) => setForm((f) => ({ ...f, idCardAddress: e.target.value }))}
-          />
-        </div>
-      ) : (
-        <Field label="住址" value={addrValue || <StatusTag type="warn">待完善</StatusTag>} />
-      )}
-      {/* 2026-11-12：身份证号 | 住址 所在行下方新增「有效期至 | 长期有效」。
-          控件口径与「业务申请表单 · 主体资质材料」一致：日期选择器 + 复选框，
-          勾选长期有效后日期禁用；两处共用同一份 User 表字段，不另建表。 */}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">有效期至</span>
-          <DatePicker
-            size="small"
-            style={{ width: '100%' }}
-            value={expireValue ? dayjs(expireValue) : null}
-            format="YYYY-MM-DD"
-            disabled={longTerm}
-            onChange={(d) => setForm((f) => ({ ...f, idCardExpire: d ? d.format('YYYY-MM-DD') : '' }))}
-            placeholder="年 /月/日"
-          />
-        </div>
-      ) : (
-        <Field
-          label="有效期至"
-          value={profile.idCardLongTerm ? '长期有效' : (profile.idCardExpire || <StatusTag type="warn">待完善</StatusTag>)}
-        />
-      )}
-      {editing && !readOnly ? (
-        <div className="pfield">
-          <span className="pf-label">长期有效</span>
-          <Checkbox checked={longTerm} onChange={(e) => setLongTerm(e.target.checked)}>
-            长期有效
-          </Checkbox>
-        </div>
-      ) : (
-        <Field label="长期有效" value={profile.idCardLongTerm ? '是' : '否'} />
-      )}
-    </Panel>
+    />
   );
 };
 
@@ -1779,11 +1846,17 @@ const Panel = ({
   hint,
   footer,
   children,
+  raw = false,
 }: {
   title: string;
   hint: string;
   footer?: React.ReactNode;
   children: React.ReactNode;
+  /**
+   * 共享「身份认证资料」面板需要在网格之外再放工具行与提示条，
+   * 故允许跳过自动 `.profile-grid` 包裹，由调用方自行提供网格外壳。
+   */
+  raw?: boolean;
 }) => (
   <div className="profile-panel" style={S.panel}>
     <div className="panel-head" style={S.panelHead}>
@@ -1792,13 +1865,21 @@ const Panel = ({
         {hint}
       </span>
     </div>
-    <div className="profile-grid">{children}</div>
+    {raw ? children : <div className="profile-grid">{children}</div>}
     {footer}
   </div>
 );
 
-const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
-  <div className="pfield">
+const Field = ({
+  label, value, fieldKey, fieldIndex,
+}: {
+  label: string;
+  value: React.ReactNode;
+  /** 共享「身份认证资料」模块的字段顺序断言钩子（不改变布局） */
+  fieldKey?: string;
+  fieldIndex?: number;
+}) => (
+  <div className="pfield" data-field-key={fieldKey} data-field-index={fieldIndex}>
     <span className="pf-label">{label}</span>
     <span className="pf-val">{value ?? '—'}</span>
   </div>
@@ -1845,6 +1926,23 @@ const EditableField = ({
           value={(form.locale ?? 'zh-CN') as string}
           onChange={(v) => setForm((f) => ({ ...f, locale: v }))}
           options={SUPPORTED_LANGS.map((l) => ({ value: l.key, label: l.label }))}
+        />
+      </div>
+    );
+  }
+
+  // 2026-11-17：个人简介为长文本，接入带 AI 润色的标准模块（onChange 事件签名在此适配）
+  if (fieldKey === 'bio') {
+    return (
+      <div className="pfield">
+        <span className="pf-label">{label}</span>
+        <LongTextArea
+          rows={3}
+          maxLength={500}
+          value={value as string}
+          onChange={(e) => setForm((f) => ({ ...f, [fieldKey]: e.target.value }))}
+          placeholder={placeholder}
+          aiScene="note"
         />
       </div>
     );

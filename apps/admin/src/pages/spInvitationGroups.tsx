@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Modal, Form, Input, InputNumber, Select, Tag, message } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState } from '../components/common/EmptyState';
@@ -235,7 +236,7 @@ export function SPInvitationGroups() {
             <Select options={SCENE_OPTIONS} placeholder="选择投放场景" />
           </Form.Item>
           <Form.Item name="description" label="描述">
-            <Input.TextArea rows={3} placeholder="可选，备注分组用途" />
+            <LongTextArea rows={3} placeholder="可选，备注分组用途" aiScene="note" />
           </Form.Item>
           <Form.Item name="sortOrder" label="排序（越小越靠前）">
             <InputNumber min={0} defaultValue={0} style={{ width: '100%' }} />

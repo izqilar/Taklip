@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Space, Form, Input, Typography, Alert } from 'antd';
+import { LongTextArea } from '../ui/LongTextArea';
 import { t } from "../../i18n/t";
 import { T } from '../../config/theme';
 
@@ -74,7 +75,7 @@ export const ReviewActions = ({
       />
       <Form form={form} layout="vertical">
         <Form.Item name="reason" label={t('common.reviewComment')}>
-          <Input.TextArea rows={4} maxLength={500} placeholder={t('common.reviewCommentPlaceholder')} />
+          <LongTextArea rows={4} maxLength={500} placeholder={t('common.reviewCommentPlaceholder')} aiScene="review_opinion" />
         </Form.Item>
       </Form>
       <Space wrap>

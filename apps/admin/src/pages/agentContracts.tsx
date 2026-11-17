@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { Descriptions, Drawer, Modal, Input, Button, message, Form, Select, Switch, InputNumber, DatePicker, Radio, Space } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { useCan } from '@refinedev/core';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
@@ -421,11 +422,12 @@ export const AgentContracts = ({ variant = 'agent' }: { variant?: 'agent' | 'adm
           </Space>
         </Radio.Group>
         <div style={{ margin: '12px 0 8px', fontSize: 13, fontWeight: 600 }}>{t('col.note', '备注')}</div>
-        <Input.TextArea
+        <LongTextArea
           value={voidNote}
           onChange={(e) => setVoidNote(e.target.value)}
           rows={3}
           placeholder={t('pages.modal.voidNotePlaceholder', '可选：作废说明')}
+          aiScene="note"
         />
       </Modal>
 
@@ -451,11 +453,12 @@ export const AgentContracts = ({ variant = 'agent' }: { variant?: 'agent' | 'adm
           </Button>
         </div>
         <div style={{ margin: '12px 0 8px', fontSize: 13, fontWeight: 600 }}>{t('col.note', '备注')}</div>
-        <Input.TextArea
+        <LongTextArea
           value={advNote}
           onChange={(e) => setAdvNote(e.target.value)}
           rows={3}
           placeholder={t('pages.desc.advanceNotePlaceholder', '可选：本次推进的说明')}
+          aiScene="note"
         />
       </Modal>
     </>

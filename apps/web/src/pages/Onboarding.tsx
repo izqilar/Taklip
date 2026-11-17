@@ -14,6 +14,7 @@ import { api } from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
 import { CertUpload } from '@/user/CertUpload';
 import { writeApplyPrefill, type ApplyPrefill } from '@/user/applyPrefill';
+import { LongTextInput } from '@h5design/long-text';
 
 type Intent = 'provider' | 'agent';
 type RegionNode = {
@@ -324,11 +325,12 @@ export default function Onboarding() {
 
           <div>
             <label className={labelCls}>{t('onboarding.reason')}</label>
-            <textarea
+            <LongTextInput
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(v) => setReason(v)}
               rows={3}
-              className={inputCls}
+              maxLength={1000}
+              aiScene="note"
             />
           </div>
 

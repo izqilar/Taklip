@@ -355,6 +355,8 @@ export class ConsoleDashboardController {
     let feedbackPending = 0;
     // ⑧ 「团队管理」待办：本组织收到的「加入团队」在途申请数（仅服务商 / 代理商自身视角统计）
     let joinPending = 0;
+    // 总台全平台「加入团队」待接收总数（跨组织，区别于 SP/AGENT 的本组织 joinPending）
+    let joinPendingAll = 0;
     if (isEndUser) {
       const targetRole = me.role === 'USER' ? 'USER' : 'SERVICE_PROVIDER';
       const vis = this.messageVisibleWhere(me.regionPath, targetRole, me.id);
@@ -396,6 +398,10 @@ export class ConsoleDashboardController {
       joinPending = await this.prisma.teamJoinApplication.count({
         where: { orgType: me.role === 'AGENT' ? 'AGENT' : 'PROVIDER', orgId: me.id, status: 'PENDING' },
       });
+    }
+    if (me.role === 'ADMIN') {
+      // 总台全平台「加入团队」待接收（CONSOLE 监察台角标 joinPendingAll）。
+      joinPendingAll = await this.prisma.teamJoinApplication.count({ where: { status: 'PENDING' } });
     }
 
     // ⑨ 代理商视角专属角标（v2 红线闸口 + 辖区治理）。
@@ -549,6 +555,7 @@ export class ConsoleDashboardController {
       messagePending,
       feedbackPending,
       joinPending,
+      joinPendingAll,
       flowPending,
       // ── 代理商视角新增角标 ──
       onboarding,

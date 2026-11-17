@@ -26,6 +26,7 @@
  * 保证三端字段口径一致（唯一真相源：core 的 MEMBER_FIELD_BY_COLLECT_KEY + 添加成员弹窗）。
  */
 import { MEMBER_FIELD_BY_COLLECT_KEY, deriveMemberTitle, type CollectControlKind } from '@h5design/core';
+import { LongTextInput } from '@h5design/long-text';
 import { MEMBER_GENDERS, MEMBER_RELATIONS } from './socialCircleParts';
 
 /** 采集字段精简本地类型（仅取渲染所需字段，避免强依赖 core 运行时结构） */
@@ -159,12 +160,13 @@ export function CollectFieldPreview({
           return (
             <label key={f.key} className="block sm:col-span-2">
               <span className="mb-1 block text-xs text-gray-500">{label}</span>
-              <textarea
-                className={inputClass}
+              <LongTextInput
+                value={val(f.key)}
+                onChange={(v) => set(f.key)({ target: { value: v } })}
                 rows={2}
                 disabled={!editable}
-                value={val(f.key)}
-                onChange={set(f.key)}
+                maxLength={2000}
+                aiScene="note"
               />
             </label>
           );

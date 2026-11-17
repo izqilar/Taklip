@@ -472,10 +472,16 @@ export class StaffService {
 
     const serviceType = orgType === 'PROVIDER' ? (opts?.serviceType ?? '').toString().trim() || null : null;
     const rolePool = staffRolePool(orgType, serviceType);
-    // 默认岗位（决策 3：定岗在审批侧）。取「执行专员」这类最小权限内置岗位作为兜底，
-    // 避免直接套用「负责人」（该岗位默认带全量权限 + provider 数据范围）造成默认越权；
+    // 默认岗位（决策 3：定岗在审批侧）。
+    //  - PROVIDER/AGENT：取「执行专员 / 客服专员」这类最小权限内置岗位作为兜底；
+    //  - CONSOLE：取权限最小、数据范围为 self 的「客服/工单」作为兜底，
+    //    严禁使用 rolePool[0]（CONSOLE 池首位为「超级管理员」，默认带 role:manage / settings:manage，会造成默认越权）；
     // 随后由拥有者在「员工角色」页按实际情况调整。
-    const defaultRole = ['执行专员', '客服专员'].find((r) => rolePool.includes(r)) ?? rolePool[0] ?? '成员';
+    const safeFallback =
+      orgType === 'CONSOLE'
+        ? '客服/工单'
+        : ['执行专员', '客服专员'].find((r) => rolePool.includes(r));
+    const defaultRole = (safeFallback && rolePool.includes(safeFallback) ? safeFallback : rolePool[0]) ?? '成员';
     const staffRole = (opts?.staffRole ?? '').toString().trim() || defaultRole;
     if (!staffRole) throw new BadRequestException('岗位不能为空');
     const meta = staffRoleMetaOf(orgType, staffRole);
@@ -603,6 +609,97 @@ export class StaffService {
     );
 
     return updated;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * 总台（CONSOLE）跨组织「加入团队」申请监察台
+   *
+   * 与 SP/AGENT 的「本组织队列」对照：CONSOLE 是平台治理视角（ALL 作用域），
+   * 既全量监察所有服务商/代理商的加入申请（可代目标组织执行接收/拒绝，治理升级），
+   * 也承接用户「加入管理总台团队」的申请（TeamJoinApplication.orgType = CONSOLE，orgId 固定 'console'）。
+   *
+   * 列表/详情只读；接收/拒绝复用既有 acceptJoin/rejectJoin（按申请记录的
+   * orgType/orgId 落到对应组织，落库 OrgStaff + 流转留痕与 SP/AGENT 完全一致）。
+   * ═══════════════════════════════════════════════════════════════════════ */
+
+  /** 目标组织名称（PROVIDER/AGENT 的 orgId 即对应 User.id；CONSOLE 为虚拟组织，固定显示「管理总台」） */
+  private async resolveOrgName(orgType: string, orgId: string): Promise<string> {
+    if (orgType === 'CONSOLE') return '管理总台';
+    const u = await this.prisma.user.findUnique({
+      where: { id: orgId },
+      select: { nickname: true, realName: true },
+    });
+    return u?.realName || u?.nickname || orgId;
+  }
+
+  /** 跨组织全量队列（支持 orgType / status / 关键字过滤），并解析目标组织名 */
+  async listJoinQueueAll(opts: { orgType?: string; status?: string; q?: string }) {
+    const where: any = {};
+    if (opts.orgType && (opts.orgType === 'PROVIDER' || opts.orgType === 'AGENT' || opts.orgType === 'CONSOLE')) {
+      where.orgType = opts.orgType;
+    }
+    if (opts.status && opts.status !== 'ALL') where.status = opts.status;
+    if (opts.q && opts.q.trim()) {
+      const q = opts.q.trim();
+      where.user = {
+        OR: [
+          { realName: { contains: q } },
+          { nickname: { contains: q } },
+          { phone: { contains: q } },
+        ],
+      };
+    }
+    const rows = await this.prisma.teamJoinApplication.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 300,
+      include: {
+        user: { select: { id: true, nickname: true, realName: true, phone: true, avatar: true, role: true } },
+      },
+    });
+    const items: any[] = rows.map((r) => ({ ...r, code: joinAppCode(r.createdAt, r.id) }));
+    const orgIds = Array.from(new Set(items.map((i) => i.orgId)));
+    if (orgIds.length) {
+      const orgs = await this.prisma.user.findMany({
+        where: { id: { in: orgIds } },
+        select: { id: true, nickname: true, realName: true },
+      });
+      const nameMap = new Map(orgs.map((o) => [o.id, o.realName || o.nickname || o.id]));
+      for (const it of items) {
+        // CONSOLE 为虚拟组织（orgId='console' 非真实 User），固定显示「管理总台」，不走 user 反查
+        it.orgName = it.orgType === 'CONSOLE' ? '管理总台' : (nameMap.get(it.orgId) ?? it.orgId);
+      }
+    }
+    return { items, total: items.length };
+  }
+
+  /** 单条申请（不受组织归属约束，总台全量可见） */
+  async oneJoinAll(id: string) {
+    const app = await this.prisma.teamJoinApplication.findFirst({
+      where: { id },
+      include: {
+        user: { select: { id: true, nickname: true, realName: true, phone: true, avatar: true, role: true } },
+      },
+    });
+    if (!app) throw new NotFoundException('申请不存在或无权操作');
+    const orgName = await this.resolveOrgName(app.orgType, app.orgId);
+    return { ...app, code: joinAppCode(app.createdAt, app.id), orgName };
+  }
+
+  /** 接收（治理升级）：代目标组织执行，落到申请记录的 orgType/orgId */
+  async acceptJoinAll(actor: JwtUser, id: string, opts?: { staffRole?: string; serviceType?: string }) {
+    const app = await this.prisma.teamJoinApplication.findFirst({ where: { id } });
+    if (!app) throw new NotFoundException('申请不存在');
+    const orgName = await this.resolveOrgName(app.orgType, app.orgId);
+    return this.acceptJoin(actor, app.orgType as OrgType, app.orgId, orgName, id, opts);
+  }
+
+  /** 拒绝（治理升级）：代目标组织执行 */
+  async rejectJoinAll(actor: JwtUser, id: string, reviewNote: string) {
+    const app = await this.prisma.teamJoinApplication.findFirst({ where: { id } });
+    if (!app) throw new NotFoundException('申请不存在');
+    const orgName = await this.resolveOrgName(app.orgType, app.orgId);
+    return this.rejectJoin(actor, app.orgType as OrgType, app.orgId, orgName, id, reviewNote);
   }
 
   /**

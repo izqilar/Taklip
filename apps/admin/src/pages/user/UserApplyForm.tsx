@@ -140,6 +140,10 @@ export const UserApplyForm = () => {
   /** 编辑重提：原申请 id / 所属隧道（JOIN | SETTLE），由详情页「编辑并重新提交」按钮带入 */
   const editId = params.get('edit') || '';
   const editKindParam = (params.get('kind') || '').toUpperCase();
+  /** 🔴 代理商视角「新建」资格申请：代理商只能加入管理总台团队 —— 表单收敛为唯一
+   *  「加入管理总台团队」隧道（orgType=CONSOLE），隐藏申请类型 / 层次 / 区域 / 归属团队 / 材料。
+   *  编辑重提（带 edit=）保留完整表单，避免破坏历史 JOIN/SETTLE 原单的就地重提契约。 */
+  const isAgentNewApply = from === 'agent' && !editId;
 
   /* ── 表单状态 ── */
   const [mode, setMode] = useState<ApplyMode>('JOIN');
@@ -175,7 +179,7 @@ export const UserApplyForm = () => {
   const isJoin = mode === 'JOIN';
   /** 「主体资质材料」显示范围：入驻全层次 + 加入 × 服务商 / 代理商（与 web 端同口径）。
    *  🔴 2026-11-12：与 web 表单共用同一段板块 JSX，不在运营端另建第二份实现。 */
-  const showMaterialPanel = !isJoin || layer === 'PROVIDER' || layer === 'AGENT';
+  const showMaterialPanel = !isAgentNewApply && (!isJoin || layer === 'PROVIDER' || layer === 'AGENT');
   const provinces = useMemo(() => tree.filter((r) => r.level === 1), [tree]);
   const cities = useMemo(() => provinces.find((p) => p.id === provinceId)?.children ?? [], [provinces, provinceId]);
   const districts = useMemo(() => cities.find((c) => c.id === cityId)?.children ?? [], [cities, cityId]);
@@ -374,8 +378,9 @@ export const UserApplyForm = () => {
     const reasonText = reason.trim();
     if (!reasonText) return void message.warning(A('reasonRequired', '请填写申请说明'));
     // 隧道判定：重提以原单所属隧道为准（编辑期申请类型已锁定，此处为纵深防御）
-    const tunnelJoin = editingId ? editKind === 'JOIN' : isJoin;
-    if (tunnelJoin && !targetId) return void message.warning(A('needTarget', '请选择要加入的团队'));
+    // 代理商新建强制 JOIN × CONSOLE（管理总台虚拟团队）
+    const tunnelJoin = isAgentNewApply ? true : editingId ? editKind === 'JOIN' : isJoin;
+    if (tunnelJoin && !isAgentNewApply && !targetId) return void message.warning(A('needTarget', '请选择要加入的团队'));
     // 重提时若未重新选择区域，沿用原单区域（新建时 fallbackRegion 恒为 null，契约不变）
     const region = selectedRegion ?? fallbackRegion;
     if (!tunnelJoin && layer === 'AGENT' && !region) return void message.warning(A('needRegion', '代理商入驻须选择完整辖区（省 / 市 / 区县）'));
@@ -401,10 +406,11 @@ export const UserApplyForm = () => {
       const body = tunnelJoin
         ? {
             userId: uid,
-            orgType: layer,
-            orgId: targetId,
-            regionPath: region?.regionPath ?? null,
-            regionLabel: region?.label ?? null,
+            // 代理商新建 = 加入管理总台（虚拟团队 orgId='console'），无需归属团队 / 辖区
+            orgType: isAgentNewApply ? 'CONSOLE' : layer,
+            orgId: isAgentNewApply ? undefined : targetId,
+            regionPath: isAgentNewApply ? null : region?.regionPath ?? null,
+            regionLabel: isAgentNewApply ? null : region?.label ?? null,
             reason: reasonText,
           }
         : {
@@ -621,43 +627,83 @@ export const UserApplyForm = () => {
           </div>
         )}
 
-        {/* 三栏：申请类型 / 申请层次 / 操作提示 —— 与 web 端 md:grid-cols-3 同构 */}
-        <div style={{ padding: '14px 16px', display: 'grid', gap: 16, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-          <div style={{ minWidth: 0 }}>
-            {fieldLabel(A('mode.label', '申请类型'))}
-            {radioCard(isJoin, A('mode.join', '加入'), A('mode.joinDesc', '加入已有的服务商 / 代理商团队，身份仍为普通用户'), () => setMode('JOIN'), 'apply-radio-JOIN', !!editingId)}
-            {radioCard(!isJoin, A('mode.settle', '入驻'), A('mode.settleDesc', '资格升级成为服务商 / 代理商主体，由总台审批'), () => setMode('SETTLE'), 'apply-radio-SETTLE', !!editingId)}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            {fieldLabel(A('layer.label', '申请层次'))}
-            {radioCard(layer === 'PROVIDER', A('layer.provider', '服务商'), A('layer.providerDesc', '提供婚礼服务，管理作品与模板'), () => setLayer('PROVIDER'), 'apply-radio-PROVIDER')}
-            {radioCard(layer === 'AGENT', A('layer.agent', '代理商'), A('layer.agentDesc', '管辖指定辖区（省 / 市 / 区县）'), () => setLayer('AGENT'), 'apply-radio-AGENT')}
-          </div>
-          {/* 操作提示：与 web 端同款蓝色说明卡，位于「申请层次」右侧 */}
-          <div
-            data-testid="apply-operation-tip"
-            style={{
-              minWidth: 0,
-              borderRadius: 10,
-              border: `1px solid ${T.border}`,
-              background: T.bg,
-              padding: '10px 12px',
-            }}
-          >
-            <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 600, color: TIP_TITLE }}>
-              {A('operationTipTitle', '操作提示')}
+        {isAgentNewApply ? (
+          /* ── 代理商新建：代理商只能加入管理总台团队，收敛为唯一单选项 + 专属操作提示 ── */
+          <div style={{ padding: '14px 16px', display: 'grid', gap: 16, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <div style={{ minWidth: 0 }}>
+              {fieldLabel(A('mode.label', '申请类型'))}
+              {radioCard(
+                true,
+                A('mode.joinConsole', '加入管理总台团队'),
+                A('mode.joinConsoleDesc', '加入平台管理总台员工团队，由平台管理员审核'),
+                () => {},
+                'apply-radio-JOIN_CONSOLE',
+                true,
+              )}
             </div>
-            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 4, fontSize: 12, lineHeight: 1.45, color: TIP_TEXT }}>
-              <li>{A('operationTip1', '想加入已有的服务商 / 代理商团队，请选择「加入」，通过后获得团队员工身份。')}</li>
-              <li>{A('operationTip2', '想成为独立的服务商 / 代理商主体，请选择「入驻」，由辖区代理商一审、管理总台终审。')}</li>
-              <li>{A('operationTip3', '申请层次决定资质要求：服务商需选择服务类型，代理商需将辖区选到区县。')}</li>
-            </ul>
+            <div
+              data-testid="apply-operation-tip"
+              style={{
+                minWidth: 0,
+                borderRadius: 10,
+                border: `1px solid ${T.border}`,
+                background: T.bg,
+                padding: '10px 12px',
+              }}
+            >
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 600, color: TIP_TITLE }}>
+                {A('operationTipTitle', '操作提示')}
+              </div>
+              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 4, fontSize: 12, lineHeight: 1.45, color: TIP_TEXT }}>
+                <li>
+                  {A(
+                    'agentConsoleTip',
+                    '你将加入管理总台的员工团队或组织，管理员审批通过后，获得团队员工身份。',
+                  )}
+                </li>
+              </ul>
+            </div>
           </div>
-        </div>
+        ) : (
+          /* 三栏：申请类型 / 申请层次 / 操作提示 —— 与 web 端 md:grid-cols-3 同构 */
+          <div style={{ padding: '14px 16px', display: 'grid', gap: 16, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            <div style={{ minWidth: 0 }}>
+              {fieldLabel(A('mode.label', '申请类型'))}
+              {radioCard(isJoin, A('mode.join', '加入'), A('mode.joinDesc', '加入已有的服务商 / 代理商团队，身份仍为普通用户'), () => setMode('JOIN'), 'apply-radio-JOIN', !!editingId)}
+              {radioCard(!isJoin, A('mode.settle', '入驻'), A('mode.settleDesc', '资格升级成为服务商 / 代理商主体，由总台审批'), () => setMode('SETTLE'), 'apply-radio-SETTLE', !!editingId)}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              {fieldLabel(A('layer.label', '申请层次'))}
+              {radioCard(layer === 'PROVIDER', A('layer.provider', '服务商'), A('layer.providerDesc', '提供婚礼服务，管理作品与模板'), () => setLayer('PROVIDER'), 'apply-radio-PROVIDER')}
+              {radioCard(layer === 'AGENT', A('layer.agent', '代理商'), A('layer.agentDesc', '管辖指定辖区（省 / 市 / 区县）'), () => setLayer('AGENT'), 'apply-radio-AGENT')}
+            </div>
+            {/* 操作提示：与 web 端同款蓝色说明卡，位于「申请层次」右侧 */}
+            <div
+              data-testid="apply-operation-tip"
+              style={{
+                minWidth: 0,
+                borderRadius: 10,
+                border: `1px solid ${T.border}`,
+                background: T.bg,
+                padding: '10px 12px',
+              }}
+            >
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 600, color: TIP_TITLE }}>
+                {A('operationTipTitle', '操作提示')}
+              </div>
+              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 4, fontSize: 12, lineHeight: 1.45, color: TIP_TEXT }}>
+                <li>{A('operationTip1', '想加入已有的服务商 / 代理商 / 管理总台团队，请选择「加入」，通过后获得团队员工身份。')}</li>
+                <li>{A('operationTip2', '想成为独立的服务商 / 代理商主体，请选择「入驻」，由辖区代理商一审、管理总台终审。')}</li>
+                <li>{A('operationTip3', '申请层次决定资质要求：服务商需选择服务类型，代理商需将辖区选到区县。')}</li>
+              </ul>
+            </div>
+          </div>
+        )}
 
-        <div style={{ padding: '0 16px 14px' }}>
-          {/* 与 web 同口径：加入隧道「所属区域（选填）」，入驻隧道「所属区域 *」 */}
-          {fieldLabel(A('region.label', '所属区域'), { required: !isJoin, optional: isJoin })}
+        {!isAgentNewApply && (
+          <div style={{ padding: '0 16px 14px' }}>
+            {/* 与 web 同口径：加入隧道「所属区域（选填）」，入驻隧道「所属区域 *」 */}
+            {fieldLabel(A('region.label', '所属区域'), { required: !isJoin, optional: isJoin })}
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))' }}>
             <Select
               value={provinceId || undefined}
@@ -690,10 +736,11 @@ export const UserApplyForm = () => {
               onChange={(v) => setDistrictId(v ?? '')}
             />
           </div>
-        </div>
+          </div>
+        )}
 
         {/* 归属团队：仅「加入」隧道可见（「入驻」为资格升级，无需选择目标团队） */}
-        {isJoin && (
+        {isJoin && !isAgentNewApply && (
           <div style={{ padding: '0 16px 14px' }}>
             {fieldLabel(A('target.label', '归属团队'), { required: true })}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>

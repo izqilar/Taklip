@@ -9,6 +9,7 @@ import {
   Space,
   message,
 } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { useCustomMutation } from '@refinedev/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { GenericListPage } from '../components/GenericListPage';
@@ -325,10 +326,11 @@ const EditModal = ({
             { min: 2, message: t('pages.msg.requiredReason') },
           ]}
         >
-          <Input.TextArea
+          <LongTextArea
             rows={3}
             maxLength={200}
             placeholder={t('pages.ph.editReasonPlaceholder')}
+            aiScene="review_opinion"
           />
         </Form.Item>
         {/* 资质相关的服务子集维持只读展示，避免误改；如需调整走「审核」流程 */}
@@ -448,7 +450,7 @@ const DeleteModal = ({
           required
           style={{ marginBottom: 8 }}
         >
-          <Input.TextArea
+          <LongTextArea
             rows={3}
             maxLength={200}
             value={reason}
@@ -457,6 +459,7 @@ const DeleteModal = ({
               'pages.ph.deleteReasonPlaceholder',
               '请说明删除原因（如：注册后从未使用 / 测试脏数据），用于审计追溯…',
             )}
+            aiScene="review_opinion"
           />
         </Form.Item>
       </Form>

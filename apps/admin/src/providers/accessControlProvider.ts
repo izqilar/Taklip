@@ -90,6 +90,10 @@ function canSeeByRole(resource: string | undefined, role: string | undefined, st
     resource === 'admin/qualifications' ||
     resource === 'admin/roles' ||
     resource === 'admin/settings' ||
+    // 「AI接入」（模型接入 + 渲染角色设置）：平台设置组，与 admin/settings 同口径，仅总台 ADMIN
+    resource === 'admin/ai-providers' ||
+    // 用户画像标签字典：平台设置组，口径唯一真源，仅总台 ADMIN 可维护
+    resource === 'admin/profile-tags' ||
     resource === 'admin/audit-logs'
   ) {
     return role === 'ADMIN';

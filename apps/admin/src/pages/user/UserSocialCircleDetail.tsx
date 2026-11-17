@@ -44,6 +44,7 @@ import {
   type MemberListColumn,
 } from '@h5design/core';
 import CollectFieldDesigner from './CollectFieldDesigner';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 
 /**
  * 运营端（用户 / 服务商视角）· 社交圈详情 / 名单页
@@ -466,7 +467,14 @@ export default function UserSocialCircleDetail() {
       const val = f === 'address' ? draft.address : f === 'remark' ? draft.remark : '';
       return (
         <Field key={f} label={label}>
-          <textarea style={{ ...inputStyle, resize: 'none', minHeight: 52 }} rows={2} value={val} onChange={(e) => set(f === 'address' ? { address: e.target.value } : { remark: e.target.value })} />
+          <LongTextArea
+            style={{ ...inputStyle, resize: 'none', minHeight: 52 }}
+            rows={2}
+            maxLength={500}
+            value={val}
+            onChange={(e) => set(f === 'address' ? { address: e.target.value } : { remark: e.target.value })}
+            aiScene="note"
+          />
         </Field>
       );
     }
@@ -983,7 +991,14 @@ export default function UserSocialCircleDetail() {
               </select>
             </Field>
             <Field label={tt('circle.col.desc', '简介')}>
-              <textarea style={{ ...inputStyle, resize: 'none', minHeight: 52 }} rows={2} value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+              <LongTextArea
+                style={{ ...inputStyle, resize: 'none', minHeight: 52 }}
+                rows={2}
+                maxLength={1000}
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                aiScene="note"
+              />
             </Field>
             <Field label={tt('circle.col.tags', '标签')} hint={tt('circle.tagsHint', '多个标签用逗号分隔')}>
               <input style={inputStyle} value={editTags} onChange={(e) => setEditTags(e.target.value)} />

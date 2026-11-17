@@ -8,9 +8,13 @@ import {
   clearTokens,
   getStoredUser,
   setStoredUser,
+  issueBridgeTicket,
+  isConsoleLogin,
+  ADMIN_BASE,
   type UserInfo,
   type ServiceRole,
   type MemberStateSummary,
+  type AuthResponse,
 } from '@/api/client';
 
 interface AuthState {
@@ -30,6 +34,12 @@ interface AuthState {
    * store 层不持有任何语言文案，由视图层 t() 翻译。
    */
   error: string | null;
+  /**
+   * 角色层登录分流：若登录账号属于运营端（home.origin=admin，即 SP/AGENT/ADMIN），
+   * 本端**不落任何会话**，仅记录带一次性票据的运营端目标 URL，由 Login 页立即跳转。
+   * 与运营端 authProvider 对 USER 的桥接处理严格对称（v2 §4.1 / 角色边界铁律）。
+   */
+  redirectToConsole: string | null;
   /** 整型会员状态：0=PRE_ACTIVE 预备会员 / 1=ACTIVE 正式会员 */
   memberState: number | null;
   /** 会员状态摘要（转正缺失项 + 展示层能力矩阵），转正成功后刷新 */
@@ -128,6 +138,31 @@ function roleFlags(user: UserInfo | null) {
   };
 }
 
+/**
+ * 角色层登录分流（web 端 ↔ 运营端对称门禁）。
+ *
+ * 服务端 ROLE_HOME 规定 SP/AGENT/ADMIN 的落点是运营端（:5174）。若这些账号从 web 入口登录，
+ * 绝不能在本端落库会话（否则会在 :5173 暴露其明文 ID/手机号，且越权访问 web 数据）。
+ * 正确做法与运营端 authProvider 对 USER 的处理镜像：用刚拿到的 token 申请一次性票据，
+ * 记录运营端目标 URL，由 Login 页 token 落库前立即跳转（URL 无明文 JWT）。
+ *
+ * @returns true 表示已识别为运营端账号并已设置 redirectToConsole（调用方须停止本端登录流程）
+ */
+async function divertConsoleLogin(
+  res: AuthResponse,
+  set: (partial: Partial<AuthState>) => void,
+): Promise<boolean> {
+  const home = res.home;
+  if (!isConsoleLogin(home, res.user?.role)) return false;
+  const ticket = await issueBridgeTicket(res.accessToken);
+  const target = home?.path ?? '/sp/studio';
+  const url = ticket
+    ? `${ADMIN_BASE}${target}?ticket=${encodeURIComponent(ticket)}`
+    : `${ADMIN_BASE}/login`;
+  set({ redirectToConsole: url, isLoading: false, error: null });
+  return true;
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: getStoredUser(),
   isAuthenticated: !!getStoredUser(),
@@ -137,13 +172,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   isAdmin: roleFlags(getStoredUser()).isAdmin,
   isAgent: roleFlags(getStoredUser()).isAgent,
   error: null,
+  redirectToConsole: null,
   memberState: getStoredUser()?.memberState ?? null,
   membership: null,
 
   register: async (phone, password, nickname, extra) => {
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, redirectToConsole: null });
     try {
       const res = await api.register(phone, password, nickname, extra);
+      // 🔴 角色层门禁：运营端角色（extra.role=SP/AGENT）经注册入口 → 桥接回 :5174
+      if (await divertConsoleLogin(res, set)) return false;
       // 服务端把落点 home 与 user 平级下发；注册后统一为预备会员(memberState=0)，一并落盘
       const user = {
         ...(res.home ? { ...res.user, home: res.home } : res.user),
@@ -168,9 +206,11 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   login: async (type, account, password) => {
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, redirectToConsole: null });
     try {
       const res = await api.login(type, account, password);
+      // 🔴 角色层门禁：运营端账号走了 web 入口 → 不落本端会话，票据桥接回 :5174
+      if (await divertConsoleLogin(res, set)) return false;
       // 同上：把服务端下发的落点 home 并入 user（统一登录入口按 home.origin 分流）
       const user = res.home ? { ...res.user, home: res.home } : res.user;
       setTokens(res.accessToken, res.refreshToken);
@@ -256,6 +296,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       const res = await api.qrStatus(provider, state);
       if (res.status === 'done' && res.token) {
         const t = res.token;
+        // 🔴 角色层门禁：扫码命中的是运营端账号 → 不落本端会话，桥接回 :5174
+        if (await divertConsoleLogin(t, set)) return false;
         const user = t.home ? { ...t.user, home: t.home } : t.user;
         setTokens(t.accessToken, t.refreshToken);
         setStoredUser(user);
@@ -283,7 +325,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({
       user: null, isAuthenticated: false,
       isProvider: false, isProviderApproved: false, isAdmin: false, isAgent: false,
-      error: null, memberState: null, membership: null,
+      error: null, redirectToConsole: null, memberState: null, membership: null,
     });
   },
 

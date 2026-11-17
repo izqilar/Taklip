@@ -22,12 +22,22 @@ export async function consumeBridgeSession(): Promise<void> {
     });
     const data = await res.json().catch(() => null);
     if (res.ok && data?.accessToken) {
-      localStorage.setItem('access_token', data.accessToken);
-      // 与登录流程一致：把服务端给的 home 并入 user 落盘，刷新后首页路由仍可读
-      localStorage.setItem(
-        'user_info',
-        JSON.stringify({ ...(data.user ?? {}), home: data.home }),
-      );
+      // 🔴 角色层门禁：超管「视察用户视角」签发的票据兑换出的是被视察 USER（origin=web），
+      //    不受影响；但若票据身份是运营端角色（origin=admin），绝不能在 web 落库会话。
+      const home = data.home;
+      const origin = home?.origin;
+      const role = data.user?.role;
+      const isConsole = origin
+        ? origin === 'admin'
+        : role === 'ADMIN' || role === 'AGENT' || role === 'SERVICE_PROVIDER';
+      if (!isConsole) {
+        localStorage.setItem('access_token', data.accessToken);
+        // 与登录流程一致：把服务端给的 home 并入 user 落盘，刷新后首页路由仍可读
+        localStorage.setItem(
+          'user_info',
+          JSON.stringify({ ...(data.user ?? {}), home: data.home }),
+        );
+      }
     }
     // 清理 URL，避免刷新页面时重复触发
     const url = new URL(window.location.href);

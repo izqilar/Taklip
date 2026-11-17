@@ -13,16 +13,19 @@
  * 三层共用：服务商 `/sp/team` 与代理商 `/agent/team` 走同一份实现，
  *           仅按当前视角切换 API 资源（provider/team | agent/team），保证两侧行为一致。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useCan, useGo } from '@refinedev/core';
 import { Button, Modal, Select, message } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { DataTable } from '../components/ui/DataTable';
 import { T } from '../config/theme';
 import { t } from '../i18n/t';
 import { dataProvider } from '../providers/dataProvider';
+import { getSubject } from '../providers/scopeStore';
+import { getStoredUser } from '../utility';
 import { type LayerKey } from '../config/permGroups';
 import type { OrgType } from '../config/staffRoles';
 import { roleOptionsOf } from './staffTeamPages';
@@ -67,15 +70,33 @@ const statusPill = (s: string) => (
 const fmtTime = (v?: string | Date | null) =>
   v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—';
 
+/**
+ * 流转中心深链专属视察对象覆盖。
+ *
+ * 场景：超级管理员切「代理商视角」后，流转中心「待我处理」按 REGION 作用域也能看到
+ * 辖区内「加入服务商团队」的 TEAM_JOIN 镜像单。点「前往团队加入审核」落到 /sp/team 时，
+ * 全局视察对象仍是该代理商（AGENT），provider 层既跨层被门控拒绝、也查不到服务商的队列。
+ * 因此深链携带工单 COUNTERPART 的组织 id，这里把 subject 精确覆盖为「受理组织」，
+ * 让队列与写操作都落到正确的组织上；其余场景一律沿用 withSubject 的全局视察对象。
+ */
+function flowSubjectOf(focusOrg: string): string {
+  if (!focusOrg) return '';
+  if (getStoredUser<{ role?: string }>()?.role !== 'ADMIN' || !getSubject()) return '';
+  return `subject=${encodeURIComponent(focusOrg)}`;
+}
+
 /** 队列数据 */
-function useJoinQueue(resource: string) {
+function useJoinQueue(resource: string, focusOrg: string) {
   const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  // 首次渲染即处于加载中：流转中心深链需要等队列真正返回后再定位，
+  // 否则 useEffect 会在挂载帧把「空队列」误判成「未命中」。
+  const [loading, setLoading] = useState(true);
   const reload = useCallback(async () => {
     setLoading(true);
     try {
+      const sub = flowSubjectOf(focusOrg);
       const r: any = await dataProvider.custom!({
-        url: `${resource}/join-applications?status=ALL`,
+        url: `${resource}/join-applications?status=ALL${sub ? `&${sub}` : ''}`,
         method: 'get',
       });
       const items = r?.data?.items ?? [];
@@ -89,7 +110,7 @@ function useJoinQueue(resource: string) {
     } finally {
       setLoading(false);
     }
-  }, [resource]);
+  }, [resource, focusOrg]);
   useEffect(() => {
     reload();
   }, [reload]);
@@ -156,15 +177,15 @@ function RejectModal({
       <div style={{ fontSize: 12.5, color: T.ink3, marginBottom: 8 }}>
         填写的内容会作为业务消息投递给申请人，请写清拒绝原因。
       </div>
-      <textarea
+      <LongTextArea
         value={note}
         onChange={(e) => setNote(e.target.value)}
         rows={4}
         maxLength={300}
         placeholder="例如：本团队当前排期已满，暂不接收新成员…"
         style={{ width: '100%', borderRadius: 8, border: '1px solid rgba(74,60,42,0.16)', padding: 10, fontSize: 13 }}
+        aiScene="review_opinion"
       />
-      <div style={{ marginTop: 4, textAlign: 'right', fontSize: 12, color: T.ink3 }}>{note.length} / 300</div>
     </Modal>
   );
 }
@@ -172,7 +193,24 @@ function RejectModal({
 export const TeamManagePage = () => {
   const go = useGo();
   const { org, layer, resource } = useLayerContext();
-  const { rows, loading, reload } = useJoinQueue(resource);
+
+  /* ── 流转中心深链定位（2026-11-13 第八轮）──
+   * 旧行为：所有 TEAM_JOIN 镜像单都无参跳 /sp/team，页面按当前 orgId 拉整队，
+   * 与所选工单无关 —— 表现为「点哪张单，跳转页都只显示同一条申请」。
+   * 现按 ?code=JA-* / ?bizId= 精确命中并自动打开该申请详情；
+   * 未命中（如申请人向其他团队提交的申请）显式告知，不再误展示别的单。
+   * 2026-11-14：新增 ?org=<COUNTERPART.userId>，视察窗口按工单受理组织取数（见 flowSubjectOf）。 */
+  const [params] = useSearchParams();
+  const fromFlow = params.get('from') === 'flow';
+  const focusCode = params.get('code') ?? '';
+  const focusTicket = params.get('ticket') ?? '';
+  const focusBizId = params.get('bizId') ?? '';
+  /** 工单受理组织 id：超级管理员视察跨层工单时精确覆盖 subject */
+  const focusOrg = fromFlow ? params.get('org') ?? '' : '';
+  const sub = flowSubjectOf(focusOrg);
+  const focusApplied = useRef(false);
+
+  const { rows, loading, reload } = useJoinQueue(resource, focusOrg);
 
   // 写操作门控：复用 accessControlProvider 对 `*/team` 的判定（同员工角色页）
   const { data: canWrite } = useCan({ resource, action: 'create' });
@@ -183,6 +221,20 @@ export const TeamManagePage = () => {
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [acting, setActing] = useState(false);
   const [staffRole, setStaffRole] = useState<string | undefined>(undefined);
+
+  const focusHit = useMemo(
+    () =>
+      fromFlow
+        ? rows.find((r: any) => r.code === focusCode || (!!focusBizId && r.id === focusBizId)) ?? null
+        : null,
+    [fromFlow, rows, focusCode, focusBizId],
+  );
+
+  useEffect(() => {
+    if (!fromFlow || loading || focusApplied.current) return;
+    focusApplied.current = true;
+    if (focusHit) setViewRec(focusHit);
+  }, [fromFlow, loading, focusHit]);
 
   // 岗位下拉：默认取最小权限的内置岗位（与服务端 accept 的默认岗位同口径），
   // 由拥有者在接收时确认，细粒度权限随后在「员工角色」页调整。
@@ -196,7 +248,7 @@ export const TeamManagePage = () => {
     setActing(true);
     try {
       await dataProvider.custom!({
-        url: `${resource}/join-applications/${id}/accept`,
+        url: `${resource}/join-applications/${id}/accept${sub ? `?${sub}` : ''}`,
         method: 'post',
         payload: idRole ? { staffRole: idRole } : {},
       });
@@ -215,7 +267,7 @@ export const TeamManagePage = () => {
     setActing(true);
     try {
       await dataProvider.custom!({
-        url: `${resource}/join-applications/${rejectId}/reject`,
+        url: `${resource}/join-applications/${rejectId}/reject${sub ? `?${sub}` : ''}`,
         method: 'post',
         payload: { reviewNote: note },
       });
@@ -310,6 +362,50 @@ export const TeamManagePage = () => {
           </Button>
         }
       />
+
+      {/* 流转中心深链定位回执：明确显示本次跳转绑定的是哪张工单，未命中时不误展示他人申请 */}
+      {fromFlow && (
+        <div
+          data-testid="flow-focus-notice"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            padding: '10px 14px',
+            borderRadius: T.rMd,
+            background: focusHit ? 'rgba(20,103,107,.08)' : 'rgba(183,122,22,.10)',
+            border: `1px solid ${focusHit ? 'rgba(20,103,107,.28)' : 'rgba(183,122,22,.30)'}`,
+            color: T.ink1,
+            fontSize: 13,
+          }}
+        >
+          <span data-testid="flow-focus-text">
+            {loading
+              ? `正在定位流转中心工单 ${focusTicket}…`
+              : focusHit
+                ? `已定位：流转中心工单 ${focusTicket} → 申请 ${focusCode || focusHit.code}（已打开该申请详情）`
+                : `流转中心工单 ${focusTicket} 对应的申请 ${focusCode || '—'} 不在本团队队列；该申请由其他团队受理，或由您向其他团队发起，请在「我的申请」中查看。`}
+          </span>
+          <button
+            type="button"
+            onClick={() => go({ to: '/admin/flow-tickets?view=handled&kind=TEAM_JOIN' })}
+            style={{
+              border: 'none',
+              background: 'transparent',
+              color: T.accent,
+              cursor: 'pointer',
+              fontSize: 13,
+              fontWeight: 600,
+              padding: 0,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            返回流转中心 →
+          </button>
+        </div>
+      )}
 
       <div
         style={{

@@ -13,9 +13,18 @@
  *  - StageRequirementsPanel  阶段要求 + 运行时实测结果
  *  - ApplyContentPanel       「申请内容」板块（按业务申请表单字段动态生成）
  *  - CertPhotoBox            证件影像框（16:10 + hover 预览 / 替换 / 删除；主体资质材料与身份认证资料共用）
+ *  - IdentityMaterialPanel   「身份认证资料」标准化板块（web + 运营端四视角唯一渲染出口）
+ *  - IdentityCertNotice      联动提示条（错误 / 信息，五视角同文案同展示）
+ *  - useIdentityCertLinkage  证件联动控制器（唯一行为出口）
  */
 export { CertPhotoBox, CERT_PHOTO_RATIO, CERT_PHOTO_MAX_WIDTH } from './CertPhotoBox';
 export type { CertPhotoBoxProps } from './CertPhotoBox';
+export { IdentityMaterialPanel } from './IdentityMaterialPanel';
+export type { IdentityMaterialPanelProps, IdentityCertFieldSpec, IdentityMaterialValues } from './IdentityMaterialPanel';
+export { IdentityCertNotice } from './IdentityCertNotice';
+export type { IdentityCertNoticeProps } from './IdentityCertNotice';
+export { useIdentityCertLinkage, IDENTITY_CERT_STAGE_DELAY_MS } from './useIdentityCertLinkage';
+export type { UseIdentityCertLinkageOptions, IdentityCertLinkage } from './useIdentityCertLinkage';
 export { UpgradeProgressTracker } from './UpgradeProgressTracker';
 export type { UpgradeProgressTrackerProps } from './UpgradeProgressTracker';
 export { TransitionTimeline } from './TransitionTimeline';

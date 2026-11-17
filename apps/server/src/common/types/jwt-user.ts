@@ -15,6 +15,13 @@ export interface JwtUser {
   vipLevel?: number;
   locale?: string | null;
   role: Role;
+  /**
+   * 视察窗口（InspectSubjectGuard）把 role 改写为被视察对象前的**原始登录角色**。
+   * 改写的目的是让数据作用域等价于「被视察者自己登录」，但它不应剥夺登录者
+   * 原有的平台权限：超级管理员对 PROVIDER / AGENT / CONSOLE 所有组织层恒有全权。
+   * OrgAccessGuard 据此放行；未进入视察窗口时该字段缺失，判定完全走 role。
+   */
+  originalRole?: Role;
   serviceRoles?: ServiceRole[];
   pendingServiceRoles?: ServiceRole[];
   providerStatus?: ProviderStatus;

@@ -115,8 +115,30 @@ export function viewPredicate(
           OR: [{ handlerId: user.id }, unassigned, { participants: { some: { userId: user.id } } }],
         };
       }
-      // USER / SERVICE_PROVIDER 无受理席位，handled 退化为「指给我的」
-      return { handlerId: user.id };
+      // USER / SERVICE_PROVIDER 的两支待办：
+      //   ① 指派给我的（handlerId 命中）；
+      //   ② **镜像单受理席位**。mirrorOnly 投影单按设计 handlerId=null
+      //      （见 team-join-flow-mirror.service.ts：刻意不传 counterpartId，
+      //       避免把 handlerId 写成 owner 改变「待分配镜像单」口径），
+      //      受理方仅以 COUNTERPART 席位落在 FlowParticipant。
+      //      典型：服务商 owner 就是 TEAM_JOIN 团队加入申请的受理方 ——
+      //      团队管理队列里有「待接收」申请，但旧口径只认 handlerId，
+      //      会让其流转中心「待我处理」恒空（阿迪力 / JA-20261105-9DM7）。
+      //   三重限定是刻意的：seat=COUNTERPART 排除「我发起的」，
+      //   handlerId=null 排除已指派他人的单，status=PENDING 排除已办结单，
+      //   保证 handled 不退化成 watch（把全部参与单都塞进待办）。
+      return {
+        OR: [
+          { handlerId: user.id },
+          {
+            AND: [
+              { handlerId: null },
+              { participants: { some: { userId: user.id, seat: 'COUNTERPART' } } },
+              { status: 'PENDING' },
+            ],
+          },
+        ],
+      };
     case 'watch':
       return { participants: { some: { userId: user.id } } };
     default:

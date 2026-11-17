@@ -16,6 +16,7 @@ import { AuditService } from '../audit/audit.service';
 import type { JwtUser } from '../common/types/jwt-user';
 import * as bcrypt from 'bcrypt';
 import { isValidIdCard } from '../auth/auth.service';
+import { isDerivedCertValidityWrite } from '../policy/cert-validity-guard';
 import {
   UpdateFeeConfigDto,
   CreatePlaceholderDto,
@@ -342,9 +343,15 @@ export class AdminService {
     }
 
     // 证件材料任一变化 → 撤销「材料合法性校验通过」结论（值变化才撤销）
-    // 有效期 / 长期有效属于国徽面材料信息，同样纳入
-    const materialChanged = ['idCard', 'idCardFront', 'idCardBack', 'idCardExpire', 'idCardLongTerm']
-      .some((k) => changes.includes(k));
+    // 有效期 / 长期有效：按证件号推导出的值属系统回填，不算材料变更；手工改成别的日期仍撤销。
+    const expireChanged = changes.includes('idCardExpire') || changes.includes('idCardLongTerm');
+    const expireDerived = expireChanged && isDerivedCertValidityWrite(
+      dto.idCard !== undefined ? dto.idCard : target.idCard,
+      dto.idCardExpire,
+      dto.idCardLongTerm,
+    );
+    const materialChanged = ['idCard', 'idCardFront', 'idCardBack'].some((k) => changes.includes(k))
+      || (expireChanged && !expireDerived);
     if (materialChanged) {
       data.identityMaterialVerified = false;
       data.identityMaterialVerifiedAt = null;

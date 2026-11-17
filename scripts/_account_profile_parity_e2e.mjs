@@ -127,7 +127,9 @@ const EXPECT = {
   [acc.basisData]: [acc.basisHint, ['管理员 ID', acc.nickname, acc.phone, acc.userLevel, acc.email, acc.certStatus, acc.bio]],
   [acc.identityGroup]: [
     acc.identityHint,
-    ['身份证 · 人像面', '身份证 · 国徽面', acc.name, acc.gender, acc.nation, acc.birthDate, acc.idCard, acc.idAddress],
+    // 2026-11-14：「身份证号 ↔ 出生日期」互换；10 个字段由共享标准模块统一渲染。
+    ['身份证 · 人像面', '身份证 · 国徽面', acc.name, acc.gender, acc.nation,
+      acc.idCard, acc.birthDate, acc.idAddress, '有效期至', '长期有效'],
   ],
   [acc.securityGroup]: [acc.securityHint, [acc.password, acc.wechat, acc.alipay, acc.qq]],
   [acc.scopeGroup]: [acc.scopeHint, [acc.systemRole, '所在省/市/区域', acc.scope, acc.loginLevel]],

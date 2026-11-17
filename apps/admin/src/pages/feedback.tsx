@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Select, Input, Form } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { dataProvider } from '../providers/dataProvider';
 import { getStoredUser } from '../utility';
 import { PageHead } from '../components/ui/PageHead';
@@ -305,12 +306,13 @@ export const FeedbackList = () => {
           <label style={{ fontSize: 12.5, color: T.ink2, fontWeight: 600 }}>
             处理意见（留痕）
           </label>
-          <Input.TextArea
+          <LongTextArea
             rows={3}
             maxLength={2000}
             value={note}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value)}
             placeholder={t("pages.field.escalationNote")}
+            aiScene="feedback"
           />
         </div>
       </ReviewModal>
@@ -351,7 +353,7 @@ export const FeedbackList = () => {
             rules={[{ required: true, message: t('pages.msg.plsInputContent') }]}
             style={{ marginBottom: 12 }}
           >
-            <Input.TextArea rows={5} maxLength={2000} placeholder={t("pages.field.detailDesc")} />
+            <LongTextArea rows={5} maxLength={2000} placeholder={t("pages.field.detailDesc")} aiScene="feedback" />
           </Form.Item>
           <Form.Item
             label={t("pages.field.targetUserId")}

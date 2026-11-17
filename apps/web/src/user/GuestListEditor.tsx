@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { authFetch } from '@/api/client';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GUEST_FIELD_DEFS, type GuestData, type GuestFieldDef } from '@h5design/core';
+import { LongTextInput } from '@h5design/long-text';
 
 /**
  * 名单在线编辑（§9.2）
@@ -523,16 +524,22 @@ export default function UserGuestListEditor() {
             <button onClick={addRow} className="rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50">
               {t('common:guest.addRow', { defaultValue: '新增一行' })}
             </button>
-            <textarea
+            <LongTextInput
+              value=""
+              onChange={() => {}}
+              rows={2}
               placeholder={t('common:guest.pasteTip', { defaultValue: '从 Excel 复制多行后粘贴到此处，自动批量写入' })}
-              onPaste={(e) => {
-                const text = e.clipboardData.getData('text');
-                if (text.includes('\t') || text.includes('\n')) {
-                  e.preventDefault();
-                  void pasteRows(text);
-                }
+              maxLength={5000}
+              className="flex-1"
+              textareaProps={{
+                onPaste: (e) => {
+                  const text = e.clipboardData.getData('text');
+                  if (text.includes('\t') || text.includes('\n')) {
+                    e.preventDefault();
+                    void pasteRows(text);
+                  }
+                },
               }}
-              className="min-h-[38px] flex-1 rounded border border-gray-300 px-3 py-1.5 text-sm outline-none focus:border-blue-400"
             />
           </div>
         </div>

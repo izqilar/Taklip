@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Drawer, Descriptions, Button, Space, Form, Input, Select, Typography, Alert, Divider } from 'antd';
+import { LongTextArea } from '../ui/LongTextArea';
 import { StatusTag } from '../common/StatusTag';
 import { formatCents } from '../../utility';
 import { PermCheckGroup } from './PermCheckGroup';
@@ -171,7 +172,7 @@ export const DetailDrawer = ({
           initialValue={edit.initialValues?.[ef.name]}
         >
           {ef.type === 'textarea' ? (
-            <Input.TextArea rows={4} maxLength={4000} disabled={ef.disabled} />
+            <LongTextArea rows={4} maxLength={4000} disabled={ef.disabled} aiScene="note" />
           ) : ef.type === 'select' ? (
             <Select options={ef.options} disabled={ef.disabled} />
           ) : (

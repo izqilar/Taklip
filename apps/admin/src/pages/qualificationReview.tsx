@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Descriptions, Drawer, Input, Modal, Select, Tag, message } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { useGo } from '@refinedev/core';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
@@ -537,12 +538,13 @@ export const QualificationReviewPage = () => {
         <div style={{ marginBottom: 8, fontSize: 13, color: T.ink3 }}>
           {t('qual.rejectReasonHint', '驳回原因会随站内回执发送给申请人，请填写具体整改要求')}
         </div>
-        <Input.TextArea
+        <LongTextArea
           rows={4}
           maxLength={500}
           value={rejectNote}
           onChange={(e) => setRejectNote(e.target.value)}
           placeholder={t('qual.rejectReasonPlaceholder', '请填写驳回原因…')}
+          aiScene="review_opinion"
         />
       </Modal>
     </>

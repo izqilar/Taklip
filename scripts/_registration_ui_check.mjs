@@ -307,14 +307,16 @@ async function main() {
     JSON.stringify(basis.slice(0, 7)) === JSON.stringify(
       ['用户 ID', '昵称', '手机号', '用户等级', '电子邮箱', '认证状态', '个人简介']),
     basis.join('|'));
-  check('身份认证资料顺序 = 人像面 / 国徽面 / 姓名 / 性别 / 民族 / 出生日期 / 身份证号 / 住址',
+  check('身份认证资料顺序 = 人像面 / 国徽面 / 姓名 / 性别 / 民族 / 身份证号 / 出生日期 / 住址 / 有效期至 / 长期有效',
     JSON.stringify(identity) === JSON.stringify(
-      ['身份证 · 人像面', '身份证 · 国徽面', '姓名', '性别', '民族', '出生日期', '身份证号', '住址']),
+      ['身份证 · 人像面', '身份证 · 国徽面', '姓名', '性别', '民族', '身份证号', '出生日期',
+        '住址', '有效期至', '长期有效']),
     identity.join('|'));
   check('账号安全顺序 = 登录密码 / 微信 / 支付宝 / QQ',
     JSON.stringify(security) === JSON.stringify(['登录密码', '微信', '支付宝', 'QQ']), security.join('|'));
-  check('归属与作用域顺序 = 系统角色 / 所在省/市/区域 / 数据作用域 / 登录层级',
-    JSON.stringify(scope) === JSON.stringify(['系统角色', '所在省/市/区域', '数据作用域', '登录层级']), scope.join('|'));
+  // 2026-11-11 起「经营 / 通讯地址」在查看态与编辑态均常显（取消原查看态隐藏逻辑），故为第 5 项。
+  check('归属与作用域顺序 = 系统角色 / 所在省/市/区域 / 数据作用域 / 登录层级 / 经营·通讯地址',
+    JSON.stringify(scope) === JSON.stringify(['系统角色', '所在省/市/区域', '数据作用域', '登录层级', '经营 / 通讯地址']), scope.join('|'));
   const bodyText = await page.evaluate(() => document.body.innerText);
   check('四处 hint 文案与附件一致',
     ['账号与身份标识信息', '实名认证与证件影像', '登录密码 / 第三方账号', '角色层级与数据可见范围']
@@ -491,9 +493,9 @@ async function main() {
   await waitForSelector(page, '[data-testid="panel-identity"]');
   await sleep(500);
   const idValues = await panelValues(page, 'panel-identity');
-  check('查看态回显姓名 / 性别 / 民族 / 出生日期 / 身份证号 / 住址',
+  check('查看态回显姓名 / 性别 / 民族 / 身份证号 / 出生日期 / 住址',
     idValues[2].includes(filled.realName) && idValues[4].includes(filled.nation) &&
-    idValues[5].includes(filled.birthDate) && idValues[6].includes('*'.repeat(3)) &&
+    idValues[5].includes('*'.repeat(3)) && idValues[6].includes(filled.birthDate) &&
     idValues[7].includes(filled.address), idValues.join('|'));
   await page.screenshot({ path: path.join(SHOT_DIR, 'registration-account-final.png') });
 

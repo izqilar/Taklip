@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Input, Button, Alert, Modal, message as antdMessage } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { DataTable } from '../components/ui/DataTable';
@@ -124,7 +125,7 @@ export const AgentInvest = ({ variant = 'agent' }: { variant?: 'agent' | 'admin'
             <div style={{ fontSize: 13, marginBottom: 6 }}>
               {t('pages.desc.inviteHint', '请将链接发送给意向主体，由其本人完成注册与资料提交（代理商不代填材料，避免既招揽又自审）')}
             </div>
-            <Input.TextArea readOnly rows={3} value={r?.data?.inviteUrl ?? ''} />
+            <LongTextArea readOnly rows={3} maxLength={2000} value={r?.data?.inviteUrl ?? ''} aiScene="note" />
           </div>
         ),
         okText: t('button.cancel', '关闭'),
@@ -238,7 +239,7 @@ export const AgentInvest = ({ variant = 'agent' }: { variant?: 'agent' | 'admin'
               <Input placeholder={t('pages.ph.recruitRegion', '选填 · 例如：高新区')} maxLength={60} />
             </Form.Item>
             <Form.Item label={t('col.intro', '说明')} name="intro">
-              <Input.TextArea rows={3} placeholder={t('pages.ph.recruitIntro', '选填 · 意向来源 / 对接人 / 诉求')} maxLength={300} />
+              <LongTextArea rows={3} placeholder={t('pages.ph.recruitIntro', '选填 · 意向来源 / 对接人 / 诉求')} maxLength={300} aiScene="note" />
             </Form.Item>
             <Button type="primary" loading={submitting} onClick={onSubmit} block>
               {t('btn.submit', '提交登记')}

@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildCollectDefs, type CollectFieldDef, type CollectRegistryEntry } from '@h5design/core';
+import { LongTextInput } from '@h5design/long-text';
 
 export interface CollectFieldDesignerProps {
   /** 受控：当前选中的占位符 key 集合 */
@@ -84,11 +85,13 @@ function PreviewControl({ def }: { def: CollectFieldDef }) {
 
   if (def.kind === 'textarea') {
     return (
-      <textarea
-        readOnly
+      <LongTextInput
+        value=""
+        onChange={() => {}}
         rows={2}
         placeholder={ph}
-        className="w-full resize-none rounded border border-gray-300 bg-gray-50 px-2.5 py-1.5 text-sm text-gray-700 placeholder:text-gray-400"
+        maxLength={2000}
+        textareaProps={{ readOnly: true }}
       />
     );
   }

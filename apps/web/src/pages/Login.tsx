@@ -39,9 +39,16 @@ export default function Login() {
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
 
-  /** 登录成功后的统一落点分发（沿用既有 ROLE_HOME 逻辑，不改动） */
+  /** 登录成功后的统一落点分发（沿用既有 ROLE_HOME 逻辑） */
   const dispatchHome = useCallback(async () => {
-    const home = useAuthStore.getState().user?.home;
+    const state = useAuthStore.getState();
+    // 🔴 角色层门禁：运营端账号从 web 入口登录后，store 未落本端会话，
+    //    已备好带一次性票据的运营端 URL —— 立即跨端跳转（本端不留登录态）。
+    if (state.redirectToConsole) {
+      window.location.href = state.redirectToConsole;
+      return;
+    }
+    const home = state.user?.home;
     if (home?.origin === 'admin') {
       window.location.href = await buildAdminUrl(home.path);
       return;
@@ -53,7 +60,8 @@ export default function Login() {
     async (e: React.FormEvent) => {
       e.preventDefault();
       const ok = await login(idType, account.trim(), password);
-      if (!ok) return;
+      // 运营端账号走 web 入口：login 返回 false 但已备好桥接 URL，仍须跳转
+      if (!ok && !useAuthStore.getState().redirectToConsole) return;
       await dispatchHome();
     },
     [login, idType, account, password, dispatchHome],
@@ -287,7 +295,9 @@ function QrCard({
     if (!polling || !state) return;
     const timer = setInterval(async () => {
       const ok = await pollQrLogin(provider, state);
-      if (ok) {
+      // 运营端账号扫码命中：pollQrLogin 返回 false 但已备好桥接 URL，仍须停止轮询并跳转
+      const diverted = !ok && !!useAuthStore.getState().redirectToConsole;
+      if (ok || diverted) {
         setPolling(false);
         clearInterval(timer);
         onLoggedIn();

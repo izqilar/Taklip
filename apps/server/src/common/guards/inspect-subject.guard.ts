@@ -26,6 +26,12 @@ import { PrismaService } from '../../prisma/prisma.service';
  * 注意：role 改写后仅影响本请求的数据作用域；@Roles 仍含 SERVICE_PROVIDER，
  * 故端点鉴权不受影响。受守卫的端点（provider/wallet/messages）的 GET 分支均按 id 过滤，
  * 不存在「role===ADMIN 才放行」的 GET 分支，故改写安全。
+ *
+ * ⚠️ 改写时**必须保留 `originalRole`**：OrgAccessGuard 等组织层门控依赖它识别
+ * 「登录者其实是超级管理员」。历史缺陷：ADMIN 视察代理商（role 被改写成 AGENT）后
+ * 进入 provider/team 端点，PROVIDER 层白名单不含 AGENT，被误判为
+ * 「权限不足：你不是该组织的有效成员」。数据作用域仍按改写后的 role 收敛，
+ * 权限判定则按 originalRole 放行 —— 两者互不污染。
  */
 @Injectable()
 export class InspectSubjectGuard implements CanActivate {
@@ -49,12 +55,18 @@ export class InspectSubjectGuard implements CanActivate {
       // USER 被视察对象（用户视角编辑个人作品走 provider/works 端点）：只改写 id / regionPath，
       // role 保持 ADMIN —— 本控制器端点 @Roles 含 ADMIN 但不含 USER，改写成 USER 会被 RolesGuard 拦下；
       // 数据作用域由端点内 subjectId(req, subject) 以显式 subject 解析，不依赖 role 改写。
-      req.user = { ...u, id: target.id, regionPath: target.regionPath };
+      req.user = { ...u, id: target.id, regionPath: target.regionPath, originalRole: u.role };
     } else {
       // SERVICE_PROVIDER / AGENT：整体改写为本请求作用域内的「被视察对象」身份
       // （仅 GET 生效，写操作不走到这里），使收件箱按被视察角色的作用域收敛，
       // 与「该对象自己登录」看到的消息严格一致。
-      req.user = { ...u, id: target.id, role: target.role, regionPath: target.regionPath };
+      req.user = {
+        ...u,
+        id: target.id,
+        role: target.role,
+        regionPath: target.regionPath,
+        originalRole: u.role,
+      };
     }
     return true;
   }

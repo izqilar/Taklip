@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-/** 运营端「用户视角」(Matao) 「业务申请表单」：入驻 × 服务商 →
+/** 运营端「用户视角」(13900009988) 「业务申请表单」：入驻 × 服务商 →
  *  截取同构「主体资质材料」板块并输出字段顺序 / 控件类型 / 自动回填值断言。
- *  用户视角默认只读 → 先在顶栏「权限模式」切「超级管理员」解除 readonly。
+ *  用户视角默认只读 → 先在顶栏「权限模式」切「超级管理员」解除 readonly，
+ *  再点详情页「新建业务申请」进入独立表单页 /user/apply-form（2026-11-13 对齐 web）。
  *  只读验收：不提交表单、不改动任何数据。 */
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -16,6 +17,8 @@ const API = 'http://localhost:3000/api';
 /** --layer=agent → 申请层次切「代理商」，输出独立截图；缺省为「服务商」 */
 const AGENT = process.argv.includes('--layer=agent');
 const OUT = path.join(ROOT, 'shots', AGENT ? 'apply-admin-user-agent-identity-material.png' : 'apply-admin-user-identity-material.png');
+/** 视察对象检索用手机号：昵称是种子可变数据（旧关键词 Matao 已失效，会静默无结果） */
+const SUBJECT_KEYWORD = '13900009988';
 
 /**
  * 2026-11-12：以 Matao 的**真实登录响应**作为回填期望值（不再依赖注入的 /auth/me 快照）。
@@ -76,7 +79,7 @@ try {
     }, keyword);
     await new Promise((r) => setTimeout(r, 300));
     await page.evaluate(() => {
-      const btn = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === '检索');
+      const btn = [...document.querySelectorAll('button')].find((b) => /检\s*索/.test((b.innerText || '').trim()));
       btn?.click();
     });
     try { await page.waitForSelector('.ant-select-item-option', { timeout: 15000 }); } catch { return { ok: false, why: 'no options' }; }
@@ -86,7 +89,8 @@ try {
       if (text.includes(keyword)) {
         await o.evaluate((node) => { node.scrollIntoView({ block: 'center' }); node.click(); });
         await new Promise((r) => setTimeout(r, 2500));
-        const confirmed = await page.evaluate((kw) => (document.body.innerText || '').includes(`当前对象：${kw}`), keyword);
+        // 顶栏现在只展示对象 label（如「Kadinas01（普通用户·13900009988）」），不再有「当前对象：」前缀
+        const confirmed = await page.evaluate((kw) => (document.body.innerText || '').includes(kw), keyword);
         return { ok: confirmed, label: text };
       }
     }
@@ -113,7 +117,7 @@ try {
   };
 
   console.log('admin login:', await login(ADMIN, '13800000002', 'dev123456', true));
-  console.log('enter user view:', JSON.stringify(await enterAsAdmin({ viewLabel: '用户视角', keyword: 'Matao', menuKey: 'user/apply' })));
+  console.log('enter user view:', JSON.stringify(await enterAsAdmin({ viewLabel: '用户视角', keyword: SUBJECT_KEYWORD, menuKey: 'user/apply' })));
 
   // ── 解除只读：顶栏账号胶囊 → 权限模式 → 超级管理员（readonly=false）──
   const opened = await page.evaluate(() => {
@@ -133,7 +137,19 @@ try {
   await page.keyboard.press('Escape');
   console.log('switch super admin:', JSON.stringify({ opened, mode }));
   if (!mode.ok) throw new Error('未找到「超级管理员」权限模式');
-  await page.waitForFunction(() => (document.body.innerText || '').includes('申请方式'), { timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1200));
+  // 2026-11-13：详情页已对齐 web（仅「我的身份 / 我的申请」），
+  // 表单须经页头「新建业务申请」进入独立页 /user/apply-form 后才挂载。
+  const enteredForm = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => (x.innerText || '').trim() === '新建业务申请');
+    if (!b) return false;
+    b.click();
+    return true;
+  });
+  console.log('click 新建业务申请:', enteredForm);
+  if (!enteredForm) throw new Error('未找到「新建业务申请」按钮');
+  await page.waitForFunction(() => location.pathname === '/user/apply-form', { timeout: 15000 });
+  await page.waitForSelector('[data-testid="panel-identity-material"]', { timeout: 20000 });
   await new Promise((r) => setTimeout(r, 700));
 
   // 申请类型：默认「加入」→ 切「入驻」（申请层次默认「服务商」）

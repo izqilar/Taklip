@@ -12,6 +12,8 @@ export interface PanelProps {
   style?: CSSProperties;
   bodyStyle?: CSSProperties;
   className?: string;
+  /** 板块级 data-testid：供双端一致性验收按板块定位（不影响视觉） */
+  testId?: string;
   /** 标题区底色（如「状态 / 当前阶段要求 / 流转记录」分区色），不传则跟随主题 */
   titleBg?: string;
 }
@@ -28,10 +30,12 @@ export const Panel = ({
   style,
   bodyStyle,
   className,
+  testId,
   titleBg,
 }: PanelProps) => (
   <section
     className={className}
+    data-testid={testId}
     style={{
       background: T.bg,
       border: `1px solid ${T.border}`,

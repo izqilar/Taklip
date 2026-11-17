@@ -1012,4 +1012,36 @@ export class AdminController {
   teamMemberAudit(@Req() req: AdminRequest, @Param('id') id: string, @Query('take') take?: string) {
     return this.staff.listAudit(id, take ? Number(take) : 100);
   }
+
+  /* ════════════════ 全平台「加入团队」申请监察台（CONSOLE 治理视角）═════════════════
+   * 跨组织全量：只读列表/详情 + 代目标组织接收/拒绝（治理升级）。
+   * 读：@OrgAccess('CONSOLE')（ADMIN 恒通过）；写：requirePerm team:manage（ADMIN 因 originalRole 恒通过）。
+   */
+  @Get('team/join-applications')
+  @OrgAccess('CONSOLE')
+  @UseGuards(OrgAccessGuard)
+  teamJoinAll(@Query('orgType') orgType?: string, @Query('status') status?: string, @Query('q') q?: string) {
+    return this.staff.listJoinQueueAll({ orgType, status, q });
+  }
+
+  @Get('team/join-applications/:id')
+  @OrgAccess('CONSOLE')
+  @UseGuards(OrgAccessGuard)
+  teamJoinOne(@Param('id') id: string) {
+    return this.staff.oneJoinAll(id);
+  }
+
+  @Post('team/join-applications/:id/accept')
+  @OrgAccess('CONSOLE', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  teamJoinAccept(@Req() req: AdminRequest, @Param('id') id: string, @Body() body: { staffRole?: string; serviceType?: string }) {
+    return this.staff.acceptJoinAll(req.user, id, body);
+  }
+
+  @Post('team/join-applications/:id/reject')
+  @OrgAccess('CONSOLE', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  teamJoinReject(@Req() req: AdminRequest, @Param('id') id: string, @Body() body: { reviewNote?: string }) {
+    return this.staff.rejectJoinAll(req.user, id, body?.reviewNote ?? '');
+  }
 }

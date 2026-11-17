@@ -35,6 +35,9 @@ importers:
       '@h5design/invitation-mapping':
         specifier: workspace:*
         version: link:../../packages/invitation-mapping
+      '@h5design/long-text':
+        specifier: workspace:*
+        version: link:../../packages/long-text
       '@h5design/qualification':
         specifier: workspace:*
         version: link:../../packages/qualification
@@ -256,6 +259,9 @@ importers:
       '@h5design/invitation-mapping':
         specifier: workspace:*
         version: link:../../packages/invitation-mapping
+      '@h5design/long-text':
+        specifier: workspace:*
+        version: link:../../packages/long-text
       '@h5design/qualification':
         specifier: workspace:*
         version: link:../../packages/qualification
@@ -458,6 +464,25 @@ importers:
       '@h5design/render':
         specifier: workspace:*
         version: link:../render
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.31
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.31)
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
+  packages/long-text:
+    dependencies:
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
+    devDependencies:
       '@types/react':
         specifier: ^18.3.12
         version: 18.3.31

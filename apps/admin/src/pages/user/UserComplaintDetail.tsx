@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Input, message, Spin } from 'antd';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 import { useCustom } from '@refinedev/core';
 import { PageHead } from '../../components/ui/PageHead';
 import { Panel } from '../../components/ui/Panel';
@@ -184,11 +185,12 @@ export const UserComplaintDetail = () => {
       {/* 发送消息 */}
       <Panel title="补充消息" hint="提交后插入回复表顶部">
         <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <Input.TextArea
+          <LongTextArea
             rows={3}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="补充描述、上传凭证说明或追问处理进度…"
+            aiScene="complaint"
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button

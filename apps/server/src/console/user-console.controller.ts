@@ -1658,7 +1658,9 @@ export class UserConsoleController {
    * 或操作人为 ADMIN 代位）。
    */
   @Post('qualifications/:id/resubmit')
-  @Roles('USER', 'AGENT', 'ADMIN')
+  // 🔴 2026-11-13 第九轮：漏了 SERVICE_PROVIDER → 运营端侧服务商账号重提自己的
+  // 资格申请被 403「权限不足」。同控制器的查看 / 撤回 / 催办等端点均覆盖四角色，此处对齐。
+  @Roles('ADMIN', 'AGENT', 'SERVICE_PROVIDER', 'USER')
   @UseGuards(RolesGuard)
   async resubmitQualificationInPlace(
     @Req() req: ReqUser,
@@ -1967,24 +1969,39 @@ export class UserConsoleController {
     const id = await this.resolveUserId(body.userId, req.user);
     const target = await this.resolveTarget(id, req.user);
     // 允许普通用户与已认证服务商 / 代理商发起「加入团队」申请（如服务商加入代理商团队）。
-    // ADMIN 为平台运营角色，不以个人身份加入团队，故仍拒绝。
+    // 管理总台（CONSOLE）为平台自有虚拟团队，orgId 固定 'console'（非真实 User 记录），
+    // 普通用户可直接申请加入总台团队；ADMIN 为平台运营角色，不以个人身份加入团队，故仍拒绝。
     if (target.role === 'ADMIN') {
       throw new BadRequestException('当前身份不支持加入团队');
     }
 
-    const orgType = body.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER';
-    const orgId = (body.orgId ?? '').toString().trim();
-    if (!orgId) throw new BadRequestException('请选择要加入的团队');
-
-    const org = await this.prisma.user.findUnique({
-      where: { id: orgId },
-      select: { id: true, role: true, status: true },
-    });
-    if (!org) throw new NotFoundException('目标团队不存在');
-    if (org.role !== (orgType === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER')) {
-      throw new BadRequestException('目标团队与所选层次不匹配');
+    let orgType: 'PROVIDER' | 'AGENT' | 'CONSOLE';
+    if (body.orgType === 'AGENT') {
+      orgType = 'AGENT';
+    } else if (body.orgType === 'CONSOLE') {
+      orgType = 'CONSOLE';
+    } else {
+      orgType = 'PROVIDER';
     }
-    if (org.status !== 'ACTIVE') throw new BadRequestException('该团队暂不接受新成员');
+
+    let orgId: string;
+    if (orgType === 'CONSOLE') {
+      // 管理总台为虚拟组织：固定 orgId = 'console'，跳过「目标须为真实 User」校验
+      orgId = 'console';
+    } else {
+      orgId = (body.orgId ?? '').toString().trim();
+      if (!orgId) throw new BadRequestException('请选择要加入的团队');
+
+      const org = await this.prisma.user.findUnique({
+        where: { id: orgId },
+        select: { id: true, role: true, status: true },
+      });
+      if (!org) throw new NotFoundException('目标团队不存在');
+      if (org.role !== (orgType === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER')) {
+        throw new BadRequestException('目标团队与所选层次不匹配');
+      }
+      if (org.status !== 'ACTIVE') throw new BadRequestException('该团队暂不接受新成员');
+    }
 
     const existed = await this.prisma.orgStaff.findFirst({
       where: { orgType, orgId, userId: id },
@@ -2217,10 +2234,13 @@ export class UserConsoleController {
     },
   ) {
     const uid = await this.resolveUserId(body?.userId ?? userId, req.user);
-    const target = await this.resolveTarget(uid, req.user);
-    if (target.role !== 'USER') {
-      throw new BadRequestException('当前身份不支持加入团队（仅普通用户可申请）');
-    }
+    // 🔴 2026-11-13 第九轮：本端点是**就地重提历史单**，不得套用新建语义的「当前角色须为
+    //    普通用户」门槛。申请人角色可能已升级（USER → SERVICE_PROVIDER，例如服务商阿迪力
+    //    名下的 JA-20261028-73LT），旧检查会让运营端侧账号的历史单永远无法编辑重提。
+    //    安全性由三层守卫保证：归属 findFirst({id, userId}) + 仅 WITHDRAWN/REJECTED 状态 +
+    //    目标团队存在 / 层次匹配 / 在途去重；不存在借重提端点新建申请的路径。
+    //    resolveTarget 仍保留（辖区 / 可见性校验），只是不再读取其 role 做业务拦截。
+    await this.resolveTarget(uid, req.user);
     const cur = await this.prisma.teamJoinApplication.findFirst({ where: { id, userId: uid } });
     if (!cur) throw new NotFoundException('申请不存在或无权操作');
     if (!['WITHDRAWN', 'REJECTED'].includes(cur.status)) {
@@ -2305,18 +2325,24 @@ export class UserConsoleController {
 
   /** 加入申请装饰：业务编号 + 团队名（与列表接口 `myJoinApplications` 同口径） */
   private async decorateJoin(it: any) {
-    const o = await this.prisma.user.findUnique({
-      where: { id: it.orgId },
-      select: { realName: true, nickname: true, phone: true },
-    });
+    let orgName: string;
+    if (it.orgType === 'CONSOLE') {
+      orgName = '管理总台';
+    } else {
+      const o = await this.prisma.user.findUnique({
+        where: { id: it.orgId },
+        select: { realName: true, nickname: true, phone: true },
+      });
+      orgName = o
+        ? o.realName || o.nickname || `${(o.phone ?? '').slice(0, 3)}****${(o.phone ?? '').slice(-4)}`
+        : '未知团队';
+    }
     const d = new Date(it.createdAt);
     const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     return {
       ...it,
       code: `JA-${ymd}-${(it.id || '').slice(-4).toUpperCase()}`,
-      orgName: o
-        ? o.realName || o.nickname || `${(o.phone ?? '').slice(0, 3)}****${(o.phone ?? '').slice(-4)}`
-        : '未知团队',
+      orgName,
     };
   }
 

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { API_URL, authHeaders, resolveReachableWebBase } from '../../utility';
 import { MEMBER_FIELD_BY_COLLECT_KEY, deriveMemberTitle } from '@h5design/core';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 import { useLayer } from '../../providers/layerContext';
 import {
   C,
@@ -130,7 +131,7 @@ function renderCollectPreviewField(
     return (
       <label key={f.key} style={{ display: 'block', gridColumn: '1 / -1', minWidth: 0 }}>
         <span style={{ display: 'block', marginBottom: 4, fontSize: 12, color: C.ink3 }}>{label}</span>
-        <textarea style={inputStyle} rows={2} {...ctrlProps} />
+        <LongTextArea style={inputStyle} rows={2} maxLength={2000} aiScene="note" {...ctrlProps} />
       </label>
     );
   }

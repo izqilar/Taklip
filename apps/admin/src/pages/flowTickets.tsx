@@ -8,14 +8,16 @@
  * 可视化组件：@h5design/flow-ui（FlowTicketList / FlowTicketDetail，内联样式零 Tailwind 依赖），
  * 状态与动作术语同源于 @h5design/flow-core；文案走 i18n `flow.*` 键，缺键回落组件内中文兜底。
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Input, Modal, message as antdMessage } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { API_URL, authHeaders } from '../utility';
 import { getAccessInfo } from '../providers/accessControlProvider';
 import { withSubject } from '../providers/dataProvider';
+import { getSubject } from '../providers/scopeStore';
 import { useLayer } from '../providers/layerContext';
 import type { LayerKey } from '../config/permGroups';
 import { t } from '../i18n/t';
@@ -112,6 +114,8 @@ interface TicketDetail extends TicketRow {
   /** 镜像单（领域投影）：恒无可用动作，操作回领域页 */
   mirrorOnly?: boolean;
   bizDomain?: string | null;
+  /** 领域对象 id（如 TeamJoinApplication.id）—— 详情跳转定位所选工单的唯一锚点 */
+  bizId?: string | null;
 }
 
 async function flowApi<T>(path: string, init?: RequestInit): Promise<T> {
@@ -183,6 +187,9 @@ export const FlowTicketsPage = () => {
   const [detailLoading, setDetailLoading] = useState(false);
   // 当前登录者角色：仅用于把镜像单的「前往处理」落到正确层级端（提现三层各有一条路由）
   const [role, setRole] = useState<string | undefined>(undefined);
+  // 当前登录者 id：用于判定「我在这张单里是受理方还是发起人」。
+  // ADMIN 视察窗口下 GET 按 ?subject= 折算成被视察者，故席位比对须用同一口径。
+  const [loginId, setLoginId] = useState<string>('');
   // 三视图（§14.3）：我发起的 / 待我处理 / 我参与。handled 视图含辖内无 handler 的镜像单（决策 12）
   const [view, setView] = useState<ViewKey>(() => asView(params.get('view')) ?? defaultViewForLayer(activeLayer));
   // 业务类型筛选（?kind=）：仅前端过滤，不改服务端作用域
@@ -217,7 +224,10 @@ export const FlowTicketsPage = () => {
   );
 
   useEffect(() => {
-    void getAccessInfo().then((info) => setRole(info?.role));
+    void getAccessInfo().then((info) => {
+      setRole(info?.role);
+      setLoginId(info?.id ?? '');
+    });
   }, []);
 
   /** 切换视图 / 类型筛选 / 检索词时回到第一页，避免停留在已不存在的页码上 */
@@ -250,16 +260,26 @@ export const FlowTicketsPage = () => {
     void loadList(view);
   }, [loadList, view]);
 
+  /**
+   * 切换工单时详情必须与当前选中单严格绑定：
+   * ① 立刻清空旧 detail，避免详情面板 /「前往处理」按钮仍拿着上一张单的
+   *    bizDomain / participants / bizId（加载中点击会跳到错误的申请）；
+   * ② 用 latestDetailReq 丢弃过期响应，防止慢请求覆盖快请求。
+   */
+  const latestDetailReq = useRef<string>('');
   const loadDetail = useCallback(async (id: string) => {
+    latestDetailReq.current = id;
     setDetailLoading(true);
+    setDetail(null);
     try {
       const data = await flowApi<TicketDetail>(`/flow/tickets/${id}`);
-      setDetail(data);
+      if (latestDetailReq.current === id) setDetail(data);
     } catch (e: any) {
+      if (latestDetailReq.current !== id) return;
       antdMessage.error(t('flow.loadFailed', '工单加载失败') + (e?.message ? ` (${e.message})` : ''));
       setDetail(null);
     } finally {
-      setDetailLoading(false);
+      if (latestDetailReq.current === id) setDetailLoading(false);
     }
   }, []);
 
@@ -291,12 +311,13 @@ export const FlowTicketsPage = () => {
         Modal.confirm({
           title: t(`flow.action.${action}`, action),
           content: (
-            <Input.TextArea
+            <LongTextArea
               placeholder={t('flow.reasonPlaceholder', '请填写原因（将写入流转留痕）')}
               rows={3}
               onChange={(e) => {
                 reason = e.target.value;
               }}
+              aiScene="note"
             />
           ),
           okText: t('flow.confirm', '确认'),
@@ -383,21 +404,53 @@ export const FlowTicketsPage = () => {
     [pageItems],
   );
 
-  /** 镜像单只读说明：没有按钮不等于坏了，必须显式告知操作在哪里完成 */
+  /**
+   * 镜像单只读说明 + 「前往处理」深链。
+   *
+   * 2026-11-13 第八轮修复（服务商流转中心 ↔ 团队加入申请错误关联）：
+   * 旧实现 `navigate(entry.route)` 不带任何工单参数，且落点只按 COUNTERPART 角色判定，
+   * 于是「我发起的」「我参与」里任何一张 TEAM_JOIN 镜像单都跳到同一个 /sp/team
+   * 组织队列 —— 该队列只按当前服务商 orgId 取数（与所选工单无关），表现为
+   * 「不管点哪张单，跳转页都只显示 JA-20261105-9DM7」。
+   * 两条修正：
+   *   ① 参数：把 FL 单号 / JA 业务编号 / 领域对象 id 随跳转带过去，目标页按此定位；
+   *   ② 席位：申请人（INITIATOR）没有审核权，落点改为「我的申请」页并展开对应申请；
+   *      受理方（COUNTERPART）才落团队审核页。ADMIN 视察时按 ?subject= 折算同一口径。
+   */
   const readonlyHint = useMemo(() => {
     if (!detail?.mirrorOnly) return null;
-    // 团队加入镜像单：跳转落点按「被加入组织」类型（COUNTERPART 席位角色）判定，
-    // 而非当前登录者角色 —— 服务商/代理商切错团队页会导致「跳转后队列看不到对应申请」
-    // （如 Matao → 阿迪力 服务商的 JA-20261105-9DM7 在 /agent/team 不显示）。
     const counterpart = detail.participants?.find((p) => p.seat === 'COUNTERPART');
-    const routeRole = counterpart?.role ?? role;
-    const entry = resolveDomainEntry(detail.bizDomain, routeRole);
+    const initiator = detail.participants?.find((p) => p.seat === 'INITIATOR');
+    const actorId = getSubject() ?? loginId;
+    const isCounterpart = !!actorId && counterpart?.userId === actorId;
+    const isInitiator = !!actorId && initiator?.userId === actorId;
+
+    const isTeamJoin = detail.bizDomain === 'team_join';
+    const fallbackEntry = resolveDomainEntry(detail.bizDomain, counterpart?.role ?? role);
+    const entry =
+      isTeamJoin && isInitiator && !isCounterpart
+        ? { route: '/user/apply', labelKey: 'flow.mirror.goto.myApply', labelFallback: '查看我的申请' }
+        : fallbackEntry;
+
+    // 业务展示编号（JA-* / QA-*）优先取 titleParams.code，缺失时从中文兜底标题提取
+    const bizCode =
+      String(detail.titleParams?.code ?? '') ||
+      detail.title.match(/\b(?:JA|QA)-\d{6,8}-[A-Z0-9_]{4,}\b/)?.[0] ||
+      '';
+    const qs = new URLSearchParams({ from: 'flow', ticket: detail.code });
+    if (bizCode) qs.set('code', bizCode);
+    if (detail.bizId) qs.set('bizId', detail.bizId);
+    // 受理方组织 id：ADMIN 切「代理商视角」却点开一张「加入服务商团队」的工单时，
+    // 团队管理页必须按该工单的受理组织取队列，而不是按当前被视察的代理商对象，
+    // 否则跨层请求被组织门控拒绝（403）或队列为空、定位不到 JA 申请。
+    if (isTeamJoin && counterpart?.userId) qs.set('org', counterpart.userId);
+
     return {
       note: t('flow.mirror.readonly', '该工单由业务侧自动生成，此处仅查看进度与留痕，操作请在原业务页完成。'),
       actionLabel: entry ? `${t(entry.labelKey, entry.labelFallback)} →` : undefined,
-      onOpen: entry ? () => navigate(entry.route) : undefined,
+      onOpen: entry ? () => navigate(`${entry.route}?${qs.toString()}`) : undefined,
     };
-  }, [detail, role, navigate, t]);
+  }, [detail, role, loginId, navigate, t]);
 
   const detailView = useMemo(() => {
     if (!detail) return null;

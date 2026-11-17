@@ -209,7 +209,7 @@ export const AgentBusinessApplyForm = () => {
 
         {isEdit && !readOnly && <section>
           <div style={{ fontWeight: 600, color: T.ink1, marginBottom: 10 }}>F · 提交说明</div>
-          <LongTextArea rows={2} value={form.reason} maxLength={200} placeholder="提交/重提说明（选填）" aiEnabled={false} onChange={(e) => set('reason', e.target.value)} />
+          <LongTextArea rows={2} value={form.reason} maxLength={200} placeholder="提交/重提说明（选填）" aiScene="apply_reason" onChange={(e) => set('reason', e.target.value)} />
         </section>}
 
         {detail?.transitions?.length > 0 && <section>

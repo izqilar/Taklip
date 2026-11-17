@@ -26,6 +26,9 @@ const WEB_PAGE = path.join(ROOT, 'apps/web/src/user/Account.tsx');
 const acc = JSON.parse(fs.readFileSync(WEB_LOCALE, 'utf8')).userCenter.account;
 const admin = fs.readFileSync(ADMIN_PAGE, 'utf8');
 const web = fs.readFileSync(WEB_PAGE, 'utf8');
+// 2026-11-14：「身份认证资料」抽取为共享标准模块，字段顺序 / 标签 / 提示的唯一真源已下沉到共享包。
+const RULES = fs.readFileSync(path.join(ROOT, 'packages/qualification/src/identity-cert-rules.ts'), 'utf8');
+const SHARED_PANEL = fs.readFileSync(path.join(ROOT, 'packages/qualification-ui/src/IdentityMaterialPanel.tsx'), 'utf8');
 
 /** 按起止锚点截取源码片段 */
 function slice(src, startAnchor, endAnchor) {
@@ -63,7 +66,6 @@ function assertOrdered(name, src, labels) {
 /* ① 板块标题 + 副标题：文案与顺序（web 端 Panel title/hint 取自 userCenter.account） */
 const panels = [
   ['基础数据', acc.basisData, acc.basisHint, commonSrc],
-  ['身份认证资料', acc.identityGroup, acc.identityHint, identitySrc],
   ['账号安全', acc.securityGroup, acc.securityHint, securitySrc],
   ['归属与作用域', acc.scopeGroup, acc.scopeHint, commonSrc],
   ['账户状态', acc.statusGroup, acc.statusHint, commonSrc],
@@ -72,6 +74,15 @@ for (const [name, title, hint, src] of panels) {
   check(`板块标题·${name}`, src.includes(`title="${title}"`), `期望 title="${title}"`);
   check(`板块副标题·${name}`, src.includes(`hint="${hint}"`), `期望 hint="${hint}"`);
 }
+// 「身份认证资料」标题/副标题由共享面板统一提供，两端只调用同一个组件
+check('板块标题·身份认证资料（共享出口）',
+  SHARED_PANEL.includes(`panelTitle = '${acc.identityGroup}'`) && web.includes('common:userCenter.account.identityGroup'),
+  `共享模块应声明 panelTitle = '${acc.identityGroup}'`);
+check('板块副标题·身份认证资料（共享出口）',
+  SHARED_PANEL.includes(`panelHint = '${acc.identityHint}'`) && web.includes('common:userCenter.account.identityHint'),
+  `共享模块应声明 panelHint = '${acc.identityHint}'`);
+check('两端账户详情均调用同一个共享面板',
+  admin.includes('<IdentityMaterialPanel') && web.includes('<IdentityMaterialPanel'));
 
 /* ② 字段标签集合与顺序 */
 // 基础数据首字段标签按视角动态（用户 ID / 服务商 ID / 代理商 ID / 管理员 ID），单独校验
@@ -87,16 +98,24 @@ for (const lb of ['用户 ID', '服务商 ID', '代理商 ID', '管理员 ID']) 
   check(`基础数据用户ID标签·${lb}`, admin.includes(`idLabel="${lb}"`), `期望 idLabel="${lb}"`);
 }
 
-assertOrdered('字段顺序·身份认证资料', identitySrc, [
-  'label="身份证 · 人像面"',
-  'label="身份证 · 国徽面"',
-  `label="${acc.name}"`,
-  `label="${acc.gender}"`,
-  `label="${acc.nation}"`,
-  `label="${acc.birthDate}"`,
-  `label="${acc.idCard}"`,
-  `label="${acc.idAddress}"`,
-]);
+/**
+ * 2026-11-14：字段顺序唯一真源 = packages/qualification 的 IDENTITY_CERT_FIELD_ORDER。
+ * 「身份证号 ↔ 出生日期」已互换；两端只提供视觉适配，不再手写 label= 排列。
+ */
+const orderBlock = RULES.slice(RULES.indexOf('export const IDENTITY_CERT_FIELD_ORDER'), RULES.indexOf('export const IDENTITY_CERT_FIELD_LABELS'));
+const fieldOrder = [...orderBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+check('字段顺序·身份认证资料（共享真源，身份证号在出生日期之前）',
+  JSON.stringify(fieldOrder) === JSON.stringify([
+    'idCardFront', 'idCardBack', 'realName', 'gender', 'nation',
+    'idCard', 'idCardBirthDate', 'idCardAddress', 'idCardExpire', 'idCardLongTerm',
+  ]), fieldOrder.join(' → '));
+check('字段顺序·共享面板按数组顺序渲染', SHARED_PANEL.includes('IDENTITY_CERT_FIELD_ORDER.map('));
+check('字段顺序·两端不再各自手写身份认证资料 label 排列',
+  !identitySrc.includes('label="出生日期"') && !web.includes('label="出生日期"'));
+assertOrdered('字段标签·身份认证资料（共享真源）', RULES.slice(RULES.indexOf('IDENTITY_CERT_FIELD_LABELS')), [
+  'idCardFront', 'idCardBack', 'realName', 'gender', 'nation',
+  'idCard', 'idCardBirthDate', 'idCardAddress', 'idCardExpire', 'idCardLongTerm',
+].map((k) => `${k}: `));
 
 // 账号安全：登录密码为字面标签，第三方三项由 thirdParty 数组 map 渲染（顺序另由 ④ 校验）
 assertOrdered('字段顺序·账号安全', securitySrc, [`label="${acc.password}"`, 'label={p.label}']);

@@ -66,6 +66,13 @@ export interface CertUploadProps {
   disabled?: boolean;
   hint?: string;
   tone?: keyof typeof SKIN;
+  /**
+   * 是否显示顶部上传图标。业务申请表单的「其他资质附件」须与运营端同款虚线框
+   * （运营端无图标），故此处可关闭；其余落点（注册即入驻 / 补资料）保持默认显示。
+   */
+  showIcon?: boolean;
+  /** 虚线框底色覆盖：业务申请表单用 #f4f1ec，与运营端浅米底板块形成同样的层次 */
+  boxBg?: string;
 }
 
 export function CertUpload({
@@ -77,6 +84,8 @@ export function CertUpload({
   disabled = false,
   hint,
   tone = 'light',
+  showIcon = true,
+  boxBg,
 }: CertUploadProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -154,7 +163,7 @@ export function CertUpload({
         className="rounded-[10px] border border-dashed px-4 py-5 text-center transition"
         style={{
           borderColor: drag ? sk.borderDrag : sk.border,
-          background: drag ? sk.bgDrag : sk.bg,
+          background: drag ? sk.bgDrag : (boxBg ?? sk.bg),
           cursor: disabled || busy ? 'not-allowed' : 'pointer',
           opacity: disabled ? 0.6 : 1,
         }}
@@ -168,8 +177,8 @@ export function CertUpload({
           disabled={disabled || busy}
           onChange={(e) => handleFiles(e.target.files)}
         />
-        <div className="text-[20px] leading-none">{busy ? '⏳' : '📤'}</div>
-        <div className="mt-1.5 text-[13px]" style={{ color: sk.text1 }}>
+        {showIcon && <div className="text-[20px] leading-none">{busy ? '⏳' : '📤'}</div>}
+        <div className={showIcon ? 'mt-1.5 text-[13px]' : 'text-[13px]'} style={{ color: sk.text1 }}>
           {busy
             ? t('common:userCenter.upload.uploading', { defaultValue: '上传中…' })
             : t('common:userCenter.upload.pick', { defaultValue: '点击或拖拽身份证 / 证件照片到此处上传' })}

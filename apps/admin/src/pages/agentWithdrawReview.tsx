@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, message as antdMessage, Descriptions, Drawer, Button, Input } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { DataTable } from '../components/ui/DataTable';
@@ -329,13 +330,13 @@ export const AgentWithdrawReview = () => {
         onCancel={() => setRejectOpen(false)}
         destroyOnClose
       >
-        <Input.TextArea
+        <LongTextArea
           rows={4}
           value={rejectNote}
           maxLength={500}
-          showCount
           onChange={(e) => setRejectNote(e.target.value)}
           placeholder={t('pages.ph.rejectReason', '请说明驳回原因，将记入审计日志')}
+          aiScene="review_opinion"
         />
       </Modal>
     </>

@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRV="$ROOT/apps/server"
 cd "$SRV"
 
-NODE_BIN="${NODE_BIN:-/c/Users/Administrator/.workbuddy/binaries/node/versions/22.22.2-2/node.exe}"
+NODE_BIN="${NODE_BIN:-/c/Users/Administrator/.workbuddy/binaries/node/versions/22.22.2-6/node.exe}"
 PIDFILE="$ROOT/logs/server.pid"
 OUTLOG="$ROOT/logs/server.out"
 PORT=3000

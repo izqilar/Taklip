@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, Upload, message } from 'antd';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 import { PageHead } from '../../components/ui/PageHead';
 import { Panel } from '../../components/ui/Panel';
 import { T } from '../../config/theme';
@@ -145,11 +146,12 @@ export const UserComplaintNew = () => {
             <span>
               反馈内容<span style={{ color: T.down, marginLeft: 2 }}>*</span>
             </span>
-            <Input.TextArea
+            <LongTextArea
               rows={4}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="详细描述问题发生的时间、经过与期望的处理方式…"
+              aiScene="complaint"
             />
           </label>
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Input, Button, message } from 'antd';
+import { LongTextArea } from '../ui/LongTextArea';
 import { T } from '../../config/theme';
 
 /** 星级 → 满意度文案（原型 openEvalModal） */
@@ -167,7 +168,7 @@ export const EvalModal = ({ open, kind, target, onClose, onSubmit }: EvalModalPr
         <label style={{ fontSize: 12.5, color: T.ink2, fontWeight: 600 }}>
           评语<span style={{ color: T.down, marginLeft: 2 }}>*</span>
         </label>
-        <Input.TextArea
+        <LongTextArea
           rows={3}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -176,6 +177,7 @@ export const EvalModal = ({ open, kind, target, onClose, onSubmit }: EvalModalPr
               ? '对本次订单的服务过程与服务商表现给出真实评价…'
               : '对该服务商的服务质量、响应速度、专业程度给出评价…'
           }
+          aiScene="comment"
         />
       </div>
 

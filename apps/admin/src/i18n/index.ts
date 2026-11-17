@@ -23,9 +23,11 @@ import uzCN_common from './locales/uz-CN/web-common.json';
 import zhCN_editor from './locales/zh-CN/editor.json';
 import zhCN_errors from './locales/zh-CN/errors.json';
 import zhCN_publish from './locales/zh-CN/publish.json';
+import zhCN_admin from './locales/zh-CN/ai-providers.json';
 import en_editor from './locales/en/editor.json';
 import en_errors from './locales/en/errors.json';
 import en_publish from './locales/en/publish.json';
+import en_admin from './locales/en/ai-providers.json';
 import ug_editor from './locales/ug/editor.json';
 import ug_errors from './locales/ug/errors.json';
 import ug_publish from './locales/ug/publish.json';
@@ -66,8 +68,8 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      'zh-CN': { translation: zhCN, common: zhCN_common, editor: zhCN_editor, errors: zhCN_errors, publish: zhCN_publish },
-      en: { translation: en, common: en_common, editor: en_editor, errors: en_errors, publish: en_publish },
+      'zh-CN': { translation: zhCN, common: zhCN_common, editor: zhCN_editor, errors: zhCN_errors, publish: zhCN_publish, admin: zhCN_admin },
+      en: { translation: en, common: en_common, editor: en_editor, errors: en_errors, publish: en_publish, admin: en_admin },
       ug: { translation: ug, common: ug_common, editor: ug_editor, errors: ug_errors, publish: ug_publish },
       'kk-CN': { translation: kkCN, common: kkCN_common, editor: kkCN_editor, errors: kkCN_errors, publish: kkCN_publish },
       'ky-CN': { translation: kyCN, common: kyCN_common, editor: kyCN_editor, errors: kyCN_errors, publish: kyCN_publish },

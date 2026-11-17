@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Input, Button, Checkbox, message } from 'antd';
+import { LongTextArea } from '../ui/LongTextArea';
 import { T } from '../../config/theme';
 import { RegionCascader } from '../RegionCascader';
 import { serviceRoleOptions } from '../../config/labels';
@@ -203,11 +204,12 @@ export const UpgradeActions = () => {
               <label style={{ fontSize: 12.5, color: T.ink2, fontWeight: 600 }}>
                 申请理由<span style={{ color: T.down, marginLeft: 2 }}>*</span>
               </label>
-              <Input.TextArea
+              <LongTextArea
                 rows={3}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="简要说明入驻理由与自身条件（如从业经验、团队规模、服务区域、资源优势等）…"
+                aiScene="review_opinion"
               />
             </div>
 

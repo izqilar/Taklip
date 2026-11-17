@@ -1,4 +1,11 @@
 {
+  "aiPolish": {
+    "polish": "AI Polish",
+    "polishing": "Polishing…",
+    "revert": "Undo polish",
+    "error": "Polishing failed",
+    "emptyText": "Please enter some text first"
+  },
   "member": {
     "imageOnly": "Please select an image file",
     "qualityHint": "The photo may have quality issues; retake or choose another photo. You can still submit and retry: ",

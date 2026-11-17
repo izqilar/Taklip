@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Input, Button } from 'antd';
+import { LongTextArea } from './LongTextArea';
 import { T } from '../../config/theme';
 
 export interface KvField {
@@ -144,11 +145,12 @@ export const ReviewModal = ({
           <label style={{ fontSize: 12.5, color: T.ink2, fontWeight: 600 }}>
             审核意见{opinionRequired ? '（驳回必填）' : ''}
           </label>
-          <Input.TextArea
+          <LongTextArea
             rows={3}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="填写通过 / 驳回的理由，将同步通知申请人…"
+            aiScene="review_opinion"
           />
         </div>
       )}

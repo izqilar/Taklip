@@ -1,4 +1,11 @@
 {
+  "aiPolish": {
+    "polish": "AI 润色",
+    "polishing": "润色中…",
+    "revert": "撤回润色",
+    "error": "润色失败",
+    "emptyText": "请先输入内容"
+  },
   "member": {
     "imageOnly": "请选择图片文件",
     "qualityHint": "照片可能存在质量问题，建议重拍或重新选择；仍可提交重试：",

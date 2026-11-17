@@ -20,6 +20,7 @@ import { FrozenEditPromptDialog } from '@/components/FrozenEditPromptDialog';
 import { DesignGalleryCard, type DesignActionCaps } from '@h5design/ui';
 import { buildShareUrl, generateQrDataUrl, downloadDataUrl } from '@/utils/share';
 import { KpiCard } from '@/user/shared';
+import { LongTextInput } from '@h5design/long-text';
 // 导出对话框：与编辑器顶栏「导出」共用同一个内核弹窗（内含 Konva/GSAP，必须懒加载，
 // 不能静态 import 进作品列表首屏 chunk）
 const ExportWorkDialog = lazy(() => import('@/components/ExportWorkDialog'));
@@ -541,12 +542,14 @@ export default function Dashboard() {
               className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
             />
             <label className="mb-1 block text-xs text-gray-600">简介</label>
-            <textarea
+            <LongTextInput
               value={submitIntro}
-              onChange={(e) => setSubmitIntro(e.target.value)}
+              onChange={(v) => setSubmitIntro(v)}
               placeholder="一句话介绍模板亮点（可选）"
               rows={2}
-              className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
+              className="mb-4"
+              maxLength={500}
+              aiScene="service_intro"
             />
             <div className="flex gap-2">
               <button

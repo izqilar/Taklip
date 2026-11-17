@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MemberStateService } from './member-state.service';
 import { IdentityMaterialService } from './identity-material.service';
 import { MEMBER_STATE } from './member-state.constants';
+import { isDerivedCertValidityWrite } from './cert-validity-guard';
 import { CompleteProfileDto, VerifyIdentityMaterialDto } from './dto/profile.dto';
 
 interface AuthedRequest {
@@ -121,12 +122,21 @@ export class UserMemberController {
 
     // 证件材料一旦换了，之前那次 VERIFIED 不能再作为高风险功能的准入依据。
     // 与资料写入同一 update 内完成，避免中间态被并发请求利用；不改变会员状态、不阻断普通转正。
+    // 🔴 有效期 / 长期有效：按证件号推导出的值属系统回填（policy/cert-validity-guard），
+    //    不算材料变更；手工改成别的日期仍撤销，防止用「先校验通过再改日期」绕过准入。
+    const expireChanged =
+      (typeof data.idCardExpire === 'string' && data.idCardExpire !== (before?.idCardExpire ?? '')) ||
+      (typeof data.idCardLongTerm === 'boolean' && data.idCardLongTerm !== (before?.idCardLongTerm ?? false));
+    const expireDerived = expireChanged && isDerivedCertValidityWrite(
+      typeof data.idCard === 'string' ? data.idCard : before?.idCard,
+      typeof data.idCardExpire === 'string' ? data.idCardExpire : dto.idCardExpire,
+      typeof data.idCardLongTerm === 'boolean' ? data.idCardLongTerm : dto.idCardLongTerm,
+    );
     const materialChanged =
       (typeof data.idCard === 'string' && data.idCard !== (before?.idCard ?? '')) ||
       (typeof data.idCardFront === 'string' && data.idCardFront !== (before?.idCardFront ?? '')) ||
       (typeof data.idCardBack === 'string' && data.idCardBack !== (before?.idCardBack ?? '')) ||
-      (typeof data.idCardExpire === 'string' && data.idCardExpire !== (before?.idCardExpire ?? '')) ||
-      (typeof data.idCardLongTerm === 'boolean' && data.idCardLongTerm !== (before?.idCardLongTerm ?? false));
+      (expireChanged && !expireDerived);
     if (materialChanged) {
       data.identityMaterialVerified = false;
       data.identityMaterialVerifiedAt = null;

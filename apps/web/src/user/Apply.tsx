@@ -499,14 +499,17 @@ export default function Apply() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* 🔴 2026-11-13 第七轮：页头不展示昵称标签（与运营端同口径）。
+            姓名 / 编号 / 角色 / 手机号统一由下方「我的身份」身份卡承载，避免同一信息在页头重复。 */}
         <PageHead
           title={t('common:userCenter.menu.apply')}
           sub={t('userCenter.apply.sub')}
-          chip={user?.nickname || maskPhone((user as any)?.phone)}
         />
+        {/* 新建 = 全新表单：带 fresh 标记，表单据此丢弃 sessionStorage 里旧的入驻预填，
+            并只从「账户详情 / 身份认证资料」的权威数据回填，避免重复创建时串入上一轮资料 */}
         <button
           type="button"
-          onClick={() => navigate('/user/apply-form')}
+          onClick={() => navigate('/user/apply-form', { state: { fresh: true } })}
           className="rounded-lg bg-[#D24830] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#B23A22]"
         >
           {t('userCenter.apply.newApply', { defaultValue: '新建业务申请' })}

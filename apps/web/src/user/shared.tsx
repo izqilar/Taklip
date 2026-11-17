@@ -10,6 +10,7 @@ import i18n from '@/i18n';
 
 /** 金额（分）→ ¥ 字符串（统一真值源见 @h5design/core，本处 import 后 re-export 以兼容既有 import + 本模块内部使用） */
 import { formatCents } from '@h5design/core';
+import { LongTextInput } from '@h5design/long-text';
 export { formatCents };
 
 // 统一真值源已收敛到 @h5design/core（见 packages/core/src/code.ts），此处仅 re-export 以兼容既有 import。
@@ -985,14 +986,14 @@ export function ReviewEditor({
             </button>
           ))}
         </div>
-        <textarea
+        <LongTextInput
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(v) => setContent(v)}
           rows={4}
           placeholder={t('common:userCenter.feedback.contentPlaceholder')}
-          className="w-full rounded-lg border border-gray-200 p-3 text-sm outline-none focus:border-[#D24830]"
+          error={err}
+          aiScene="feedback"
         />
-        {err && <p className="mt-1 text-xs text-red-500">{err}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"

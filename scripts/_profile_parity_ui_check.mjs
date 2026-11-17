@@ -34,15 +34,17 @@ fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const suffix = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
 const EMAIL = `parity${suffix}@example.com`;
+// 2026-11-14：身份证号与出生日期已联动，测试数据必须是「证件内嵌日期 == 出生日期」的合法号，
+// 否则会被共享规则内核按证件号回填并触发一致性错误提示（这是新需求的行为，不是缺陷）。
 const V1 = {
   nickname: `一致性${suffix}`, realName: '资料页真实姓名', bio: '资料页简介',
-  nation: '汉', birthDate: '1990-01-01', idCard: '11010519491231002X',
+  nation: '汉', birthDate: '1990-01-01', idCard: '110101199001011237',
   address: '北京市东城区资料路 1 号', contact: '经营通讯地址 1 号',
 };
 const V2 = {
   realName: '账户详情改后姓名', bio: '账户详情改后简介',
-  nation: '回', birthDate: '1992-03-03', address: '上海市账户路 2 号',
-  contact: '经营通讯地址 2 号',
+  nation: '回', birthDate: '1992-03-03', idCard: '110101199203031236',
+  address: '上海市账户路 2 号', contact: '经营通讯地址 2 号',
 };
 
 let pass = 0;
@@ -277,9 +279,9 @@ async function main() {
   check('基础数据回显昵称 / 邮箱 / 简介',
     basis1[1] === V1.nickname && basis1[4] === EMAIL && basis1[6] === V1.bio,
     basis1.slice(0, 7).join('|'));
-  check('身份认证资料回显姓名 / 性别标签 / 民族 / 出生日期 / 身份证号 / 住址',
+  check('身份认证资料回显姓名 / 性别标签 / 民族 / 身份证号 / 出生日期 / 住址',
     identity1[2] === V1.realName && identity1[3] === '男' && identity1[4] === V1.nation &&
-    identity1[5] === V1.birthDate && identity1[6].includes('*') && identity1[7] === V1.address,
+    identity1[5].includes('*') && identity1[6] === V1.birthDate && identity1[7] === V1.address,
     identity1.slice(2).join('|'));
   check('性别显示标签而非 M/F 编码', identity1[3] === '男' && !identity1[3].includes('M'));
   check('所在地显示完整省 / 市 / 区路径', scope1[1].includes('/'), scope1[1]);
@@ -316,6 +318,8 @@ async function main() {
   console.log('\n【4】改值保存 → 查看态同步');
   for (const [testId, value] of Object.entries({
     'account-realName': V2.realName, 'account-bio': V2.bio,
+    // 证件号先于出生日期写入：共享联动会按证件号回填同一天，校验通过。
+    'account-idCard': V2.idCard,
     'nation-input': V2.nation, 'birthdate-input': V2.birthDate,
     'account-address': V2.address, 'account-contactAddress': V2.contact,
     'gender-select': 'F',
@@ -327,7 +331,7 @@ async function main() {
   const identity2 = await panelValues(page, 'panel-identity');
   check('查看态同步改后姓名 / 简介 / 性别 / 民族 / 出生日期 / 住址',
     identity2[2] === V2.realName && basis2[6] === V2.bio && identity2[3] === '女' &&
-    identity2[4] === V2.nation && identity2[5] === V2.birthDate && identity2[7] === V2.address,
+    identity2[4] === V2.nation && identity2[6] === V2.birthDate && identity2[7] === V2.address,
     `${basis2[6]}|${identity2.slice(2).join('|')}`);
 
   // ——— 5. 证件区域：上传 → 查看态 → hover 删除 → 查看态同步 ———
@@ -382,7 +386,7 @@ async function main() {
   await sleep(400);
   const identity3 = await panelValues(page, 'panel-identity');
   check('性别 / 身份证号清空后查看态显示「待完善」',
-    identity3[3].includes('待完善') && identity3[6].includes('待完善'), identity3.slice(2).join('|'));
+    identity3[3].includes('待完善') && identity3[5].includes('待完善'), identity3.slice(2).join('|'));
   const dbFinal = await prisma.user.findUnique({
     where: { id: createdUserId },
     select: {

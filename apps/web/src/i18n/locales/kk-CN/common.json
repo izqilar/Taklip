@@ -1,4 +1,11 @@
 {
+  "aiPolish": {
+    "polish": "AI арқылы өңдеу",
+    "polishing": "Өңделуде…",
+    "revert": "Өңдеуді қайтару",
+    "error": "Өңдеу сәтсіз аяқталды",
+    "emptyText": "Алдымен мазмұн енгізіңіз"
+  },
   "member": {
     "imageOnly": "Please select an image file",
     "qualityHint": "The photo may have quality issues; retake or choose another photo. You can still submit and retry: ",

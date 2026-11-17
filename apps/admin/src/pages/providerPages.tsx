@@ -12,6 +12,7 @@ import {
   message,
 } from 'antd';
 import { useCustom } from '@refinedev/core';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { GenericListPage } from '../components/GenericListPage';
 import type { ColumnDef, ChipFilter } from '../components/GenericListPage';
 import { ReviewModal } from '../components/ui/ReviewModal';
@@ -752,12 +753,13 @@ const ReviewReplyModal = ({
             我的回评（{replied ? '追加追评' : '首次互评'}）· 综合评分
           </div>
           <Rate allowHalf value={rate} onChange={(v) => setRate(v)} />
-          <Input.TextArea
+          <LongTextArea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={3}
             placeholder="填写回评内容（必填）"
             style={{ marginTop: 8 }}
+            aiScene="comment"
           />
           <div style={{ fontSize: 11.5, color: T.ink3, margin: '8px 0' }}>
             提示：服务商与客户双方评价完成后，将在双方评价区公开展示，实现完整互评。

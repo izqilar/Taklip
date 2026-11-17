@@ -13,6 +13,7 @@ import { JWT_REFRESH_SECRET } from './jwt-secrets';
 import { homeForRole } from '../common/identity/role-home';
 import { MemberStateService } from '../policy/member-state.service';
 import { COMPLETE_PROFILE_PATH, MEMBER_STATE } from '../policy/member-state.constants';
+import { isDerivedCertValidityWrite } from '../policy/cert-validity-guard';
 
 /** 密码重置令牌有效期（分钟），文档 §3.2 / §5.5 */
 const RESET_TOKEN_TTL_MIN = 30;
@@ -800,13 +801,21 @@ export class AuthService {
     // 账户详情页同样是证件材料的写入入口：换号 / 换图后旧的「材料合法性校验通过」必须失效，
     // 否则用户可用「先校验通过 → 换成无关图片」继续获得高风险功能准入。
     // 与 /api/user/profile/complete 同口径，仅值变化才撤销，不改会员状态。
+    // 🔴 有效期 / 长期有效：按证件号推导出的值属于系统回填（见 policy/cert-validity-guard），
+    //    不构成材料变更；仅当写入值与推导值不一致（手工改成别的日期）才撤销。
+    const expireChanged =
+      (dto.idCardExpire !== undefined && (dto.idCardExpire ?? '') !== (user.idCardExpire ?? '')) ||
+      (dto.idCardLongTerm !== undefined && dto.idCardLongTerm !== (user.idCardLongTerm ?? false));
+    const expireDerived = expireChanged && isDerivedCertValidityWrite(
+      dto.idCard !== undefined ? dto.idCard : user.idCard,
+      dto.idCardExpire,
+      dto.idCardLongTerm,
+    );
     const materialChanged =
       (dto.idCard !== undefined && dto.idCard !== (user.idCard ?? '')) ||
       (dto.idCardFront !== undefined && dto.idCardFront !== (user.idCardFront ?? '')) ||
       (dto.idCardBack !== undefined && dto.idCardBack !== (user.idCardBack ?? '')) ||
-      // 有效期 / 长期有效属于国徽面材料信息，变更后旧的 VERIFIED 结论同样必须失效
-      (dto.idCardExpire !== undefined && dto.idCardExpire !== (user.idCardExpire ?? '')) ||
-      (dto.idCardLongTerm !== undefined && dto.idCardLongTerm !== (user.idCardLongTerm ?? false));
+      (expireChanged && !expireDerived);
     if (materialChanged) {
       data.identityMaterialVerified = false;
       data.identityMaterialVerifiedAt = null;

@@ -39,6 +39,8 @@ export interface MenuBadges {
   feedbackPending: number;
   /** 服务商 / 代理商·团队管理：本组织收到的「加入团队」在途(PENDING)申请数 */
   joinPending: number;
+  /** 总台·团队管理：全平台跨组织「加入团队」在途(PENDING)申请总数（治理监察台角标） */
+  joinPendingAll: number;
   // ── 代理商视角新增角标（v2 红线闸口 + 辖区治理）──
   /** 代理商·入驻审批：辖区待初审/复审的入驻申请数 */
   onboarding: number;
@@ -73,6 +75,7 @@ const ZERO: MenuBadges = {
   messagePending: 0,
   feedbackPending: 0,
   joinPending: 0,
+  joinPendingAll: 0,
   // ── 代理商视角新增角标 ──
   onboarding: 0,
   qualification: 0,
@@ -128,6 +131,7 @@ export function useBadges(): MenuBadges {
     messagePending: raw.messagePending ?? 0,
     feedbackPending: raw.feedbackPending ?? 0,
     joinPending: raw.joinPending ?? 0,
+    joinPendingAll: raw.joinPendingAll ?? 0,
     // ── 代理商视角新增角标 ──
     onboarding: raw.onboarding ?? 0,
     qualification: raw.qualification ?? 0,

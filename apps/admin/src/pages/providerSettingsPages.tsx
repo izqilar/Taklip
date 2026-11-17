@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Form, Input, InputNumber, Select, Switch, Button, message, Upload } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { T } from '../config/theme';
 import { TICKET_STATUS } from '../config/status';
 import { PERIOD, SCHEDULE_STATUS, PERIOD_OPTS, STATUS_OPTS, SVC_OPTIONS, CLIENT_TAG_OPTS, TICKET_TYPE, TICKET_TYPE_OPTS, DEPT_OPTS, CERT_TYPES, APPLY_FLOW, APPLY_STATUS, REGION_OPTIONS, REACH_TYPE, REACH_CHANNEL } from '../config/providerConstants';
@@ -163,7 +164,7 @@ export const SPQualificationDetail = () => {
             <Field label="到期提醒"><Form.Item name="expireRemind" noStyle><Select options={REMIND_OPTS} placeholder="选择提醒方式" /></Form.Item></Field>
             <Field label="审核状态"><Form.Item name="status" noStyle><Select options={LICENSE_STATUS} /></Form.Item></Field>
           </div>
-          <Field label="资质说明"><Form.Item name="description" noStyle><Input.TextArea rows={2} maxLength={50} showCount placeholder="建议 15-50 字" /></Form.Item></Field>
+          <Field label="资质说明"><Form.Item name="description" noStyle><LongTextArea rows={3} maxLength={500} placeholder="请填写资质说明（不超过 500 字）" aiScene="note" /></Form.Item></Field>
           <Field label="证照附件" hint="上传后可在下方删除">
             <Upload customRequest={uploadAttach} fileList={[]} showUploadList={false} accept=".jpg,.jpeg,.png,.pdf" multiple>
               <Button>＋ 上传附件（JPG/PNG/PDF ≤10MB）</Button>
@@ -264,7 +265,7 @@ export const SPScheduleDetail = () => {
             <Field label="客户"><Form.Item name="customer" noStyle><Input placeholder="关联客户（选填）" /></Form.Item></Field>
             <Field label="关联订单"><Form.Item name="orderId" noStyle><Input placeholder="订单编号（选填）" /></Form.Item></Field>
           </div>
-          <Field label="备注"><Form.Item name="note" noStyle><Input.TextArea rows={3} placeholder="排期说明 / 注意事项" /></Form.Item></Field>
+          <Field label="备注"><Form.Item name="note" noStyle><LongTextArea rows={3} placeholder="排期说明 / 注意事项" aiScene="note" /></Form.Item></Field>
         </Form>
       )}
     </SettingPage>
@@ -413,7 +414,7 @@ export const SPClientsDetail = () => {
             </Field>
             <Field label="维护内容*">
               <Form.Item name="content" noStyle rules={[{ required: true, message: '请填写维护内容' }, { max: 500, message: '不超过 500 字' }]}>
-                <Input.TextArea rows={4} placeholder="向客户发送的具体内容" maxLength={500} showCount />
+                <LongTextArea rows={4} placeholder="向客户发送的具体内容" maxLength={500} aiScene="message" />
               </Form.Item>
             </Field>
           </Form>
@@ -552,7 +553,7 @@ export const SPComplaintCreate = () => {
           </Field>
           <Field label="反馈对象（可选）"><Form.Item name="targetId" noStyle><Select options={clients} allowClear placeholder="选择关联客户（可留空）" showSearch optionFilterProp="label" /></Form.Item></Field>
         </div>
-        <Field label="反馈内容"><Form.Item name="content" noStyle rules={[{ required: true, message: '请填写反馈内容' }, { max: 1000, message: '不超过 1000 字' }]}><Input.TextArea rows={4} placeholder="请详细描述问题或建议" maxLength={1000} showCount /></Form.Item></Field>
+        <Field label="反馈内容"><Form.Item name="content" noStyle rules={[{ required: true, message: '请填写反馈内容' }, { max: 1000, message: '不超过 1000 字' }]}><LongTextArea rows={4} placeholder="请详细描述问题或建议" maxLength={1000} aiScene="feedback" /></Form.Item></Field>
       </Form>
     </SettingPage>
   );
@@ -651,7 +652,7 @@ export const SPApplyDetail = () => {
               <Field label="长期有效" hint="开启后无需填写有效期"><Form.Item name="certLongTerm" noStyle valuePropName="checked"><Switch /></Form.Item></Field>
             </div>
             <Field label="有效期至"><Form.Item name="certExpire" noStyle><input type="date" style={{ width: '100%', height: 32, border: `1px solid ${T.border}`, borderRadius: 6, padding: '0 8px', fontSize: 13 }} /></Form.Item></Field>
-            <Field label="申请说明"><Form.Item name="reason" noStyle><Input.TextArea rows={3} maxLength={500} showCount placeholder="补充说明（选填）" /></Form.Item></Field>
+            <Field label="申请说明"><Form.Item name="reason" noStyle><LongTextArea rows={3} maxLength={500} placeholder="补充说明（选填）" aiScene="apply_reason" /></Form.Item></Field>
           </Form>
         </>
       )}

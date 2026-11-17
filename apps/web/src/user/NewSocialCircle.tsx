@@ -22,6 +22,7 @@ import {
 import { PersonPickerDialog, type PickedMember } from './PersonPickerDialog';
 import CollectFieldDesigner from './CollectFieldDesigner';
 import { buildCollectDefs, type CollectRegistryEntry } from '@h5design/core';
+import { LongTextInput } from '@h5design/long-text';
 
 /** 本地 Field（避免与共享零件重名） */
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
@@ -248,12 +249,13 @@ export default function NewSocialCircle() {
         </div>
         <div className="mt-3">
           <Field label={t('common:userCenter.circle.extraMembers', { defaultValue: '额外人员' })} hint={t('common:userCenter.circle.extraMembersHint', { defaultValue: '一行一个姓名，或用逗号分隔。' })}>
-            <textarea
-              className={INPUT}
-              rows={3}
+            <LongTextInput
               value={extraNames}
-              onChange={(e) => setExtraNames(e.target.value)}
+              onChange={(v) => setExtraNames(v)}
+              rows={3}
               placeholder={t('common:userCenter.circle.extraMembersPlaceholder', { defaultValue: '张三，李四' })}
+              maxLength={2000}
+              aiScene="note"
             />
           </Field>
           <div className="mt-3">

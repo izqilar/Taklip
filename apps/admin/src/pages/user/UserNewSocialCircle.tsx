@@ -17,6 +17,7 @@ import {
 import { UserPersonPickerDialog, type PickedMember } from './UserPersonPickerDialog';
 import CollectFieldDesigner from './CollectFieldDesigner';
 import { buildCollectDefs, type CollectRegistryEntry } from '@h5design/core';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 
 /**
  * 运营端（用户 / 服务商视角）· 创建社交圈（空白 / 既有圈重组 / 宾客名单导入）
@@ -240,7 +241,15 @@ export default function UserNewSocialCircle() {
                 ))}
               </div>
             )}
-            <textarea style={{ ...inputStyle, minHeight: 72 }} value={extraNames} onChange={(e) => setExtraNames(e.target.value)} placeholder={tt('circle.extraMembersPlaceholder', '张三，李四')} />
+            <LongTextArea
+              style={{ ...inputStyle, minHeight: 72 }}
+              rows={3}
+              maxLength={2000}
+              value={extraNames}
+              onChange={(e) => setExtraNames(e.target.value)}
+              placeholder={tt('circle.extraMembersPlaceholder', '张三，李四')}
+              aiScene="note"
+            />
           </Field>
         </div>
       </div>

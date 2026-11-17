@@ -4,7 +4,7 @@
  * 基准附件：业务申请表单（代理商）.png / 截图_20261112011535.png
  *
  * 校验三层：
- *  ① 显示范围与字段顺序（仅入驻隧道；服务商/代理商共用同一板块）
+ *  ① 显示范围与字段顺序（入驻 + 加入×服务商/代理商 双隧道共用同一板块 JSX）
  *  ② 视觉与控件类型（行内标签、三行网格、date/checkbox/select、16:10 证件框 + hover 三按钮）
  *  ③ 单一数据源契约（只提交 identity、回填 readIdentityMaterial、同一 User 表、未建新表）
  *  ④ 2026-11-12 第三轮：真实登录态全字段回填 / 双板块有效期控件 / 四落点共享证件框
@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const web = read('apps/web/src/user/ApplyForm.tsx');
-const admin = read('apps/admin/src/pages/user/UserApply.tsx');
+// 2026-11-13：运营端业务申请表单已拆到独立页，详情页只留「我的身份 / 我的申请」
+const admin = read('apps/admin/src/pages/user/UserApplyForm.tsx');
 const shared = read('packages/qualification/src/identity-material.ts');
 const schema = read('apps/server/prisma/schema.prisma');
 const migration = read('apps/server/prisma/migrations/20261112000000_identity_cert_validity/migration.sql');
@@ -43,12 +44,18 @@ const wp = slicePanel(web);
 const ap = slicePanel(admin);
 
 /* ── ① 显示范围 ── */
-check('A1 web 板块仅受入驻隧道约束（代理商同款）', /\{!isJoin && \(/.test(web) && wp.length > 0);
-check('A2 运营端板块仅受入驻隧道约束（代理商同款）', /\{!isJoin && \(/.test(admin) && ap.length > 0);
+const PANEL_GUARD = /\{showMaterialPanel && \(/;
+const PANEL_SCOPE = /const showMaterialPanel = !isJoin \|\| layer === 'PROVIDER' \|\| layer === 'AGENT'/;
+check('A1 web 板块覆盖 加入×服务商/代理商 与 入驻（同一段 JSX）', PANEL_GUARD.test(web) && PANEL_SCOPE.test(web) && wp.length > 0 && count(web, 'data-testid="panel-identity-material"') === 1);
+check('A2 运营端板块覆盖 加入×服务商/代理商 与 入驻（同一段 JSX）', PANEL_GUARD.test(admin) && PANEL_SCOPE.test(admin) && ap.length > 0 && count(admin, 'data-testid="panel-identity-material"') === 1);
 check('A3 web 服务类型仅服务商显示（代理商附件无此区块）', /!isJoin && layer === 'PROVIDER'/.test(web));
 check('A4 运营端服务类型仅服务商显示', /!isJoin && layer === 'PROVIDER'/.test(admin));
 check('A5 web 代理商辖区须选到区县', /layer === 'AGENT' && !districtId/.test(web));
-check('A6 运营端代理商辖区必填', /!isJoin && layer === 'AGENT' && !selectedRegion/.test(admin));
+// 2026-11-13 第九轮：运营端表单新增编辑重提，隧道改由 tunnelJoin 判定、区域沿用 fallbackRegion。
+// 二者对新建路径语义等价（tunnelJoin===isJoin、fallbackRegion 恒为 null），补断言兜底来源防止放宽。
+check('A6 运营端代理商辖区必填（新建/重提统一，且沿用原区域兜底）',
+  /!tunnelJoin && layer === 'AGENT' && !region/.test(admin)
+  && /const region = selectedRegion \?\? fallbackRegion/.test(admin));
 
 /* ── ① 字段顺序（附件：姓名/性别/民族 → 证件号码/住址 → 有效期/长期 → 双框 → 附件）── */
 const ORDER = ['realName', 'gender', 'nation', 'idCard"', 'idCardAddress', 'idCardExpire', 'idCardLongTerm'];
@@ -103,10 +110,20 @@ check('B17 「每行一个附件链接」提示', /每行一个附件链接/.tes
 check('C1 web 提交只带 identity + attachments', count(web, 'identity: toIdentityMaterialInput(identity)') === 1);
 check('C2 运营端提交只带 identity + attachments', count(admin, 'identity: toIdentityMaterialInput(identity)') === 1);
 check('C3 双端按层次派生 kind=agent', count(web, "layer === 'AGENT' ? 'agent' : 'provider'") >= 1 && count(admin, "layer === 'AGENT' ? 'agent' : 'provider'") >= 1);
-check('C4 web 从登录态自动回填', /readIdentityMaterial\(user as any\)/.test(web));
+// 2026-11-12 四期修复：登录态 user_info 是陈旧快照（/auth/me 只静默刷新 realName），
+// 先用它填表单会让 mergeIdentityMaterial 的「只补空」把错值锁死；故改为与运营端同款
+// 「只从 dashboard 权威 profile 回填 + 稳定 profileKey 重同步」。此处同步更新契约断言。
+check('C4 web 身份资料只从 dashboard 权威 profile 回填（不再读登录态快照）',
+  !/readIdentityMaterial\(user as any\)/.test(web) && !/useAuthStore/.test(web)
+  && /readIdentityMaterial\(d\?\.profile\)/.test(web) && /profileKey/.test(web));
 check('C5 web 登录态缺字段时 dashboard 兜底回填', /readIdentityMaterial\(d\?\.profile\)/.test(web));
 check('C6 运营端从 dashboard profile 回填', /readIdentityMaterial\(profile\)/.test(admin));
-check('C7 双端表单校验不区分层次（代理商同样必填）', /if \(!identity\.realName\.trim\(\)\)/.test(web) && /if \(!isJoin\) \{/.test(admin));
+// 2026-11-13 第九轮：运营端材料校验块守卫由 isJoin 改为 tunnelJoin（重提按原单隧道，纵深防御）。
+check('C7 双端表单校验不区分层次（代理商同样必填）',
+  /if \(!identity\.realName\.trim\(\)\)/.test(web)
+  && /const tunnelJoin = editingId \? editKind === 'JOIN' : isJoin/.test(admin)
+  && /if \(!tunnelJoin\) \{/.test(admin)
+  && /if \(!identity\.realName\.trim\(\)\)/.test(admin));
 check('C8 共享真源含 9 个身份字段', ['realName', 'gender', 'nation', 'idCard', 'idCardAddress', 'idCardExpire', 'idCardLongTerm', 'idCardFront', 'idCardBack'].every((k) => new RegExp(`\\b${k}\\b`).test(shared)));
 check('C9 共享真源导出 readIdentityMaterial / toIdentityMaterialInput', /export function readIdentityMaterial/.test(shared) && /export function toIdentityMaterialInput/.test(shared));
 check('C10 User 表含证件有效期 / 长期有效两列', /idCardExpire\s+String\?/.test(schema) && /idCardLongTerm\s+Boolean/.test(schema));
@@ -132,8 +149,10 @@ check('D3 web 账户详情新增「有效期至 / 长期有效」正常态 + 编
   /type="date"/.test(webAccount));
 check('D4 运营端账户详情新增「有效期至 / 长期有效」正常态 + 编辑态',
   /idCardExpire\?: string \| null/.test(adminAccount) && /idCardLongTerm\?: boolean/.test(adminAccount) &&
-  /<Checkbox checked=\{longTerm\}/.test(adminAccount) &&
-  /payload\.idCardLongTerm = longTerm/.test(adminAccount) && /disabled=\{longTerm\}/.test(adminAccount));
+  // 2026-11-14：身份认证资料已重构为共享标准模块，宿主只做 renderField(spec)，
+  // 故编辑态字面量由 longTerm 改为 spec.checked / spec.disabled（真源 IdentityMaterialPanel.tsx）。
+  /<Checkbox checked=\{spec\.checked\}/.test(adminAccount) &&
+  /payload\.idCardLongTerm = longTerm/.test(adminAccount) && /disabled=\{spec\.disabled\}/.test(adminAccount));
 check('D5 证件图四落点统一 16:10 + 账户详情查看态只读仅预览',
   /CERT_PHOTO_MAX_WIDTH = 248/.test(certBox) &&
   /maxWidth=\{variant === 'cell' \? 200 : undefined\}/.test(certArea) &&

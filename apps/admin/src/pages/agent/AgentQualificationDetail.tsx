@@ -144,7 +144,7 @@ export const AgentQualificationDetail = () => {
           <Field label={t('pages.field.expireRemind', '到期提醒')}><Form.Item name="expireRemind" noStyle><Select options={REMIND_OPTS} placeholder="选择提醒方式" disabled={readonly} /></Form.Item></Field>
           <Field label={t('pages.field.auditStatus', '审核状态')}><Form.Item name="status" noStyle><Select options={LICENSE_STATUS} disabled={readonly} /></Form.Item></Field>
         </div>
-        <Field label={t('pages.field.description', '资质说明')}><Form.Item name="description" noStyle><LongTextArea rows={2} maxLength={50} placeholder="建议 15-50 字" aiScene="note" disabled={readonly} /></Form.Item></Field>
+        <Field label={t('pages.field.description', '资质说明')}><Form.Item name="description" noStyle><LongTextArea rows={3} maxLength={500} placeholder={`${t('pages.field.description', '资质说明')}（不超过 500 字）`} aiScene="note" disabled={readonly} /></Form.Item></Field>
         <Field label={t('pages.field.attachments', '资质附件')} hint="上传后可在下方删除">
           <Upload customRequest={uploadAttach} fileList={[]} showUploadList={false} accept=".jpg,.jpeg,.png,.pdf" multiple disabled={readonly}>
             <Button disabled={readonly}>＋ 上传附件（JPG/PNG/PDF ≤10MB）</Button>

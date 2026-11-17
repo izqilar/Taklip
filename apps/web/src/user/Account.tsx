@@ -7,8 +7,9 @@
  * 查看态严格按原型附件 1—6：
  *  - 附件 1/2：预备会员页内提示卡（正式会员不渲染）、Hero 头像即上传入口；
  *  - 附件 3：基础数据 用户 ID | 昵称 / 手机号 | 用户等级 / 电子邮箱 | 认证状态 / 个人简介；
- *  - 附件 4：身份认证资料 人像面 | 国徽面 / 姓名 | 性别 / 民族 | 出生日期 / 身份证号 | 住址 /
- *    有效期至 | 长期有效（2026-11-12 新增第 5 行，字段与「主体资质材料」同源同控件）；
+ *  - 附件 4：身份认证资料 人像面 | 国徽面 / 姓名 | 性别 / 民族 | 身份证号 / 出生日期 | 住址 /
+ *    有效期至 | 长期有效（2026-11-14「身份证号 ↔ 出生日期」互换；板块已抽取为共享标准模块
+ *    `@h5design/qualification-ui/IdentityMaterialPanel`，字段顺序 / 联动 / 回填 / 校验 / 提示唯一真源）；
  *  - 附件 5：账号安全 登录密码 | 微信 / 支付宝 | QQ；
  *  - 附件 6：归属与作用域 系统角色 | 所在省/市/区域 / 数据作用域 | 登录层级。
  * 编辑态不受附件约束：沿用 GenderSelect / RegionCascadeSelect / CertPhotoArea 等原有控件，
@@ -18,7 +19,7 @@
  * 保存：POST /api/user/profile/complete（暂存 + 转正判定 + 乐观锁）；
  * 头像：POST /api/assets/upload → PATCH /api/auth/me，独立于编辑态立即生效。
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -38,6 +39,22 @@ import {
   regionLabel, useGenderLabel, useMemberText, useRegionOptions,
 } from './profileFields';
 import { AvatarCropperDialog } from './AvatarCropperDialog';
+// 2026-11-14：「身份认证资料」已抽取为共享标准模块（规则内核 + 联动控制器 + 面板 + 提示条）。
+// 本页只保留视觉控件适配，字段顺序 / 联动 / 回填 / 校验 / 提示一律不再自己实现。
+import {
+  normalizeIdCardInput,
+  isValidIdCard as isValidIdCardCore,
+  type IdentityCertState,
+  type IdentityCertFieldKey,
+} from '@h5design/qualification';
+import {
+  IdentityMaterialPanel,
+  useIdentityCertLinkage,
+  type IdentityCertFieldSpec,
+  type IdentityMaterialValues,
+} from '@h5design/qualification-ui';
+// 2026-11-17：个人简介接入带 AI 润色的长文本标准化模块（onChange 签名与 set('bio') 同构）
+import { LongTextInput } from '@h5design/long-text';
 
 /* ───────── 校验（与服务端同口径；前端只做即时提示，服务端仍二次校验） ───────── */
 
@@ -47,17 +64,8 @@ export const isPhone = (v?: string | null) => !!v && /^1[3-9]\d{9}$/.test(v.trim
 /** 邮箱：宽松通用格式 */
 export const isEmail = (v?: string | null) => !!v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
-/** 大陆二代身份证号：18 位 + GB 11643-1999 mod 11-2 校验位验真 */
-export function isValidIdCard(v?: string | null) {
-  if (!v) return false;
-  const id = v.trim().toUpperCase();
-  if (!/^\d{17}[\dX]$/.test(id)) return false;
-  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
-  const checks = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
-  let sum = 0;
-  for (let i = 0; i < 17; i += 1) sum += Number(id[i]) * weights[i];
-  return checks[sum % 11] === id[17];
-}
+/** 大陆二代身份证号：18 位 + GB 11643-1999 mod 11-2 校验位验真（唯一真源在共享规则内核） */
+export const isValidIdCard = isValidIdCardCore;
 
 /** 身份证号脱敏：保留前 4 与后 4，中间以 * 填充 */
 export function maskIdCard(id?: string | null) {
@@ -138,8 +146,22 @@ function toDateStr(v?: string) {
 /* ───────── UI 原语（模块作用域，避免重挂载导致头像/图片闪烁） ───────── */
 
 /** 2 列网格单元格：标签在上、值在下；首列带行尾边框 */
-const Cell = ({ label, num, full, children }: { label: string; num?: boolean; full?: boolean; children: ReactNode }) => (
-  <div className={`flex min-w-0 flex-col gap-1 border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px] odd:border-e odd:border-[rgba(74,60,42,0.10)] ${full ? 'col-span-2' : ''}`}>
+const Cell = ({
+  label, num, full, fieldKey, fieldIndex, children,
+}: {
+  label: string;
+  num?: boolean;
+  full?: boolean;
+  /** 共享「身份认证资料」模块的字段顺序断言钩子（不改变布局） */
+  fieldKey?: string;
+  fieldIndex?: number;
+  children: ReactNode;
+}) => (
+  <div
+    data-field-key={fieldKey}
+    data-field-index={fieldIndex}
+    className={`flex min-w-0 flex-col gap-1 border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px] odd:border-e odd:border-[rgba(74,60,42,0.10)] ${full ? 'col-span-2' : ''}`}
+  >
     {label && <span className="text-[11.5px] font-bold uppercase tracking-[.3px] text-[#6e5f4a]">{label}</span>}
     <span
       className={`flex min-w-0 flex-wrap items-center gap-2 text-[13.5px] text-[#2a2118] ${num ? 'tabular-nums' : ''}`}
@@ -258,7 +280,7 @@ const Row = ({
  * 保留 StatusBadge（查看 / 编辑口径不变）与 data-testid 契约，历史验收脚本零改动。
  */
 const CertCell = ({
-  label, side, url, editing, onPreview, onUpload, onRemove,
+  label, side, url, editing, onPreview, onUpload, onRemove, fieldKey, fieldIndex,
 }: {
   label: string;
   side: 'front' | 'back';
@@ -267,10 +289,12 @@ const CertCell = ({
   onPreview: (url: string) => void;
   onUpload: (file: File) => void;
   onRemove: () => void;
+  fieldKey?: string;
+  fieldIndex?: number;
 }) => {
   const { t } = useTranslation();
   return (
-    <Cell label={label}>
+    <Cell label={label} fieldKey={fieldKey} fieldIndex={fieldIndex}>
       <div style={{ width: '100%', maxWidth: 200 }}>
         <CertPhotoArea
           label={label}
@@ -327,6 +351,31 @@ export default function Account() {
   const genderLabel = useGenderLabel();
   const regionOptions = useRegionOptions();
 
+  /* ───────── 身份认证资料：共享联动控制器（唯一行为出口） ───────── */
+  /** 注意：hooks 必须早于下方 `if (loading && !profile) return`，故档案取值用可选链 */
+  const linkProf = profile?.profile ?? {};
+  const identityState: IdentityCertState = {
+    idCard: form.idCard,
+    idCardBirthDate: form.idCardBirthDate,
+    idCardExpire: form.idCardExpire,
+    idCardLongTerm: longTerm,
+  };
+  /** 共享控制器 → 本页表单：字符串三字段进 form，boolean 进独立 longTerm state */
+  const patchIdentity = (next: IdentityCertState) => {
+    setForm((f) => ({
+      ...f,
+      idCard: next.idCard,
+      idCardBirthDate: next.idCardBirthDate,
+      idCardExpire: next.idCardExpire,
+    }));
+    setLongTerm(next.idCardLongTerm);
+  };
+  const identityLinkage = useIdentityCertLinkage({
+    state: identityState,
+    baselineIdCard: linkProf.idCard ?? '',
+    patch: patchIdentity,
+  });
+
   const reload = () =>
     api.get<any>('/api/user/dashboard').then((d) => setProfile(d)).catch(() => undefined);
 
@@ -346,6 +395,7 @@ export default function Account() {
     if (location.hash !== '#identity-material' || !profile) return;
     setForm(formFromProfile(profile?.profile ?? {}, user));
     setLongTerm(!!profile?.profile?.idCardLongTerm);
+    identityLinkage.clear();
     setEditing(true);
     const timer = window.setTimeout(() => {
       document.getElementById('identity-material')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -373,12 +423,13 @@ export default function Account() {
   const abnormal = prof.status === 'DISABLED' || user?.status === 'DISABLED';
   const phoneText = abnormal ? maskPhone(prof.phone) : prof.phone || '—';
   const isPreActive = (membership?.memberState ?? memberState ?? 1) === 0;
-  const idCardInvalid = !!form.idCard && !isValidIdCard(form.idCard);
+  // 证件号行内错误由共享控制器统一给出（仅本次编辑真的改号且不合法时提示）
   const emailInvalid = !!form.email && !isEmail(form.email);
   const set = (k: FormKey) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const startEdit = () => {
     setMsg(null);
+    identityLinkage.clear();
     setForm(formFromProfile(prof, user));
     setLongTerm(!!prof.idCardLongTerm);
     setEditing(true);
@@ -459,15 +510,22 @@ export default function Account() {
       });
       if (res.status === 'VERIFIED' && res.recognized) {
         const r = res.recognized;
+        // 非联动字段照旧只填空值；证件号 / 出生日期改由共享控制器接管，
+        // 保证「识别并填充」与手动输入走完全相同的联动、回填与校验链路。
         setForm((f) => ({
           ...f,
           realName: f.realName || r.name || '',
           gender: f.gender || toGenderCode(r.gender),
           nation: f.nation || matchNation(r.nation) || '',
-          idCardBirthDate: f.idCardBirthDate || toDateStr(r.birthDate),
-          idCard: f.idCard || (r.idNumber || '').toUpperCase(),
           idCardAddress: f.idCardAddress || r.address || '',
         }));
+        const recognizedId = (r.idNumber || '').toUpperCase();
+        const recognizedBirth = toDateStr(r.birthDate);
+        if (!form.idCard && recognizedId) {
+          identityLinkage.applyRecognized({ idCard: recognizedId });
+        } else if (!form.idCardBirthDate && recognizedBirth) {
+          identityLinkage.applyRecognized({ birthDate: recognizedBirth });
+        }
         setMsg({ text: t('common:member.recognizeSuccess', { defaultValue: '识别成功，已填充到表单，请确认后点击「保存」' }), ok: true });
       } else {
         setMsg({ text: res.message, ok: false });
@@ -488,8 +546,9 @@ export default function Account() {
       setMsg({ text: t('common:userCenter.account.nicknameRequired'), ok: false });
       return;
     }
-    if (idCardInvalid) {
-      setMsg({ text: t('common:userCenter.account.invalidIdCard'), ok: false });
+    if (identityLinkage.idCardError) {
+      // 提示文案与运营端四视角同源（共享规则内核），不再各写一份
+      setMsg({ text: identityLinkage.idCardError, ok: false });
       return;
     }
     if (emailInvalid) {
@@ -584,6 +643,154 @@ export default function Account() {
   // 星标数量严格对应等级数据：普通用户=0★、银卡=1★、金卡=2★、黑金=3★（vipLevel 0..3）。
   const starCount = Math.max(0, Math.min(3, prof.vipLevel ?? 0));
 
+  /* ───────── 身份认证资料：共享标准模块的宿主视觉适配 ─────────
+   * 字段顺序 / 联动 / 回填 / 校验 / 提示全部由共享模块驱动，本页只提供
+   * Tailwind 风格的控件与外框（Cell），不再手写字段排列与 onChange 分支。 */
+  const identityForm: IdentityMaterialValues = {
+    idCardFront: form.idCardFront,
+    idCardBack: form.idCardBack,
+    realName: form.realName,
+    gender: form.gender,
+    nation: form.nation,
+    idCard: form.idCard,
+    idCardBirthDate: form.idCardBirthDate,
+    idCardAddress: form.idCardAddress,
+    idCardExpire: form.idCardExpire,
+    idCardLongTerm: longTerm,
+  };
+  const identityView: IdentityMaterialValues = {
+    idCardFront: prof.idCardFront ?? '',
+    idCardBack: prof.idCardBack ?? '',
+    realName: prof.realName ?? '',
+    gender: prof.gender ?? '',
+    nation: prof.nation ?? '',
+    idCard: prof.idCard ?? '',
+    idCardBirthDate: prof.idCardBirthDate ?? '',
+    idCardAddress: prof.idCardAddress ?? '',
+    idCardExpire: prof.idCardExpire ?? '',
+    idCardLongTerm: !!prof.idCardLongTerm,
+  };
+  const identityLabels: Partial<Record<IdentityCertFieldKey, string>> = {
+    idCardFront: t('common:userCenter.account.idCardFront'),
+    idCardBack: t('common:userCenter.account.idCardBack'),
+    realName: t('common:userCenter.account.name'),
+    gender: t('common:userCenter.account.gender', { defaultValue: '性别' }),
+    nation: t('common:userCenter.account.nation', { defaultValue: '民族' }),
+    idCard: t('common:userCenter.account.idCard'),
+    idCardBirthDate: t('common:userCenter.account.birthDate', { defaultValue: '出生日期' }),
+    idCardAddress: t('common:userCenter.account.idAddress', { defaultValue: '住址' }),
+    idCardExpire: t('common:userCenter.account.certExpire', { defaultValue: '有效期至' }),
+    idCardLongTerm: t('common:userCenter.account.longTerm', { defaultValue: '长期有效' }),
+  };
+  const onIdentityPlainEdit = (key: IdentityCertFieldKey, v: string) => {
+    if (key === 'realName' || key === 'gender' || key === 'nation' || key === 'idCardAddress') {
+      set((key as FormKey))(v);
+    }
+  };
+  const renderIdentityField = (spec: IdentityCertFieldSpec): ReactNode => {
+    const cell = (children: ReactNode) => (
+      <Cell label={spec.label} fieldKey={spec.key} fieldIndex={spec.index}>{children}</Cell>
+    );
+    const ed = spec.editing;
+    switch (spec.key) {
+      case 'idCardFront':
+      case 'idCardBack': {
+        const k = spec.key;
+        const side = k === 'idCardFront' ? 'front' : 'back';
+        return (
+          <CertCell
+            label={spec.label}
+            side={side}
+            url={spec.url}
+            editing={ed}
+            onPreview={setPreview}
+            onUpload={(file) => uploadCert(file, k)}
+            onRemove={() => removeCert(k)}
+            fieldKey={spec.key}
+            fieldIndex={spec.index}
+          />
+        );
+      }
+      case 'realName':
+        return ed
+          ? cell(<EditInput value={spec.value} onChange={(v) => spec.onEdit(v)} testId="account-realName" />)
+          : cell(<ValueOrPending value={prof.realName} />);
+      case 'gender':
+        return ed
+          ? cell(<GenderSelect variant="account" value={spec.value} onChange={(v) => spec.onEdit(v)} />)
+          : cell(<ValueOrPending value={prof.gender} render={(v) => <>{genderLabel(v)}</>} />);
+      case 'nation':
+        return ed
+          ? cell(<NationCombobox value={spec.value} onChange={(v) => spec.onEdit(v)} variant="account" />)
+          : cell(<ValueOrPending value={prof.nation} />);
+      case 'idCard':
+        return ed
+          ? cell(
+              <EditInput
+                value={spec.value}
+                onChange={(v) => spec.onEdit(v)}
+                maxLength={18}
+                transform={normalizeIdCardInput}
+                error={spec.error}
+                testId="account-idCard"
+              />,
+            )
+          : cell(<ValueOrPending value={prof.idCard} render={(v) => <>{maskIdCard(v)}</>} />);
+      case 'idCardBirthDate':
+        return ed
+          ? cell(<BirthDatePicker value={spec.value} onChange={(v) => spec.onEdit(v)} variant="account" />)
+          : cell(<ValueOrPending value={prof.idCardBirthDate} />);
+      case 'idCardAddress':
+        return ed
+          ? cell(<EditInput value={spec.value} onChange={(v) => spec.onEdit(v)} testId="account-address" />)
+          : cell(<ValueOrPending value={prof.idCardAddress} />);
+      case 'idCardExpire':
+        return ed
+          ? cell(
+              <input
+                type="date"
+                value={spec.value}
+                disabled={spec.disabled}
+                onChange={(e) => spec.onEdit(e.target.value)}
+                data-testid="account-cert-expire"
+                aria-label={spec.label}
+                className="w-full rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-2 text-[13.5px] outline-none focus:border-[#D24830] disabled:bg-[#f5f1ea] disabled:text-[#8a7a64]"
+              />,
+            )
+          : cell(
+              <ValueOrPending
+                value={prof.idCardLongTerm
+                  ? t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })
+                  : prof.idCardExpire}
+              />,
+            );
+      case 'idCardLongTerm':
+        return ed
+          ? cell(
+              <label className="inline-flex items-center gap-2 py-2 text-[13.5px] text-[#2a2118]">
+                <input
+                  type="checkbox"
+                  checked={spec.checked}
+                  onChange={(e) => spec.onEdit(e.target.checked)}
+                  data-testid="account-cert-longterm"
+                  aria-label={spec.label}
+                  className="h-4 w-4 accent-[#D24830]"
+                />
+                <span>{spec.label}</span>
+              </label>,
+            )
+          : cell(
+              <ValueOrPending
+                value={prof.idCardLongTerm
+                  ? t('common:userCenter.account.yes', { defaultValue: '是' })
+                  : t('common:userCenter.account.no', { defaultValue: '否' })}
+              />,
+            );
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className="space-y-4">
       <PageHead
@@ -664,7 +871,7 @@ export default function Account() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setEditing(false); setMsg(null); }}
+                  onClick={() => { identityLinkage.clear(); setEditing(false); setMsg(null); }}
                   className="rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1.5 text-sm text-[#4c4236]"
                 >
                   {t('common:button.cancel')}
@@ -727,112 +934,42 @@ export default function Account() {
           </Cell>
           <Cell label={t('common:userCenter.account.bio', { defaultValue: '个人简介' })}>
             {editing
-              ? <EditInput value={form.bio} onChange={set('bio')} testId="account-bio" />
+              ? <LongTextInput
+                  value={form.bio ?? ''}
+                  onChange={set('bio')}
+                  maxLength={500}
+                  rows={3}
+                  aiScene="note"
+                  placeholder={t('common:userCenter.account.bio', { defaultValue: '个人简介' })}
+                  textareaProps={{ 'data-testid': 'account-bio' } as TextareaHTMLAttributes<HTMLTextAreaElement>}
+                />
               : (prof.bio || '—')}
           </Cell>
           <div className="border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px]" />
         </div>
       </Panel>
 
-      {/* 附件 4：身份认证资料 —— 人像面 | 国徽面 / 姓名 | 性别 / 民族 | 出生日期 /
-          身份证号 | 住址 / 有效期至 | 长期有效（2026-11-12 第 5 行，与业务申请表单同一套字段） */}
+      {/* 附件 4：身份认证资料 —— 2026-11-14 起由共享标准模块唯一渲染。
+          字段顺序（身份证号 ↔ 出生日期已互换）、联动、回填、校验与提示在 web 与运营端四视角一致。 */}
       <div id="identity-material">
-        <Panel title={t('common:userCenter.account.identityGroup')} hint={t('common:userCenter.account.identityHint')}>
-          <div className="grid grid-cols-2" data-testid="panel-identity">
-            <CertCell
-              label={t('common:userCenter.account.idCardFront')}
-              side="front"
-              url={editing ? form.idCardFront : prof.idCardFront}
-              editing={editing}
-              onPreview={setPreview}
-              onUpload={(f) => uploadCert(f, 'idCardFront')}
-              onRemove={() => removeCert('idCardFront')}
-            />
-            <CertCell
-              label={t('common:userCenter.account.idCardBack')}
-              side="back"
-              url={editing ? form.idCardBack : prof.idCardBack}
-              editing={editing}
-              onPreview={setPreview}
-              onUpload={(f) => uploadCert(f, 'idCardBack')}
-              onRemove={() => removeCert('idCardBack')}
-            />
-            <Cell label={t('common:userCenter.account.name')}>
-              {editing
-                ? <EditInput value={form.realName} onChange={set('realName')} testId="account-realName" />
-                : <ValueOrPending value={prof.realName} />}
-            </Cell>
-            <Cell label={t('common:userCenter.account.gender', { defaultValue: '性别' })}>
-              {editing
-                ? <GenderSelect variant="account" value={form.gender} onChange={set('gender')} />
-                : <ValueOrPending value={prof.gender} render={(v) => <>{genderLabel(v)}</>} />}
-            </Cell>
-            <Cell label={t('common:userCenter.account.nation', { defaultValue: '民族' })}>
-              {editing
-                ? <NationCombobox value={form.nation} onChange={set('nation')} variant="account" />
-                : <ValueOrPending value={prof.nation} />}
-            </Cell>
-            <Cell label={t('common:userCenter.account.birthDate', { defaultValue: '出生日期' })}>
-              {editing
-                ? <BirthDatePicker value={form.idCardBirthDate} onChange={set('idCardBirthDate')} variant="account" />
-                : <ValueOrPending value={prof.idCardBirthDate} />}
-            </Cell>
-            <Cell label={t('common:userCenter.account.idCard')}>
-              {editing
-                ? <EditInput
-                    value={form.idCard}
-                    onChange={set('idCard')}
-                    maxLength={18}
-                    transform={(v) => v.replace(/[^\dXx]/g, '').toUpperCase()}
-                    error={idCardInvalid ? t('common:userCenter.account.invalidIdCard') : undefined}
-                    testId="account-idCard"
-                  />
-                : <ValueOrPending value={prof.idCard} render={(v) => <>{maskIdCard(v)}</>} />}
-            </Cell>
-            <Cell label={t('common:userCenter.account.idAddress', { defaultValue: '住址' })}>
-              {editing
-                ? <EditInput value={form.idCardAddress} onChange={set('idCardAddress')} testId="account-address" />
-                : <ValueOrPending value={prof.idCardAddress} />}
-            </Cell>
-            {/* 2026-11-12：身份证号 | 住址 所在行下方新增「有效期至 | 长期有效」。
-                控件口径与「业务申请表单 · 主体资质材料」完全一致：
-                原生 date（中文浏览器占位即「年 /月/日」）+ checkbox，勾选长期有效后日期禁用。 */}
-            <Cell label={t('common:userCenter.account.certExpire', { defaultValue: '有效期至' })}>
-              {editing
-                ? <input
-                    type="date"
-                    value={form.idCardExpire}
-                    disabled={longTerm}
-                    onChange={(e) => set('idCardExpire')(e.target.value)}
-                    data-testid="account-cert-expire"
-                    aria-label={t('common:userCenter.account.certExpire', { defaultValue: '有效期至' })}
-                    className="w-full rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-2 text-[13.5px] outline-none focus:border-[#D24830] disabled:bg-[#f5f1ea] disabled:text-[#8a7a64]"
-                  />
-                : <ValueOrPending
-                    value={prof.idCardLongTerm
-                      ? t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })
-                      : prof.idCardExpire}
-                  />}
-            </Cell>
-            <Cell label={t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })}>
-              {editing
-                ? <label className="inline-flex items-center gap-2 py-2 text-[13.5px] text-[#2a2118]">
-                    <input
-                      type="checkbox"
-                      checked={longTerm}
-                      onChange={(e) => setLongTerm(e.target.checked)}
-                      data-testid="account-cert-longterm"
-                      aria-label={t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })}
-                      className="h-4 w-4 accent-[#D24830]"
-                    />
-                    <span>{t('common:userCenter.account.longTerm', { defaultValue: '长期有效' })}</span>
-                  </label>
-                : <ValueOrPending value={prof.idCardLongTerm ? t('common:userCenter.account.yes', { defaultValue: '是' }) : t('common:userCenter.account.no', { defaultValue: '否' })} />}
-            </Cell>
-          </div>
-          {/* 编辑态工具行：附件不约束编辑态；六字段由识别结果填充，用户确认后「保存」才落库 */}
-          {editing && (
-            <div className="flex flex-wrap items-center gap-3 border-t border-[rgba(74,60,42,0.08)] px-4 py-2.5">
+        <IdentityMaterialPanel
+          linkage={identityLinkage}
+          form={identityForm}
+          view={identityView}
+          editing={editing}
+          onPlainEdit={onIdentityPlainEdit}
+          renderField={renderIdentityField}
+          Panel={Panel}
+          panelTitle={t('common:userCenter.account.identityGroup')}
+          panelHint={t('common:userCenter.account.identityHint')}
+          labels={identityLabels}
+          renderGrid={(children) => (
+            <div className="grid grid-cols-2" data-testid="panel-identity" data-standard-panel="identity-material">
+              {children}
+            </div>
+          )}
+          footer={
+            <>
               <button
                 type="button"
                 data-testid="account-recognize"
@@ -847,9 +984,9 @@ export default function Account() {
               <span className="text-[12px] text-[#6e5f4a]">
                 {t('common:member.recognizeHint', { defaultValue: '上传身份证正反面后可自动识别填充，或手动填写后与证件内容比对校验' })}
               </span>
-            </div>
-          )}
-        </Panel>
+            </>
+          }
+        />
       </div>
 
       {/* 附件 5：账号安全 —— 登录密码 | 微信 / 支付宝 | QQ */}

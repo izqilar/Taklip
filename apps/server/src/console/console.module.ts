@@ -4,6 +4,8 @@ import { ProviderConsoleController } from './provider-console.controller';
 import { UserConsoleController } from './user-console.controller';
 import { ConsoleDashboardController } from './console-dashboard.controller';
 import { FontController } from './font.controller';
+import { ProfileTagController } from './profile-tag.controller';
+import { ProfileTagService } from './profile-tag.service';
 import { PublishModule } from '../publish/publish.module';
 import { StaffModule } from './staff.module';
 import { TemplateModule } from '../template/template.module';
@@ -31,6 +33,8 @@ import { FlowMirrorModule } from '../mirror/flow-mirror.module';
     UserConsoleController,
     ConsoleDashboardController,
     FontController,
+    ProfileTagController,
   ],
+  providers: [ProfileTagService],
 })
 export class ConsoleModule {}

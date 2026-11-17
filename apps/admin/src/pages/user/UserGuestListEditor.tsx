@@ -4,6 +4,7 @@ import { GUEST_FIELD_DEFS, type GuestData, type GuestFieldDef } from '@h5design/
 import { API_URL, authHeaders } from '../../utility';
 import { useLayer } from '../../providers/layerContext';
 import { useSpScope } from './invitationShared';
+import { LongTextArea } from '../../components/ui/LongTextArea';
 
 /**
  * 运营端（用户视角）· 名单在线编辑（§9.2）
@@ -630,9 +631,12 @@ export default function UserGuestListEditor({ sp = false }: { sp?: boolean } = {
             >
               新增一行
             </button>
-            <textarea
+            <LongTextArea
               placeholder="从 Excel 复制多行后粘贴到此处，自动批量写入"
               disabled={!canWrite}
+              maxLength={5000}
+              aiScene="note"
+              wrapStyle={{ flex: 1, minWidth: 0 }}
               onPaste={(e) => {
                 const text = e.clipboardData.getData('text');
                 if (text.includes('\t') || text.includes('\n')) {
@@ -642,7 +646,6 @@ export default function UserGuestListEditor({ sp = false }: { sp?: boolean } = {
               }}
               style={{
                 minHeight: 38,
-                flex: 1,
                 borderRadius: 4,
                 border: `1px solid #d1d5db`,
                 padding: '6px 10px',

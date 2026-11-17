@@ -5,6 +5,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AiPolishProvider } from '@h5design/long-text';
+import { API_URL, getToken } from './utility';
 
 // 注意：编辑器内核服务（editorServices）与内核样式（@h5design/editor/styles.css）
 // **不在此处导入**。它们静态依赖 @h5design/editor（Konva/GSAP，约 4MB），
@@ -17,7 +19,9 @@ import { ErrorBoundary } from './components/ErrorBoundary';
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <React.StrictMode>
       <ErrorBoundary>
-        <App />
+        <AiPolishProvider baseUrl={API_URL} getToken={getToken}>
+          <App />
+        </AiPolishProvider>
       </ErrorBoundary>
     </React.StrictMode>,
   );

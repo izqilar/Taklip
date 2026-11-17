@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Form, Input, InputNumber, Select, Switch, Button, AutoComplete, Checkbox, message } from 'antd';
+import { LongTextArea } from '../components/ui/LongTextArea';
 import { T } from '../config/theme';
 import { t } from '../i18n/t';
 import { dataProvider } from '../providers/dataProvider';
@@ -227,7 +228,7 @@ export const SPContractDetail = () => {
         </Field>
         <Field label="补充协商记录">
           <div style={{ display: 'flex', gap: 8 }}>
-            <Input.TextArea value={nego} onChange={(e) => setNego(e.target.value)} rows={2} placeholder="记录一轮协商要点，提交后留痕" />
+            <LongTextArea value={nego} onChange={(e) => setNego(e.target.value)} rows={2} placeholder="记录一轮协商要点，提交后留痕" aiScene="note" />
             <Button onClick={addNego} style={{ flex: 'none' }}>补充</Button>
           </div>
         </Field>
@@ -417,7 +418,7 @@ export const SPTemplateDetail = () => {
               ))}
             </div>
           </Field>
-          <Field label="模板简介"><Form.Item name="intro" noStyle><Input.TextArea rows={3} maxLength={200} showCount placeholder="一句话介绍模板亮点" /></Form.Item></Field>
+          <Field label="模板简介"><Form.Item name="intro" noStyle><LongTextArea rows={3} maxLength={200} placeholder="一句话介绍模板亮点" aiScene="service_intro" /></Form.Item></Field>
           <Field label="封面图 URL（可选）"><Form.Item name="cover" noStyle><Input placeholder="https://… 留空则使用底色封面" /></Form.Item></Field>
         </Form>
       )}
@@ -597,7 +598,7 @@ export const SPServiceDetail = () => {
           </div>
 
           <Sec title="服务内容" hint="展示在卡片简介区" />
-          <Field label="服务简介"><Form.Item name="intro" noStyle rules={[{ required: true, message: '请填写服务简介' }]}><Input.TextArea rows={3} maxLength={60} showCount placeholder="一句话概括服务内容与亮点，如：本土头部设计工作室，专注婚礼与商务 H5 视觉，原创案例丰富。" /></Form.Item></Field>
+          <Field label="服务简介"><Form.Item name="intro" noStyle rules={[{ required: true, message: '请填写服务简介' }]}><LongTextArea rows={3} maxLength={60} placeholder="一句话概括服务内容与亮点，如：本土头部设计工作室，专注婚礼与商务 H5 视觉，原创案例丰富。" aiScene="service_intro" /></Form.Item></Field>
         </Form>
       )}
     </SettingPage>

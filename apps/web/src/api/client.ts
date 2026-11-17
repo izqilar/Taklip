@@ -611,8 +611,10 @@ export const ADMIN_BASE = 'http://localhost:5174';
  * 用于把登录态从 Web 端安全带到运营端，避免把 JWT 明文放进 URL。
  * 失败返回 null（调用方应降级为不带登录态的跳转，让用户到对端重新登录）。
  */
-export async function issueBridgeTicket(): Promise<string | null> {
-  const token = getStoredToken();
+export async function issueBridgeTicket(tokenOverride?: string): Promise<string | null> {
+  // tokenOverride：登录成功但**尚未在本端落库**时（运营端角色走了 web 登录入口），
+  // 用刚拿到的 token 直接申请票据，避免在 web 端写入运营端会话后再跳转。
+  const token = tokenOverride ?? getStoredToken();
   if (!token) return null;
   try {
     const res = await fetch('/api/auth/ticket', {
@@ -625,6 +627,21 @@ export async function issueBridgeTicket(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * 登录响应是否属于运营端角色（SERVICE_PROVIDER / AGENT / ADMIN）。
+ *
+ * 以服务端权威字段 `home.origin` 为准（`ROLE_HOME` 单一真值），role 兜底：
+ * - home 缺失时按 role 判定，兼容旧后端；
+ * - USER 一律 false；未知角色默认按终端用户处理，避免误伤。
+ */
+export function isConsoleLogin(
+  home: { origin?: 'web' | 'admin' } | undefined,
+  role: string | undefined,
+): boolean {
+  if (home?.origin) return home.origin === 'admin';
+  return role === 'ADMIN' || role === 'AGENT' || role === 'SERVICE_PROVIDER';
 }
 
 /**
