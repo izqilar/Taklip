@@ -124,7 +124,11 @@ const acc = JSON.parse(
 ).userCenter.account;
 
 const EXPECT = {
-  [acc.basisData]: [acc.basisHint, ['管理员 ID', acc.nickname, acc.phone, acc.userLevel, acc.email, acc.certStatus, acc.bio]],
+  // 2026-11-26 新布局（8 格 4 行）：用户等级 / 认证状态已集成到 Hero 账号板块；
+  // 原「账户状态」板块的注册时间 / 最后登录 / 写操作权限并入基础数据，账户状态标签并入写操作权限格。
+  [acc.basisData]: [acc.basisHint, [
+    '管理员 ID', acc.nickname, acc.phone, acc.registeredAt, acc.email, acc.lastLogin, acc.bio, acc.writePerm,
+  ]],
   [acc.identityGroup]: [
     acc.identityHint,
     // 2026-11-14：「身份证号 ↔ 出生日期」互换；10 个字段由共享标准模块统一渲染。
@@ -133,7 +137,6 @@ const EXPECT = {
   ],
   [acc.securityGroup]: [acc.securityHint, [acc.password, acc.wechat, acc.alipay, acc.qq]],
   [acc.scopeGroup]: [acc.scopeHint, [acc.systemRole, '所在省/市/区域', acc.scope, acc.loginLevel]],
-  [acc.statusGroup]: [acc.statusHint, [acc.accountStatus, acc.registeredAt, acc.lastLogin, acc.writePerm]],
 };
 
 let browser = null;
@@ -251,11 +254,12 @@ async function main() {
 
   let panels = await readPanels(page);
   const titles = panels.map((p) => p.title);
-  ok('A1 面板序列 = 基础数据→身份认证资料→账号安全→归属与作用域→账户状态（+角色专属）',
-    titles.slice(0, 5).join('|') ===
-      [acc.basisData, acc.identityGroup, acc.securityGroup, acc.scopeGroup, acc.statusGroup].join('|'),
+  // 2026-11-26：账户状态已合并进基础数据，面板序列为 4 个公共板块（+角色专属）
+  ok('A1 面板序列 = 基础数据→身份认证资料→账号安全→归属与作用域（账户状态已合并，+角色专属）',
+    titles.slice(0, 4).join('|') ===
+      [acc.basisData, acc.identityGroup, acc.securityGroup, acc.scopeGroup].join('|'),
     titles.join(' / '));
-  ok('A2 管理总台追加「职能与权限」专属板块', titles[5] === '职能与权限', titles[5]);
+  ok('A2 管理总台追加「职能与权限」专属板块', titles[4] === '职能与权限', titles[4]);
 
   for (const [title, [hint, labels]] of Object.entries(EXPECT)) {
     const p = panels.find((x) => x.title === title);

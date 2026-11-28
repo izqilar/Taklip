@@ -23,7 +23,11 @@ export interface PolicySubject {
 
 export interface PolicyDecision {
   allowed: boolean;
-  code?: 'PRE_ACTIVE_RESTRICTED' | 'IDENTITY_MATERIAL_REQUIRED' | 'FEATURE_ROLE_FORBIDDEN';
+  code?:
+    | 'PRE_ACTIVE_RESTRICTED'
+    | 'IDENTITY_MATERIAL_REQUIRED'
+    | 'FEATURE_ROLE_FORBIDDEN'
+    | 'APPLICANT_IDENTITY_INCOMPLETE';
   message?: string;
   feature?: string;
   guide?: string;

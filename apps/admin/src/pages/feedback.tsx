@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Select, Input, Form } from 'antd';
 import { LongTextArea } from '../components/ui/LongTextArea';
 import { dataProvider } from '../providers/dataProvider';
@@ -22,7 +23,17 @@ const TICKET_TYPE: Record<string, string> = {
   SUGGESTION: t("pages.fb.suggestion"),
   CONSULT: t("pages.col.consult"),
   APPEAL: t("pages.fb.appeal"),
+  AFTERSALE: t("pages.fb.aftersale", '售后'),
+  OTHER: t("pages.fb.other", '其他'),
 };
+
+/**
+ * 总台「服务评价 / 业务反馈」分类口径（2026-11-23 原「评价与反馈中心」拆分）。
+ * ⚠️ 与后端 apps/server/src/ticket/ticket.service.ts 的 SERVICE_REVIEW_TYPES / BUSINESS_FEEDBACK_TYPES
+ *    必须保持一致；两组合计覆盖 TICKET_TYPE 全集，互补无交叉。
+ */
+const SERVICE_REVIEW_TYPES = ['PRAISE', 'COMPLAINT'];
+const BUSINESS_FEEDBACK_TYPES = ['SUGGESTION', 'CONSULT', 'APPEAL', 'AFTERSALE', 'OTHER'];
 
 
 const statusPill = (s: string) => {
@@ -48,16 +59,46 @@ const actLink = (label: string, color: string, onClick: () => void, disabled?: b
 );
 
 /**
- * 评价与反馈中心（原型 总台 · 评价与反馈中心）。
- * 全部反馈 / 升级仲裁 同业务两段合一：胶囊筛选切换，处理动作走审核弹窗。
+ * 反馈/评价工单列表（同一组件，按路由切换业务通道）：
+ *  - /admin/service-evaluations → 总台「服务评价」（PRAISE/COMPLAINT）
+ *  - /admin/business-feedback   → 总台「业务反馈」（SUGGESTION/CONSULT/APPEAL/AFTERSALE/OTHER）
+ *  - /agent/feedback            → 代理商「服务评价」全量（保持原有行为不变）
+ * 全部记录 / 升级仲裁同业务两段合一：胶囊筛选切换，处理动作走审核弹窗。
  */
 export const FeedbackList = () => {
   const { readonly } = useLayer();
+  const { pathname } = useLocation();
   const me = getStoredUser<{ role: string; regionPath?: string | null; id: string }>();
   const role = me?.role;
   const isAdmin = role === 'ADMIN';
   const isAgent = role === 'AGENT';
   const canHandle = isAdmin || isAgent;
+
+  // 通道由路由决定（ADMIN 视察代理商视角时 role 仍是 ADMIN，不能按 role 判定）
+  const isServiceView = pathname.startsWith('/admin/service-evaluations');
+  const isBusinessView = pathname.startsWith('/admin/business-feedback');
+  const isAgentView = pathname.startsWith('/agent/');
+  const categoryTypes = isServiceView
+    ? SERVICE_REVIEW_TYPES
+    : isBusinessView
+      ? BUSINESS_FEEDBACK_TYPES
+      : null;
+  const titleKey = isServiceView
+    ? 'menu.admin.serviceEvaluations'
+    : isBusinessView
+      ? 'menu.admin.businessFeedback'
+      : isAgentView
+        ? 'menu.agent.feedback'
+        : 'menu.admin.feedback';
+  const titleText = t(titleKey);
+  const kindText = isServiceView ? '评价' : '反馈';
+  const pageSub = isServiceView
+    ? '好评感谢 / 投诉 · 待处理优先'
+    : isBusinessView
+      ? '建议 / 咨询 / 申诉 / 售后 / 其他 · 待处理优先'
+      : isAgentView
+        ? '辖区协商反馈 · 待处理优先'
+        : '待处理(未关闭)优先 · 全部反馈可切换';
 
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -80,6 +121,8 @@ export const FeedbackList = () => {
       const params = new URLSearchParams();
       if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter);
       if (isAdmin && statusFilter === 'ESCALATED') params.set('escalated', 'true');
+      // 总台拆分页按工单类型取数：与后端 TicketService 的分类常量一致
+      if (categoryTypes) params.set('types', categoryTypes.join(','));
       const { data } = await dataProvider.custom!({
         url: `tickets?${params.toString()}`,
         method: 'get',
@@ -184,15 +227,15 @@ export const FeedbackList = () => {
   return (
     <>
       <PageHead
-        title={t('menu.admin.feedback')}
-        sub="待处理(未关闭)优先 · 全部反馈可切换"
-        chip={isAdmin ? '总台' : '代理商 · 辖区作用域'}
+        title={titleText}
+        sub={pageSub}
+        chip={isServiceView ? '总台 · 服务评价' : isBusinessView ? '总台 · 业务反馈' : isAdmin ? '总台' : '代理商 · 辖区作用域'}
       />
 
       <FilterBar
         filters={[
           { label: '待处理', value: 'not_closed' },
-          { label: '全部反馈', value: 'all' },
+          { label: isServiceView ? '全部评价' : '全部反馈', value: 'all' },
           { label: '升级仲裁', value: 'ESCALATED' },
           { label: '协商中', value: 'NEGOTIATING' },
           { label: '已关闭', value: 'CLOSED' },
@@ -203,7 +246,7 @@ export const FeedbackList = () => {
           setPage(1);
         }}
         searchable
-        searchPlaceholder="搜索反馈标题…"
+        searchPlaceholder={`搜索${kindText}标题…`}
         searchValue={keyword}
         onSearchChange={setKeyword}
         onSearch={setKeyword}
@@ -226,13 +269,13 @@ export const FeedbackList = () => {
               lineHeight: 1.6,
             }}
           >
-            ＋ 发起反馈
+            {`＋ 发起${kindText}`}
           </button>
         }
       />
 
       <Panel
-        title={<span>{t('menu.admin.feedback')}</span>}
+        title={<span>{titleText}</span>}
         hint={
           <>
             共 <b style={{ color: T.accent }}>{filtered.length}</b> 条 · 数据隔离由后端强制
@@ -253,8 +296,8 @@ export const FeedbackList = () => {
       {/* 处理弹窗：查看 + 状态流转（认领协商 / 升级转总台 / 仲裁关闭） */}
       <ReviewModal
         open={!!current}
-        tag="反馈"
-        title={current ? `反馈处理 · ${current.title}` : '反馈处理'}
+        tag={kindText}
+        title={current ? `${kindText}处理 · ${current.title}` : `${kindText}处理`}
         readonly={readonly || !canHandle}
         loading={busy}
         onClose={() => setCurrent(null)}
@@ -321,7 +364,7 @@ export const FeedbackList = () => {
       <ReviewModal
         open={createOpen}
         tag="新建"
-        title="发起反馈"
+        title={`发起${kindText}`}
         onClose={() => setCreateOpen(false)}
         approveText="提交"
         loading={submitting}
@@ -336,7 +379,9 @@ export const FeedbackList = () => {
           >
             <Select
               placeholder={t("pages.ph.pleaseSelect")}
-              options={Object.entries(TICKET_TYPE).map(([v, l]) => ({ value: v, label: l }))}
+              options={Object.entries(TICKET_TYPE)
+                .filter(([v]) => !categoryTypes || categoryTypes.includes(v))
+                .map(([v, l]) => ({ value: v, label: l }))}
             />
           </Form.Item>
           <Form.Item

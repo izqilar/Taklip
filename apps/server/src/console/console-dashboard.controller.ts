@@ -7,6 +7,8 @@ import { ContentSafetyService } from '../common/services/content-safety.service'
 import type { JwtUser } from '../common/types/jwt-user';
 import { mergeFlowScope, viewPredicate } from '../flow/flow-scope';
 import { FLOW_TERMINAL_STATUSES } from '@h5design/flow-core';
+import type { Prisma } from '../../prisma/prisma-client';
+import { SERVICE_REVIEW_TYPES, BUSINESS_FEEDBACK_TYPES } from '../ticket/ticket.service';
 
 type ReqUser = Express.Request & { user: JwtUser };
 
@@ -334,6 +336,22 @@ export class ConsoleDashboardController {
         }),
       ]);
 
+    // ⑤-b 总台「服务评价 / 业务反馈」拆分角标：与 ④ feedback 角标完全同一作用域，
+    //     仅按 TicketType 分类切分（PRAISE+COMPLAINT vs 其余），两组互补、合计等于 feedback。
+    const ticketScopeWhere: Prisma.TicketWhereInput = rp
+      ? { OR: [{ regionPath: { startsWith: rp } }, { assigneeId: me.id }] }
+      : isAdmin
+        ? {}
+        : { OR: [{ reporterId: me.id }, { targetId: me.id }] };
+    const [serviceReviews, businessFeedback] = await this.prisma.$transaction([
+      this.prisma.ticket.count({
+        where: { ...ticketScopeWhere, status: { not: 'CLOSED' }, type: { in: [...SERVICE_REVIEW_TYPES] } },
+      }),
+      this.prisma.ticket.count({
+        where: { ...ticketScopeWhere, status: { not: 'CLOSED' }, type: { in: [...BUSINESS_FEEDBACK_TYPES] } },
+      }),
+    ]);
+
     // ⑥ 订单处理：已支付、待履约（未退款）的订单 = 服务商待处理子集（仅服务商视角有意义）
     const orders =
       isAdmin || rp
@@ -549,6 +567,8 @@ export class ConsoleDashboardController {
       withdrawals,
       templates,
       feedback,
+      serviceReviews,
+      businessFeedback,
       messages,
       orders,
       noticeUnread,

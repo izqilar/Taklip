@@ -31,6 +31,10 @@ export const PRE_ACTIVE_MESSAGE =
 export const IDENTITY_MATERIAL_MESSAGE =
   '该操作属于高风险功能，需要先完成身份证正反面证件材料的合法性校验。请前往「账户详情」点击「编辑」，在「身份认证资料」上传身份证正反面照片并完成校验后即可继续。';
 
+/** 入团审批：申请方身份资料不全时的提示（简单弹窗红字文案） */
+export const APPLICANT_IDENTITY_INCOMPLETE_MESSAGE =
+  '申请方身份认证资料不全，需要认证资料合法性校验';
+
 export const FEATURE_ROLE_MESSAGE = '当前角色无权使用该功能，请先申请相应权限后再试。';
 
 /**
@@ -120,9 +124,13 @@ export const FEATURE_CATALOG: FeatureRule[] = [
     roles: ['SERVICE_PROVIDER', 'AGENT', 'ADMIN'],
   },
   {
+    // 🔴 真正的「接单」= 订单履约动作（provider/orders/:id/action 的 action=accept）。
+    //    历史缺陷：本规则曾把「入团申请审批」(team/join-applications/:id/accept) 也当作接单高风险，
+    //    导致审批方（服务商自己）未验真时被误拦——但入团审批的风险对象是**申请方资料完整性**，
+    //    应由业务层 acceptJoin 就地校验，不走本「校验登录者本人证件」的全局策略。
     key: 'ACCEPT_ORDER', label: '服务商或代理商接单', paid: true, highRisk: true,
-    methods: ['POST'],
-    pattern: /^\/api\/(?:agent|provider)\/team\/join-applications\/[^/]+\/accept(?:\/|$)/,
+    methods: ['PATCH'],
+    pattern: /^\/api\/(?:agent|provider)\/orders\/[^/]+\/action(?:\/|$)/,
     roles: ['SERVICE_PROVIDER', 'AGENT', 'ADMIN'],
     grantable: true,
   },

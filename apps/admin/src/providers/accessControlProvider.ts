@@ -1,4 +1,5 @@
 import type { AccessControlProvider } from '@refinedev/core';
+import { memberMenuPerm } from '@h5design/core';
 import { API_URL, authHeaders, type AccessInfo, type StaffMembershipLite } from '../utility';
 
 let cache: AccessInfo | null = null;
@@ -50,7 +51,8 @@ function permFor(resource: string, action: string): string | null {
   if (resource === 'admin/dashboard') return 'user:read';
   // 平台合同管理：编辑 / 作废均属总台合同治理，统一由 contract:manage 门控
   if (resource === 'admin/contracts') return 'contract:manage';
-  // 评价与反馈中心
+  // 消息中心（总台）：通知公告 + 服务评价 / 业务反馈（原「评价与反馈中心」按类型拆分）
+  if (resource === 'admin/service-evaluations' || resource === 'admin/business-feedback') return 'feedback:read';
   if (resource === 'admin/feedback') return 'feedback:read';
   if (resource === 'admin/feedback-review') return 'feedback:review';
   if (resource === 'agent/feedback') return 'feedback:agent';
@@ -61,6 +63,53 @@ function permFor(resource: string, action: string): string | null {
   if (resource === 'agent/messages') return 'message:agent';
   if (resource === 'sp/messages') return 'message:own';
   return null;
+}
+
+/** 成员层 → 允许访问的资源前缀（R-05：不跨组织 / 不跨层） */
+const MEMBER_LAYER_PREFIX: Record<string, string[]> = {
+  CONSOLE: ['admin/'],
+  AGENT: ['agent/'],
+  PROVIDER: ['sp/', 'provider/'],
+};
+
+/**
+ * 入团用户（USER + 成员关系）的资源可见性。
+ *
+ * @returns true/false = 已判定；null = 不归本函数管（非成员 / 角色非 USER）
+ */
+function canSeeAsMember(
+  resource: string | undefined,
+  role: string | undefined,
+  staff: StaffMembershipLite[] | undefined,
+  permissions: string[] | undefined,
+  orgType?: string | null,
+): boolean | null {
+  if (!resource) return null;
+  if (role !== 'USER') return null;
+  const memberOrg = orgType ?? staff?.[0]?.orgType;
+  if (!memberOrg) return null;
+  if (resource === 'member/waiting') return true;
+  // 层匹配：CONSOLE 成员不得进 agent/sp 资源，反之亦然（跨层一律拒绝）
+  const prefixes = MEMBER_LAYER_PREFIX[memberOrg] ?? [];
+  if (!prefixes.some((p) => resource.startsWith(p))) return false;
+  // 显式映射：权限点来自 core 单一真源；未映射 = 拒绝（fail-closed）
+  const perm = memberMenuPerm(memberOrg, resource);
+  if (perm === undefined) return false;
+  if (perm === null) return true;
+  return (permissions ?? []).includes(perm);
+}
+
+/**
+ * 成员菜单可见性（供侧栏复用，避免菜单与 can() 判定两套逻辑漂移）。
+ *
+ * @returns true/false = 已判定（成员）；null = 非成员，按原角色逻辑处理
+ */
+export function memberResourceVisible(
+  resource: string | undefined,
+  orgType: string | null | undefined,
+  permissions: string[] | null | undefined,
+): boolean | null {
+  return canSeeAsMember(resource, 'USER', undefined, permissions ?? [], orgType);
 }
 
 function canSeeByRole(resource: string | undefined, role: string | undefined, staff?: StaffMembershipLite[]): boolean | null {
@@ -94,6 +143,8 @@ function canSeeByRole(resource: string | undefined, role: string | undefined, st
     resource === 'admin/ai-providers' ||
     // 用户画像标签字典：平台设置组，口径唯一真源，仅总台 ADMIN 可维护
     resource === 'admin/profile-tags' ||
+    // 字典管理：平台设置组，部门/角色/岗位/键值对标准字典，仅总台 ADMIN 可维护
+    resource === 'admin/platform-dicts' ||
     resource === 'admin/audit-logs'
   ) {
     return role === 'ADMIN';
@@ -133,7 +184,17 @@ export const accessControlProvider: AccessControlProvider = {
     const res = resource ?? '';
     const staff = cache?.staff;
     const role = cache?.role;
-    // 0) 团队写操作门控（与服务端 OrgAccess requirePerm 同源）：
+    // 0) 入团用户（USER + 成员关系）二次门控（M-16）：层匹配 + funcPerms 授权点为唯一依据。
+    //    未映射资源（平台设置 / 经营总览 / 角色权限等）一律拒绝，与成员工作台模块集合一致。
+    const memberDecision = canSeeAsMember(
+      res,
+      role,
+      staff,
+      cache?.permissions,
+      cache?.activeContext?.orgType ?? cache?.membership?.orgType,
+    );
+    if (memberDecision !== null) return { can: memberDecision };
+    // 1) 团队写操作门控（与服务端 OrgAccess requirePerm 同源）：
     //    - 该层拥有者（legacy 角色）天然可写；
     //    - 员工须具备 team:manage 权限（由 funcPerms 推导）。
     if (res.endsWith('/team') && (action === 'create' || action === 'edit' || action === 'delete')) {

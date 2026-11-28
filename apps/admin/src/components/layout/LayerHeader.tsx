@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Select } from 'antd';
 import { GlobalOutlined, MenuOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { MEMBER_HOME_PATH } from '@h5design/core';
 import { T } from '../../config/theme';
 import { useLayer } from '../../providers/layerContext';
 import { LAYER_HOME, LAYER_LABEL, resources, type ResourceMeta } from '../../config/resources';
@@ -58,17 +59,32 @@ export const LayerHeader = ({
   onMenu?: () => void;
 }) => {
   const { i18n } = useTranslation();
-  const { view, setView, objectScope } = useLayer();
+  const { view, setView, objectScope, isMember, activeContext } = useLayer();
   const location = useLocation();
   const navigate = useNavigate();
 
   const role = getStoredUser<{ role?: string }>()?.role;
   const isAdmin = role === 'ADMIN';
 
-  /** 当前角色可切换的视角（与服务端口径一致） */
-  const views = ALL_VIEWS.filter((v) =>
-    isAdmin ? true : (VIEW_VISIBLE[role ?? ''] ?? []).includes(v.key),
-  );
+  /**
+   * 当前角色可切换的视角（与服务端口径一致）。
+   *
+   * 🔴 入团用户（文档 v2.1.0 M-15 / R-03）：视角由活动上下文决定，只有一个——
+   * 自身成员工作台。不提供「用户视角」回落，也不允许切到其它层（跨层恒 403）。
+   */
+  const views: { key: LayerKey; label: string }[] = isMember
+    ? [
+        {
+          key: view,
+          label: `${t('member.identity.member', { defaultValue: '团队成员' })} · ${t(
+            `member.org.${(activeContext?.orgType ?? 'CONSOLE').toLowerCase()}`,
+            { defaultValue: activeContext?.orgType ?? '' },
+          )}`,
+        },
+      ]
+    : ALL_VIEWS.filter((v) =>
+        isAdmin ? true : (VIEW_VISIBLE[role ?? ''] ?? []).includes(v.key),
+      );
 
   const onViewChange = (v: LayerKey) => {
     // 注意：不再在切换视角时清空 objectScope（旧全局模型下需清共享槽位）。
@@ -76,6 +92,11 @@ export const LayerHeader = ({
     // 选中对象。目标视角由 setView 同步其自身槽位的 subject，输入框由 ObjectScopeBar
     // 的 view 副作用回落到目标视角自己的对象（或空），各视角互不串扰。
     setView(v);
+    // 成员只有一个视角，且其「家」是成员工作台而非拥有者经营总览（R-06）
+    if (isMember && activeContext) {
+      navigate(MEMBER_HOME_PATH[activeContext.orgType]);
+      return;
+    }
     navigate(LAYER_HOME[v]);
   };
 
@@ -126,7 +147,8 @@ export const LayerHeader = ({
 
       {/* ── 面包屑 ── */}
       <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', color: T.ink1 }}>
-        {VIEW_CRUMB[view]}
+        {/* 成员视角不显示「总台/代理商/服务商中心」，统一为「团队成员」（M-15 / G-09 口径） */}
+        {isMember ? t('member.header.crumb', { defaultValue: '团队成员' }) : VIEW_CRUMB[view]}
         <span style={{ color: T.ink3, fontWeight: 500, margin: '0 8px' }}>/</span>
         {pageTitle}
       </span>

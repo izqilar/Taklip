@@ -36,6 +36,16 @@ export const PERM_DOMAINS: PermDomain[] = [
     ],
   },
   {
+    id: 'agent',
+    label: '代理商治理',
+    points: [
+      // 总台「仅管代理商、不管服务商」细分授权（方案 §12）；与 provider:* 一一对称。
+      { key: 'agent:review', label: '代理商入驻初审' },
+      { key: 'agent:qualification', label: '代理商资质管理' },
+      { key: 'agent:upgrade', label: '代理商业务审批' },
+    ],
+  },
+  {
     id: 'content',
     label: '服务与内容',
     points: [
@@ -111,8 +121,9 @@ export const PERM_DOMAINS: PermDomain[] = [
 
 /** 按 §5.4 三层功能域映射，返回各层级可见的域 id 列表 */
 const LAYER_DOMAIN_IDS: Record<LayerKey, string[]> = {
-  console: PERM_DOMAINS.map((d) => d.id), // ①~⑩ 全 10 域
-  agent: ['user', 'provider', 'order', 'finance', 'coupon', 'feedback', 'message', 'system', 'data'], // 隐藏 ③ 服务与内容
+  console: PERM_DOMAINS.map((d) => d.id), // 全 11 域（含 agent 代理商治理）
+  // 🔴 agent 域仅 CONSOLE 可见：代理商治理是总台细分授权，不下放到 AGENT/PROVIDER 员工池（方案 §12 D-2）
+  agent: ['user', 'provider', 'order', 'finance', 'coupon', 'feedback', 'message', 'system', 'data'],
   provider: ['content', 'order', 'finance', 'feedback', 'message', 'data'], // 隐藏 ①②⑥⑨
   user: [],
 };

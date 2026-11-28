@@ -124,3 +124,15 @@
   inset: 0 !important;
   z-index: 1000 !important;
 }
+
+/* 字典管理当前页的分页选中态：去朱砂底，改为暖石面 + 墨色文字（Live 采纳变体）。 */
+.dict-page-warmstone .ant-pagination-item-active,
+.dict-page-warmstone .ant-pagination-item-active:hover {
+  background: #f3eee7 !important;
+  border-color: rgba(74, 60, 42, .16) !important;
+}
+.dict-page-warmstone .ant-pagination-item-active a,
+.dict-page-warmstone .ant-pagination-item-active:hover a {
+  color: #4c4236 !important;
+  font-weight: 650;
+}

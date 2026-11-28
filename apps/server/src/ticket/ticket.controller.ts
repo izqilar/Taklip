@@ -33,11 +33,13 @@ export class TicketController {
   list(
     @Req() req: Request,
     @Query('type') type?: string,
+    @Query('types') types?: string,
     @Query('status') status?: string,
     @Query('escalated') escalated?: string,
   ) {
     return this.ticketService.list(this.user(req), {
       type,
+      types,
       status,
       escalated: escalated === 'true',
     });

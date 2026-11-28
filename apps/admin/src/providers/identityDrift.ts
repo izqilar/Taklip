@@ -133,24 +133,38 @@ export function finishIdentityDrift(): void {
   }
 }
 
-/** 比对服务端权威身份与本地快照，必要时上报；未漂移则静默补写新鲜字段 */
+/**
+ * 比对服务端权威身份与本地快照，必要时上报；未漂移则静默补写新鲜字段。
+ *
+ * 🔴 漂移判据只认「平台角色 role 真的变了」（USER→SP / ADMIN→USER 等）：
+ *  - role 是资质漂移的唯一权威信号；home.origin 只是角色的派生物，不能独立作为判据。
+ *  - 反例（2026-11-19 事故）：入团 USER 从 web 端以「管理员」身份经票据进运营端时，
+ *    bootstrap 为落工作台把本地 home.origin 合法改写为 'admin'，而服务端 getMe /
+ *    RolesGuard 对 USER 恒返回 home.origin='web'（role-home.ts 设计如此）。旧的
+ *    `prevHome !== nextHome` 判据据此把 home 差异误判成「资质变更」，导致 USER→USER
+ *    （角色根本没变）也被弹提示并踢回登录页。
+ *  - 对真实运营角色（ADMIN/AGENT/SP），role 变化必然伴随 home 变化，判 role 已足够覆盖；
+ *    不判 home 不会漏掉真正的跨端资质漂移。
+ *  - providerStatus / serviceRoles 等进展性变化只静默补写，不打断会话。
+ *
+ * @returns true 表示判定为漂移（调用方应展示提示并安排跳转）
+ */
 function compareAndReport(prev: StoredUser | null, next: StoredUser): boolean {
   if (!prev || !next?.role) return false;
   const prevRole = prev.role ?? null;
   const nextRole = next.role ?? null;
-  const prevHome = prev.home?.origin ?? null;
-  const nextHome = next.home?.origin ?? null;
 
-  // 角色变化、或该账号应去的端变化 → 资质漂移；providerStatus 等进展性变化只静默补写
-  const drifted = prevRole !== nextRole || (nextHome != null && prevHome !== nextHome);
+  // 唯一判据：平台角色变化。home.origin 差异（含跨端桥接的合法改写）不作为漂移信号。
+  const drifted = prevRole !== nextRole;
   if (drifted) {
     useIdentityDriftStore.getState().report({ fromRole: prevRole, toRole: nextRole });
     return true;
   }
+  // 角色未变：静默补写服务端新鲜字段；保留本地 home（含跨端工作台落点编排）。
   try {
     localStorage.setItem(
       USER_KEY,
-      JSON.stringify({ ...prev, ...next, home: next.home ?? prev.home }),
+      JSON.stringify({ ...prev, ...next, home: prev.home ?? next.home }),
     );
   } catch {
     /* ignore */
@@ -158,10 +172,15 @@ function compareAndReport(prev: StoredUser | null, next: StoredUser): boolean {
   return false;
 }
 
-/** 服务端 403 响应体带出的权威身份 → 直接判定（无需再发请求） */
-export function reportFromServerIdentity(identity: ServerIdentity): void {
-  if (!identity?.role) return;
-  compareAndReport(getStoredUser<StoredUser>(), {
+/**
+ * 服务端 403 响应体带出的权威身份 → 直接判定（无需再发请求）。
+ *
+ * @returns true 表示确为平台角色变化（资质漂移）；false 表示只是「权限不足」型 403
+ *          （角色未变，例如入团 USER 访问 ADMIN-only 接口），调用方不应替换成资质变更文案。
+ */
+export function reportFromServerIdentity(identity: ServerIdentity): boolean {
+  if (!identity?.role) return false;
+  return compareAndReport(getStoredUser<StoredUser>(), {
     role: identity.role,
     providerStatus: identity.providerStatus,
     serviceRoles: identity.serviceRoles ?? [],

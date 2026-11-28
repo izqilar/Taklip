@@ -30,6 +30,7 @@ import { composeResultNotice, legacyDecision, statusMeta } from '@h5design/quali
 import type { ActorRole, TransitionAction, TransitionRecord, DowngradeReason } from '@h5design/qualification';
 import { AuditService } from '../audit/audit.service';
 import { isValidIdCard } from '../auth/auth.service';
+import { resolveSuperiorInfo } from '../common/identity/superior-org';
 
 type ReqUser = Express.Request & { user: JwtUser };
 
@@ -397,8 +398,24 @@ export class UserConsoleController {
       ).map((r) => r.orderId),
     );
     const pendingReviewOrders = paidOrders.filter((o) => !reviewedOrderIds.has(o.id)).length;
+    // 🔴 账户详情「归属与作用域」派生字段（2026-11-26）：完整区域路径 + 按 region 匹配的主管部门。
+    //   非关键路径，解析失败降级为空，不影响工作台/档案主体。
+    let superior: Awaited<ReturnType<typeof resolveSuperiorInfo>> = {
+      regionNamePath: null,
+      superiorOrg: null,
+    };
+    try {
+      superior = await resolveSuperiorInfo(
+        this.prisma,
+        { role: target.role, regionPath: target.regionPath },
+        (rp) => this.qualificationPipeline.resolveAgentId(rp),
+      );
+    } catch {
+      // 降级：前端显示「—」/「管理总台」
+    }
     return {
       userId: id,
+      ...superior,
       // 资料卡：原型 ucard 展示姓名 / 手机 / 城市 / 注册时间 / 会员等级
       profile: {
         id: target.id,
@@ -2003,6 +2020,16 @@ export class UserConsoleController {
       if (org.status !== 'ACTIVE') throw new BadRequestException('该团队暂不接受新成员');
     }
 
+    // 🔴 单团队约束（入团改造 D-01）：一个账号全局至多一条有效成员关系。
+    //    已有 ACTIVE/PENDING 成员身份则不得再发起入团申请（历史 EXITED/DISABLED 不阻断，允许重新入团）。
+    const activeMembership = await this.prisma.orgStaff.findFirst({
+      where: { userId: id, accountStatus: { in: ['ACTIVE', 'PENDING'] } },
+      select: { orgId: true },
+    });
+    if (activeMembership) {
+      throw new BadRequestException('你已加入团队，退出当前团队后才能申请加入其他团队');
+    }
+
     const existed = await this.prisma.orgStaff.findFirst({
       where: { orgType, orgId, userId: id },
       select: { id: true },
@@ -2026,8 +2053,9 @@ export class UserConsoleController {
         userId: id,
         orgType,
         orgId,
-        regionPath: body.regionPath ?? null,
-        regionLabel: body.regionLabel ?? null,
+        // 管理总台为全球唯一的全域管理员（虚拟团队），不依赖辖区：即使前端残留区域值也不落库
+        regionPath: orgType === 'CONSOLE' ? null : body.regionPath ?? null,
+        regionLabel: orgType === 'CONSOLE' ? null : body.regionLabel ?? null,
         reason,
       },
     });
@@ -2248,21 +2276,43 @@ export class UserConsoleController {
     }
 
     // 局部更新：未传的字段沿用原单值（前端表单本就预填原值，此处兜底防清空）
+    // 🔴 2026-11-18 第十六轮：CONSOLE 必须显式可解析。旧写法只有 AGENT / PROVIDER 两个分支，
+    //    CONSOLE 会回落到 cur.orgType（历史单恰好是 CONSOLE 时才侥幸正确），但下方仍按
+    //    「目标必须是真实 User」校验 orgId='console' ⇒ 必然 404「目标团队不存在」，
+    //    导致「加入管理总台」被驳回后就地重提永远失败。与新建端点保持同一套虚拟团队语义。
+    // 原单为管理总台时锁死 CONSOLE：就地重提只改「内容」，不得改写目标团队类型；
+    // 同时兜住旧版运营端表单把 CONSOLE 回落成 PROVIDER + orgId='console' 的错误 payload
     const orgType =
-      body?.orgType === 'AGENT' ? 'AGENT' : body?.orgType === 'PROVIDER' ? 'PROVIDER' : cur.orgType;
-    const orgId = (body?.orgId ?? '').toString().trim() || cur.orgId;
+      cur.orgType === 'CONSOLE'
+        ? 'CONSOLE'
+        : body?.orgType === 'AGENT'
+          ? 'AGENT'
+          : body?.orgType === 'CONSOLE'
+            ? 'CONSOLE'
+            : body?.orgType === 'PROVIDER'
+              ? 'PROVIDER'
+              : cur.orgType;
     const reason = body?.reason != null ? String(body.reason).trim() : cur.reason;
     if (!reason) throw new BadRequestException('请填写申请说明');
 
-    const org = await this.prisma.user.findUnique({
-      where: { id: orgId },
-      select: { id: true, role: true, status: true },
-    });
-    if (!org) throw new NotFoundException('目标团队不存在');
-    if (org.role !== (orgType === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER')) {
-      throw new BadRequestException('目标团队与所选层次不匹配');
+    /** 管理总台 = 平台自有虚拟团队，orgId 固定 'console'（非真实 User 记录）。
+     *  与 createJoinApplication 同口径：跳过「目标须为真实 User / 层次匹配 / ACTIVE」校验。 */
+    const isConsole = orgType === 'CONSOLE';
+    let orgId: string;
+    if (isConsole) {
+      orgId = 'console';
+    } else {
+      orgId = (body?.orgId ?? '').toString().trim() || cur.orgId;
+      const org = await this.prisma.user.findUnique({
+        where: { id: orgId },
+        select: { id: true, role: true, status: true },
+      });
+      if (!org) throw new NotFoundException('目标团队不存在');
+      if (org.role !== (orgType === 'AGENT' ? 'AGENT' : 'SERVICE_PROVIDER')) {
+        throw new BadRequestException('目标团队与所选层次不匹配');
+      }
+      if (org.status !== 'ACTIVE') throw new BadRequestException('该团队暂不接受新成员');
     }
-    if (org.status !== 'ACTIVE') throw new BadRequestException('该团队暂不接受新成员');
 
     const existed = await this.prisma.orgStaff.findFirst({
       where: { orgType, orgId, userId: uid },
@@ -2278,8 +2328,17 @@ export class UserConsoleController {
 
     // U5 收编统一管线：重提经 TeamJoinPipelineService.transition（条件更新 + 留痕 + 幂等键）。
     // 幂等键带轮次 c{n}：每轮重提独立计数，避免与历史轮次撞键被误判为重复提交。
-    const regionPath = body?.regionPath !== undefined ? body.regionPath ?? null : cur.regionPath;
-    const regionLabel = body?.regionLabel !== undefined ? body.regionLabel ?? null : cur.regionLabel;
+    // 管理总台不依赖辖区：重提历史单时一并清掉旧版本残留的 regionPath / regionLabel
+    const regionPath = isConsole
+      ? null
+      : body?.regionPath !== undefined
+        ? body.regionPath ?? null
+        : cur.regionPath;
+    const regionLabel = isConsole
+      ? null
+      : body?.regionLabel !== undefined
+        ? body.regionLabel ?? null
+        : cur.regionLabel;
     const cycle = await this.teamJoinPipeline.countTransitions(id, 'JOIN_RESUBMIT');
     const actor = this.toActor(req.user);
     try {

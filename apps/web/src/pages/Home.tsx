@@ -2,7 +2,7 @@
  * 首页（对标 PC mockup 布局）— 首屏：全屏宽横幅 + 引导 + 搜索；二屏：场景模板；服务商专区；多列页脚
  */
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api, type TemplateListItem } from '@/api/client';
 import { useAuthStore } from '@/store/authStore';
@@ -29,6 +29,7 @@ const GUIDE_CARDS = [
 export default function Home() {
   const { t } = useTranslation(['common', 'errors']);
   const navigate = useNavigate();
+  const location = useLocation();
   const HOT_TAGS = (t('home.hotTags', { returnObjects: true }) as unknown as string[]) ?? [];
   const slideTexts = (t('home.slides', { returnObjects: true }) as unknown as { eyebrow: string; title: string }[]) ?? [];
   const SLIDES = slideTexts.map((s, i) => ({ ...s, ...SLIDE_META[i] }));
@@ -36,6 +37,8 @@ export default function Home() {
   const [templates, setTemplates] = useState<TemplateListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
+  const [carouselHovered, setCarouselHovered] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string>(ALL_TAB);
   const [search, setSearch] = useState('');
 
@@ -46,18 +49,20 @@ export default function Home() {
     }).catch(() => setLoading(false));
   }, []);
 
-  // 自动轮播
+  // 自动轮播：显式暂停或鼠标悬停时停止推进（WCAG 2.2.2 可暂停）
+  const carouselStopped = carouselPaused || carouselHovered;
   useEffect(() => {
+    if (carouselStopped) return;
     const timer = setInterval(() => {
       setCurrentSlide((i) => (i + 1) % SLIDES.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [carouselStopped, SLIDES.length]);
 
   const handleUseTemplate = useCallback(
     async (templateId: string) => {
       if (!isAuthenticated) {
-        navigate('/login');
+        navigate('/login', { state: { from: location.pathname + location.search } });
         return;
       }
       try {
@@ -67,7 +72,7 @@ export default function Home() {
         alert(t('errors:error.useTemplateFailed'));
       }
     },
-    [isAuthenticated, navigate, t],
+    [isAuthenticated, navigate, location, t],
   );
 
   const filteredTemplates = useMemo(() => {
@@ -94,10 +99,22 @@ export default function Home() {
         </div>
 
         {/* 全屏宽横幅（Banner）：突破 max-w 容器，铺满视口宽度；高度压缩以完整展示首屏 */}
-        <section className="relative w-full">
-          <div className="relative overflow-hidden bg-black/10">
+        <section
+          className="relative w-full"
+          aria-roledescription="carousel"
+          aria-label={t('common:home.carouselLabel', { defaultValue: '精选模板轮播' })}
+          onMouseEnter={() => setCarouselHovered(true)}
+          onMouseLeave={() => setCarouselHovered(false)}
+          onFocusCapture={() => setCarouselHovered(true)}
+          onBlurCapture={() => setCarouselHovered(false)}
+        >
+          <div
+            className="relative overflow-hidden bg-black/10"
+            aria-live={carouselStopped ? 'polite' : 'off'}
+            aria-atomic="true"
+          >
             <div
-              className="flex transition-transform duration-700 ease-out"
+              className="flex transition-transform duration-700 ease-out motion-reduce:transition-none"
               style={{ transform: `translateX(-${currentSlide * 100}%)` }}
             >
               {SLIDES.map((slide) => (
@@ -141,7 +158,7 @@ export default function Home() {
               onClick={() => setCurrentSlide((i) => (i - 1 + SLIDES.length) % SLIDES.length)}
               className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full p-2 backdrop-blur transition hover:opacity-90"
               style={{ background: SLIDES[currentSlide].soft, color: SLIDES[currentSlide].fg }}
-              aria-label={t('common:button.back')}
+              aria-label={t('common:button.prevPage')}
             >
               ‹
             </button>
@@ -150,7 +167,7 @@ export default function Home() {
               onClick={() => setCurrentSlide((i) => (i + 1) % SLIDES.length)}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-2 backdrop-blur transition hover:opacity-90"
               style={{ background: SLIDES[currentSlide].soft, color: SLIDES[currentSlide].fg }}
-              aria-label={t('common:button.close')}
+              aria-label={t('common:button.nextPage')}
             >
               ›
             </button>
@@ -164,9 +181,26 @@ export default function Home() {
                   onClick={() => setCurrentSlide(i)}
                   className="h-2 rounded-full transition-all"
                   style={{ background: i === currentSlide ? SLIDES[currentSlide].fg : SLIDES[currentSlide].soft, width: i === currentSlide ? 24 : 8 }}
-                  aria-label={`slide ${i + 1}`}
+                  aria-label={t('common:home.slideIndex', { defaultValue: '第 {{index}} 张', index: i + 1 })}
+                  aria-current={i === currentSlide}
                 />
               ))}
+              <button
+                type="button"
+                onClick={() => setCarouselPaused((p) => !p)}
+                className="flex h-5 w-5 items-center justify-center rounded-full transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none"
+                style={{ background: SLIDES[currentSlide].soft, color: SLIDES[currentSlide].fg }}
+                aria-label={carouselPaused
+                  ? t('common:button.resumeCarousel', { defaultValue: '继续轮播' })
+                  : t('common:button.pauseCarousel', { defaultValue: '暂停轮播' })}
+                aria-pressed={carouselPaused}
+              >
+                {carouselPaused ? (
+                  <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" /></svg>
+                ) : (
+                  <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="0.5" /><rect x="9.5" y="2.5" width="3" height="11" rx="0.5" /></svg>
+                )}
+              </button>
             </div>
           </div>
         </section>

@@ -41,7 +41,7 @@ import {
 } from '@h5design/invitation-mapping';
 import { InvitationTemplatePicker, type PickedTemplate } from './InvitationTemplatePicker';
 import { PersonPickerDialog, type PickedPersons } from './PersonPickerDialog';
-import { getGuestFieldDef, personalizeSchema, normalizeSchema, type GuestData, type Project } from '@h5design/core';
+import { getGuestFieldDef, personalizeSchema, normalizeSchema, type GuestData, type Project, type PersonalizeFormatOptions } from '@h5design/core';
 import { SchemaRenderer } from '@h5design/render';
 
 /** 宾客名单字段设计（GET /api/guest-lists/field-design 返回，用于编辑弹窗渲染表单） */
@@ -98,6 +98,8 @@ export default function InvitationJobs() {
   /** 预览页数据：勾选子集（无勾选则名单全量）映射后的记录 */
   const [previewPages, setPreviewPages] = useState<Array<{ recordId: string; name: string; data: GuestData }>>([]);
   const [previewPage, setPreviewPage] = useState(0);
+  /** 占位符地区格式化上下文（datetime/address 格式串），与导出渲染同口径 */
+  const [previewFormat, setPreviewFormat] = useState<PersonalizeFormatOptions | undefined>(undefined);
   // ── 批量生成前「永久绑定」确认弹窗 ──
   const [confirmOpen, setConfirmOpen] = useState(false);
   // 需求C一：空选点击「批量生成」居中消息弹窗的开关（替代左上方不显眼静态提示）
@@ -771,9 +773,10 @@ export default function InvitationJobs() {
     setPreviewLoading(true);
     setPreviewPage(0);
     try {
-      const [els, h] = await Promise.all([
+      const [els, h, fmt] = await Promise.all([
         api.getProjectElements(projectId),
         api.getInvitationHealth(projectId),
+        api.getInvitationFormatContext().catch(() => undefined), // 格式化字典失败不阻断预览
       ]);
       // 记录源双路：picked 与当前项目一致时沿用向导勾选口径，否则用选中项目的名单
       const fromPicked = !!picked && picked.projectId === projectId;
@@ -799,6 +802,7 @@ export default function InvitationJobs() {
       setPreviewSchema((els.previewSchema ?? null) as Project | null);
       setPreviewMapping(h.mapping ?? {});
       setPreviewPages(pages);
+      setPreviewFormat(fmt);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPreviewOpen(false);
@@ -893,8 +897,9 @@ export default function InvitationJobs() {
       normalizeSchema(previewSchema),
       { id: p.recordId, data: p.data },
       previewMapping,
+      previewFormat,
     );
-  }, [previewSchema, previewMapping, previewPages, previewPage]);
+  }, [previewSchema, previewMapping, previewPages, previewPage, previewFormat]);
 
   /** 需求4/5：全选 = 选所有「未真正上锁」的行（含仍有重渲余次的行；排除已耗尽且无额度的行） */
   const toggleAll = () =>

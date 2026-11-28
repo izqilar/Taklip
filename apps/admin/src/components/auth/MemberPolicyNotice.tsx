@@ -21,13 +21,21 @@ interface DeniedDetail {
   message: string;
   guide: string;
   feature?: string;
+  /** 申请方资料缺失项（APPLICANT_IDENTITY_INCOMPLETE 时由服务端回带） */
+  missing?: string[];
 }
 
 const TITLE_FALLBACK: Record<string, string> = {
   PRE_ACTIVE_RESTRICTED: '预备会员 · 功能暂不可用',
   IDENTITY_MATERIAL_REQUIRED: '高风险功能 · 需要证件材料校验',
   FEATURE_ROLE_FORBIDDEN: '当前角色暂无此权限',
+  // 入团审批：风险对象是申请方，简单弹窗标题（附件「高风险操作」）
+  APPLICANT_IDENTITY_INCOMPLETE: '高风险操作',
 };
+
+/** 是否为「申请方资料不全」场景：补充资料是申请方的事，不引导审批方去完善 */
+const isApplicantIncomplete = (detail: DeniedDetail | null) =>
+  detail?.code === 'APPLICANT_IDENTITY_INCOMPLETE';
 
 /** 把服务端 guide（web 路径，可带 #锚点）转成带一次性票据的 web 端 URL */
 async function buildBridgeUrl(guide: string): Promise<string> {
@@ -132,29 +140,51 @@ export const MemberPolicyNotice = () => {
         onCancel={() => setDetail(null)}
         title={title}
         footer={
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <Button onClick={() => setDetail(null)}>
-              {t('common:button.close', { defaultValue: '关闭' })}
-            </Button>
-            <Button type="primary" danger loading={busy} onClick={() => void goAccount(detail?.guide ?? '/user/account')}>
-              {t('common:member.goAccount', { defaultValue: '前往账户详情' })}
-            </Button>
-          </div>
+          isApplicantIncomplete(detail) ? (
+            // 简单弹窗：只有「关闭」，关闭即回到申请详情页；不引导审批方去完善自己资料
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <Button
+                data-testid="admin-applicant-identity-close"
+                onClick={() => setDetail(null)}
+              >
+                {t('common:button.close', { defaultValue: '关闭' })}
+              </Button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <Button onClick={() => setDetail(null)}>
+                {t('common:button.close', { defaultValue: '关闭' })}
+              </Button>
+              <Button type="primary" danger loading={busy} onClick={() => void goAccount(detail?.guide ?? '/user/account')}>
+                {t('common:member.goAccount', { defaultValue: '前往账户详情' })}
+              </Button>
+            </div>
+          )
         }
       >
-        <div data-testid="admin-policy-denied-notice" style={{ fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>
+        <div
+          data-testid="admin-policy-denied-notice"
+          style={{
+            fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap',
+            // 申请方资料不全：红字突出（附件样式）
+            color: isApplicantIncomplete(detail) ? '#cf1322' : undefined,
+          }}
+        >
           {detail?.message}
         </div>
-        {detail?.feature && (
+        {/* 申请方资料不全：不显示功能标识 / 不引导审批方去新标签页完善（资料补全 responsibility 在申请方） */}
+        {!isApplicantIncomplete(detail) && detail?.feature && (
           <div style={{ marginTop: 10, fontSize: 12, color: '#8a7a64' }}>
             {t('common:member.policy.feature', { defaultValue: '功能标识' })}：{detail.feature}
           </div>
         )}
-        <div style={{ marginTop: 10, fontSize: 12, color: '#8a7a64' }}>
-          {t('common:member.adminBridgeHint', {
-            defaultValue: '请在用户端「账户详情」点击「编辑」完善资料，将在新标签页打开；完成后请回到本页重试。',
-          })}
-        </div>
+        {!isApplicantIncomplete(detail) && (
+          <div style={{ marginTop: 10, fontSize: 12, color: '#8a7a64' }}>
+            {t('common:member.adminBridgeHint', {
+              defaultValue: '请在用户端「账户详情」点击「编辑」完善资料，将在新标签页打开；完成后请回到本页重试。',
+            })}
+          </div>
+        )}
       </Modal>
     </>
   );

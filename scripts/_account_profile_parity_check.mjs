@@ -63,13 +63,16 @@ function assertOrdered(name, src, labels) {
   check(name, missing.length === 0, missing.length ? '✗ ' + missing.join(' / ') : '✓ ' + labels.join(' → '));
 }
 
-/* ① 板块标题 + 副标题：文案与顺序（web 端 Panel title/hint 取自 userCenter.account） */
+/* ① 板块标题 + 副标题：文案与顺序（web 端 Panel title/hint 取自 userCenter.account）
+ *  2026-11-26 起「账户状态」板块已合并进「基础数据」，不再作为独立板块存在。 */
 const panels = [
   ['基础数据', acc.basisData, acc.basisHint, commonSrc],
   ['账号安全', acc.securityGroup, acc.securityHint, securitySrc],
   ['归属与作用域', acc.scopeGroup, acc.scopeHint, commonSrc],
-  ['账户状态', acc.statusGroup, acc.statusHint, commonSrc],
 ];
+// 🔴 账户状态已合并：两端均不得再有独立「账户状态」板块标题
+check('账户状态板块已合并·admin', !commonSrc.includes('title="账户状态"'));
+check('账户状态板块已合并·web', !/<Panel[^>]*title=\{t\('common:userCenter\.account\.statusGroup'\)/.test(web));
 for (const [name, title, hint, src] of panels) {
   check(`板块标题·${name}`, src.includes(`title="${title}"`), `期望 title="${title}"`);
   check(`板块副标题·${name}`, src.includes(`hint="${hint}"`), `期望 hint="${hint}"`);
@@ -84,16 +87,22 @@ check('板块副标题·身份认证资料（共享出口）',
 check('两端账户详情均调用同一个共享面板',
   admin.includes('<IdentityMaterialPanel') && web.includes('<IdentityMaterialPanel'));
 
-/* ② 字段标签集合与顺序 */
+/* ② 字段标签集合与顺序
+ *  2026-11-26 新布局（8 格 4 行，两端一致）：
+ *    用户 ID | 昵称 · 手机号 | 注册时间 · 电子邮箱 | 最后登录 · 个人简介 | 写操作权限
+ *  🔴 用户等级 / 认证状态已集成到上方账号板块（Hero），不再出现在基础数据。 */
 // 基础数据首字段标签按视角动态（用户 ID / 服务商 ID / 代理商 ID / 管理员 ID），单独校验
 assertOrdered('字段顺序·基础数据', commonSrc, [
   'label="昵称"',
   '手机号',
-  `label="${acc.userLevel}"`,
+  'label="注册时间"',
   'label="电子邮箱"',
-  'label="认证状态"',
+  `label="${acc.lastLogin}"`,
   'label="个人简介"',
+  `label="${acc.writePerm}"`,
 ]);
+check('用户等级已移出基础数据·admin', !commonSrc.includes(`label="${acc.userLevel}"`));
+check('认证状态已移出基础数据·admin', !commonSrc.includes('label="认证状态"'));
 for (const lb of ['用户 ID', '服务商 ID', '代理商 ID', '管理员 ID']) {
   check(`基础数据用户ID标签·${lb}`, admin.includes(`idLabel="${lb}"`), `期望 idLabel="${lb}"`);
 }
@@ -127,12 +136,15 @@ assertOrdered('字段顺序·归属与作用域', commonSrc, [
   `label="${acc.loginLevel}"`,
 ]);
 
-assertOrdered('字段顺序·账户状态', commonSrc, [
-  `label="${acc.accountStatus}"`,
+// 原「账户状态」四字段已并入基础数据：注册时间 / 最后登录 / 写操作权限仍在，
+// 账户状态不再作为独立 label，而是作为状态标签并入「写操作权限」格。
+assertOrdered('原账户状态字段已并入基础数据', commonSrc, [
   `label="${acc.registeredAt}"`,
   `label="${acc.lastLogin}"`,
   `label="${acc.writePerm}"`,
 ]);
+check('账户状态标签并入写操作权限格·admin', commonSrc.includes('data-testid="toggle-account-status"'));
+check('账户状态标签并入写操作权限格·web', web.includes('data-testid="basis-account-status"'));
 
 /* ③ 归属与作用域取值：USER 视角与 web 完全一致 */
 const userSect = slice(admin, 'const UserSections = (', '/* ───────── 身份认证资料');
@@ -165,10 +177,21 @@ check('四视角均复用 CommonSections', shellCount === 4, `实际 ${shellCoun
 check('admin 头像裁切弹窗已接线', admin.includes('<AvatarCropperModal') && admin.includes('data-testid="avatar-file-input"'));
 check('web 头像裁切弹窗已接线', web.includes('<AvatarCropperDialog') && web.includes('onAvatarPick'));
 
-/* ⑤ web 端参照：确认参照页 fifth 板块确实存在（避免真源漂移导致空转） */
-for (const lb of [acc.basisData, acc.identityGroup, acc.securityGroup, acc.scopeGroup, acc.statusGroup]) {
+/* ⑤ web 端参照：确认参照页四个板块确实存在（避免真源漂移导致空转）
+ *  账户状态已并入基础数据，不再是独立板块。 */
+for (const lb of [acc.basisData, acc.identityGroup, acc.securityGroup, acc.scopeGroup]) {
   check(`web参照存在·${lb}`, web.includes(`account.${Object.keys(acc).find((k) => acc[k] === lb)}`), `web Account.tsx 应引用 ${lb}`);
 }
+/* ⑦ 2026-11-26 新布局：两端均把用户等级 / 认证状态集成到账号板块（Hero），
+ *    且各板块右上角有独立编辑入口（section-action-*）。 */
+check('Hero 集成用户等级·web', web.includes('data-testid="hero-vip-level"'));
+check('Hero 集成认证状态·web', web.includes('data-testid="hero-member-state"'));
+check('Hero 仅保留 ID·web', web.includes('data-testid="hero-id"'));
+check('Hero 集成用户等级·admin', admin.includes('data-testid="hero-vip-level"'));
+check('Hero 集成认证状态·admin', admin.includes('data-testid="hero-member-state"'));
+check('Hero 仅保留 ID·admin', admin.includes('data-testid="hero-id"'));
+check('板块独立编辑入口·admin', admin.includes('data-testid={`section-action-${section}`}'));
+check('板块独立编辑入口·web', web.includes('data-testid={`section-action-${section}`}'));
 
 /* 输出 */
 let pass = 0;

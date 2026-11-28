@@ -106,8 +106,10 @@ check('DTO·档案编辑字段白名单齐全（18 项）', missing.length === 0
 check('前端·超管判定 role=ADMIN', has(page, "const isSuperAdmin = role === 'ADMIN'"));
 check('前端·canEdit = 自身视角 或 超管', has(page, 'const canEdit = isOwnView || isSuperAdmin'));
 check('前端·只读与否由 canEdit 决定（不再硬编码 inspecting）', has(page, 'readOnly={!canEdit}'));
-check('前端·Hero 代管编辑入口', has(page, '总台 · 代管编辑') && has(page, "inspecting ? '代管编辑' : '编辑'"));
-check('前端·无编辑权才显示只读徽章', /!canEdit \? \([\s\S]{0,80}只读/.test(page));
+// 2026-11-26：账号信息(Hero)板块编辑按钮已移除，编辑入口统一由「基础数据」板块 SectionAction 承担
+check('前端·编辑入口收敛到基础数据 SectionAction', has(page, 'action={action(\'basis\')}') && has(page, 'const SectionAction'));
+check('前端·查看态仍保留代管标识', has(page, '总台 · 代管编辑'));
+check('前端·无编辑权不渲染编辑按钮（SectionAction fail-closed）', /if \(!canEdit\) return null;/.test(page));
 check('前端·头像在超管视察态也可裁切', has(page, 'onAvatarClick={canEdit ? openAvatarPicker : undefined}'));
 
 /* 保存分流：自身 /auth/me，代管 admin 接口 */
@@ -115,11 +117,11 @@ check('前端·保存分流到代管接口', has(page, '/admin/users/${encodeURI
 check('前端·代管保存必填理由（弹窗）', has(page, '填写编辑理由（审计留痕）') && has(page, 'data-testid="edit-reason"'));
 check('前端·代管保存不写登录者 localStorage', /if \(own\) \{[\s\S]{0,900}localStorage\.setItem/.test(page));
 
-/* 脱敏字段：可切换明文 + 编辑态明文可改 */
-check('前端·脱敏开关入口（仅超管）', has(page, "isSuperAdmin && (") && has(page, 'toggle-reveal-pii'));
-/* 明文口径：查看态由 revealPii 开关决定；编辑态恒明文（便于核对后再改），两种写法都接受 */
-check('前端·手机号支持明文显示',
-  /\{revealPii(?:\s*\|\|\s*editing)?\s*\?\s*profile\.phone \|\| '—' : maskPhone\(profile\.phone\)\}/.test(page));
+/* 脱敏字段：2026-11-26 起 Hero 不再提供「显示完整信息」开关（PII 收敛），
+ * 明文口径改为「当前板块编辑态 或 revealPii 状态」由 fullPhone 统一推导。 */
+check('前端·Hero 已移除脱敏开关（PII 收敛）', !has(page, 'toggle-reveal-pii') && has(page, 'fullPhone'));
+check('前端·手机号支持明文显示（板块编辑态或 revealPii）',
+  /fullPhone \? profile\.phone \|\| '—' : maskPhone\(profile\.phone\)/.test(page));
 check('前端·身份证号支持明文显示', has(page, '{revealPii ? profile.idCard : maskId(profile.idCard)}'));
 check('前端·手机号修改入口（编辑态）', has(page, 'data-testid="edit-phone"'));
 check('前端·手机号代管走 profile 接口', /admin\/users\/\$\{encodeURIComponent\(targetId \?\? ''\)\}\/profile/.test(page));
@@ -129,7 +131,11 @@ check('前端·代管重置密码弹窗', has(page, 'const ResetPasswordModal'))
 /* 其余内容项编辑入口 */
 check('前端·账户状态可切换（停用/恢复）', has(page, 'data-testid="toggle-account-status"') && has(page, '/status'));
 check('前端·用户等级可调档', has(page, 'data-testid="edit-vip-level"'));
-check('前端·会员等级纳入 EDITABLE', /'vipLevel'/.test(slice(page, 'const EDITABLE = [', '] as const')));
+// 2026-11-26：vipLevel 移出通用 EDITABLE，改由 Hero 单独走 ADMIN 端点 + 审计理由，
+// 避免通用保存回写覆盖用户等级；自身 PATCH /auth/me 天然不接受 vipLevel。
+check('前端·会员等级移出通用表单、走单独 ADMIN 端点',
+  !/'vipLevel'/.test(slice(page, 'const EDITABLE = [', '] as const')) &&
+  has(page, 'saveVipLevel') && has(page, 'vipLevel: level'));
 check('前端·归属区域可编辑（RegionCascader）', has(page, '<RegionCascader') && has(page, "'regionId'"));
 check('前端·写操作权限如实反映代管能力', has(page, '可写（总台代管）'));
 

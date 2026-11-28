@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-22T05:22:09Z",
+  "title": "Design System: 庆柬云 / TAKLIP Cloud",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "庆典朱砂", "canonical": "oklch(55% 0.17 28)", "tonalRamp": ["#4a140c", "#6d1d12", "#922a1a", "#b23a22", "#D24830", "#df6b56", "#ea9d8e", "#f7dfd9"] },
+      "primary-deep": { "role": "primary", "displayName": "深赭朱砂", "canonical": "oklch(46% 0.15 28)", "tonalRamp": ["#3d1109", "#5b1810", "#7c2417", "#9c3120", "#B23A22", "#cf5c45", "#e08f7e", "#f3d4cd"] },
+      "jade": { "role": "secondary", "displayName": "青玉", "canonical": "oklch(45% 0.09 195)", "tonalRamp": ["#0b3538", "#10474a", "#14595d", "#14676b", "#1d807e", "#3a9c99", "#79bcb9", "#c2e0de"] },
+      "gold": { "role": "tertiary", "displayName": "鎏金", "canonical": "oklch(58% 0.10 78)", "tonalRamp": ["#4a3514", "#6b4d1d", "#8a6728", "#a37c31", "#b8893a", "#c9a15d", "#ddc396", "#f0e4cb"] },
+      "paper": { "role": "neutral", "displayName": "暖宣纸", "canonical": "oklch(99% 0.006 80)", "tonalRamp": ["#8a8377", "#a8a196", "#c4bec0", "#ded9ce", "#f0ece3", "#fffefb", "#fffdf7", "#fffdf9"] },
+      "warm-stone": { "role": "neutral", "displayName": "暖石", "canonical": "oklch(95% 0.012 80)", "tonalRamp": ["#736b5e", "#938a7c", "#b3aa9b", "#d3cabc", "#e8e1d5", "#f5f2ec", "#faf8f3", "#fdfcf9"] },
+      "success": { "role": "status", "displayName": "青绿成功", "canonical": "oklch(52% 0.10 168)", "tonalRamp": ["#0d3a33", "#155246", "#1d6b5a", "#1d7a6b", "#2c9382", "#58b0a1", "#96d0c6", "#d4ece8"] },
+      "danger": { "role": "status", "displayName": "朱红危险", "canonical": "oklch(52% 0.17 22)", "tonalRamp": ["#4a1015", "#71181e", "#982228", "#c02b33", "#d34b52", "#e37c82", "#f0b3b7", "#f9dcdf"] },
+      "warning": { "role": "status", "displayName": "琥珀警示", "canonical": "oklch(60% 0.12 68)", "tonalRamp": ["#4a2f07", "#6d450b", "#916010", "#b77a16", "#cf9834", "#e0b667", "#edd49d", "#f8ecd0"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "页面级统计数值与运营总台大数字。" },
+      "title": { "displayName": "Title", "purpose": "面板/弹窗/抽屉标题。" },
+      "body": { "displayName": "Body", "purpose": "正文与表单控件默认值。" },
+      "label": { "displayName": "Label", "purpose": "表头、hint、角色标签等小字。" },
+      "numeric": { "displayName": "Numeric", "purpose": "金额、计数、表格数值，等宽对齐。" }
+    },
+    "shadows": [
+      { "name": "pop", "value": "0 16px 48px rgba(42,33,24,.18)", "purpose": "账号下拉面板等真正浮起的层，暖黑而非纯黑。" },
+      { "name": "elevated", "value": "0 12px 32px rgba(42,33,24,.14)", "purpose": "antd 弹层次级阴影。" },
+      { "name": "sm", "value": "0 1px 2px rgba(42,33,24,.08)", "purpose": "用户端轻卡片投影。" },
+      { "name": "lg", "value": "0 10px 24px rgba(42,33,24,.14)", "purpose": "用户端 Banner/浮起卡片投影。" }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "状态过渡默认缓动。" },
+      { "name": "fast", "value": "150ms", "purpose": "按钮/胶囊 hover 与边框过渡。" },
+      { "name": "enter", "value": "指数缓动，非弹性", "purpose": "C 端入场动效；避免回弹/弹性缓动。" }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "首要行动按钮，庆典朱砂底暖白字，运营端无阴影。",
+      "html": "<button class=\"ds-btn-primary\">保存</button>",
+      "css": ".ds-btn-primary { background: #D24830; color: #fff; padding: 10px 16px; font: 600 14px system-ui, sans-serif; border: none; border-radius: 6px; cursor: pointer; box-shadow: none; transition: background 150ms cubic-bezier(0.4,0,0.2,1); } .ds-btn-primary:hover { background: #B23A22; } .ds-btn-primary:focus-visible { outline: 2px solid rgba(210,72,48,.35); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "次要操作，朱砂描边与文字、透明底。",
+      "html": "<button class=\"ds-btn-ghost\">取消</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: #D24830; padding: 10px 16px; font: 600 14px system-ui, sans-serif; border: 1px solid #D24830; border-radius: 6px; cursor: pointer; transition: background 150ms cubic-bezier(0.4,0,0.2,1); } .ds-btn-ghost:hover { background: rgba(210,72,48,.10); } .ds-btn-ghost:focus-visible { outline: 2px solid rgba(210,72,48,.35); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Card / Panel",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "暖宣纸面板，细线描边，静止态扁平。",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\">面板标题</div><div class=\"ds-card-body\">内容</div></div>",
+      "css": ".ds-card { background: #fffefb; border: 1px solid rgba(74,60,42,.10); border-radius: 10px; overflow: hidden; } .ds-card-head { padding: 12px 16px; border-bottom: 1px solid rgba(74,60,42,.10); font: 650 14.5px system-ui, sans-serif; color: #2a2118; } .ds-card-body { padding: 16px; color: #4c4236; font: 400 14px system-ui, sans-serif; }"
+    },
+    {
+      "name": "Role Chip",
+      "kind": "chip",
+      "refersTo": "role-chip",
+      "description": "角色/状态标签，青玉柔底青玉字，全圆角。",
+      "html": "<span class=\"ds-rolechip\">服务商</span>",
+      "css": ".ds-rolechip { display: inline-flex; align-items: center; gap: 6px; font: 600 12px system-ui, sans-serif; padding: 3px 10px; border-radius: 999px; background: rgba(20,103,107,.10); color: #14676b; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "细线描边输入框，聚焦转朱砂描边、无发光。",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"请输入\" />",
+      "css": ".ds-input { background: #fffefb; border: 1px solid rgba(74,60,42,.16); border-radius: 6px; padding: 8px 12px; font: 400 14px system-ui, sans-serif; color: #2a2118; box-shadow: none; } .ds-input::placeholder { color: #6e5f4a; } .ds-input:focus { outline: none; border-color: #D24830; box-shadow: none; } .ds-input:disabled { background: #f3eee7; color: #6e5f4a; }"
+    },
+    {
+      "name": "Account Popover",
+      "kind": "card",
+      "refersTo": "shadow-pop",
+      "description": "账号下拉浮层，暖色渐变头 + 浮层阴影。",
+      "html": "<div class=\"ds-popover\"><div class=\"ds-popover-head\">账户</div><div class=\"ds-popover-body\">退出登录</div></div>",
+      "css": ".ds-popover { min-width: 200px; background: #fffefb; border: 1px solid rgba(74,60,42,.10); border-radius: 10px; box-shadow: 0 16px 48px rgba(42,33,24,.18); overflow: hidden; font-family: system-ui, sans-serif; } .ds-popover-head { padding: 12px 16px; background: linear-gradient(135deg,#fdf8f5,#faf3ee); font-weight: 650; color: #2a2118; } .ds-popover-body { padding: 12px 16px; color: #6e5f4a; font-size: 13px; }"
+    },
+    {
+      "name": "Primary Navigation",
+      "kind": "nav",
+      "refersTo": "nav",
+      "description": "用户端朱砂顶栏，庆柬鎏金 + 云白。",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-brand\"><b>庆柬</b>云</span><span class=\"ds-navlink\">设计工坊</span></nav>",
+      "css": ".ds-nav { display: flex; align-items: center; gap: 24px; background: #D24830; color: #fff; padding: 0 24px; height: 56px; font-family: system-ui, sans-serif; } .ds-brand { font-size: 18px; font-weight: 700; } .ds-brand b { color: #b8893a; text-shadow: 0 1px 2px rgba(0,0,0,.15); } .ds-navlink { font-size: 14px; opacity: .92; } .ds-navlink:hover { opacity: 1; text-decoration: underline; }"
+    },
+    {
+      "name": "Numeric Statistic",
+      "kind": "custom",
+      "refersTo": "numeric",
+      "description": "运营总台统计数值，等宽数字。",
+      "html": "<div class=\"ds-stat\"><span class=\"ds-stat-num\">¥ 128,400</span><span class=\"ds-stat-label\">本月成交额</span></div>",
+      "css": ".ds-stat { display: flex; flex-direction: column; gap: 4px; font-family: system-ui, sans-serif; } .ds-stat-num { font: 600 27px/1.3 'Bahnschrift','DIN Alternate',Arial,sans-serif; font-variant-numeric: tabular-nums; color: #2a2118; } .ds-stat-label { font-size: 12px; color: #6e5f4a; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "暖石典藏室",
+    "overview": "这套系统像一间暖色调的庆典典藏陈列室：温润的暖石与暖宣纸铺底，朱砂与青玉作为被郑重陈列的藏品点缀，网格与细线构成克制有序的展陈骨架。它服务的是一个跨越 C 端与 B 端的产品——用户在此制作请柬、服务商在此经营、运营者在此治理——因此气质在庆典的喜气与工具的笃定之间取平衡：既有温度，又不失分寸。视觉表达以温润为底色、以秩序为骨架。色温偏暖，从不使用纯白或纯黑；强调色克制使用，状态色靠浅底+深字成对出现而非高饱和撞色。运营端遵循靠线不靠阴影的既有不变量，界面在静止时保持扁平，深度只在真正浮起的层出现；用户端在顶栏、Banner 与主按钮上更放开地使用朱砂红，承托庆典氛围。明确拒绝冷硬的通用 AI 审美：不用纯黑纯白、不用青紫霓虹渐变、不用玻璃拟态、不用深底发光。拒绝万物皆卡片的堆叠；我们的空间感来自暖色面与细线的分层。",
+    "keyCharacteristics": [
+      "暖石与暖宣纸铺底，朱砂主色 + 青玉副色，金色仅用于品牌标识",
+      "网格排版、细线分隔、状态双角色（浅底 + 深字）",
+      "圆角克制（6/10/14px，胶囊用于标签与头像）",
+      "B 端靠线不靠阴影；阴影仅用于浮层",
+      "6 语 + RTL 友好：布局用逻辑属性，视觉不依赖单一语言方向"
+    ],
+    "rules": [
+      { "name": "The Warm-Base Rule", "body": "任何界面不得出现纯白（#fff）或纯黑（#000）大面积铺底——底色只能是暖宣纸或暖石，文字最深处为墨色 #2a2118。", "section": "colors" },
+      { "name": "The Single-Accent Rule", "body": "朱砂是唯一主行动色，青玉只承担信息与次级角色；同一屏内朱砂用于 ≤10% 面积，其稀缺性是强调有效性的来源。", "section": "colors" },
+      { "name": "The Tabular-Numeral Rule", "body": "所有金额、计数、统计数字必须用等宽数字字体并启用 font-variant-numeric: tabular-nums；金额以分为单位存储、展示时才格式化。", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "按钮、输入框、表格行在静止态不加阴影（运营端显式关闭 primary/default/danger 按钮阴影）；深度仅由 hover、焦点或真正的浮层触发。", "section": "elevation" }
+    ],
+    "dos": [
+      "Do 用暖宣纸/暖石铺底、朱砂作主行动色、青玉作信息副色，金色仅留给品牌标识。",
+      "Do 运营端靠细线与暖色面分层，静止态保持扁平、关闭按钮默认阴影。",
+      "Do 金额与统计数字用 Bahnschrift 等宽数字并以分为存储单位。",
+      "Do 状态色浅底配深字成对使用，保证浅色面上的可读性。",
+      "Do 用逻辑属性与 RTL 镜像，视觉不依赖单一阅读方向。"
+    ],
+    "donts": [
+      "Don't 用纯白 #fff 或纯黑 #000 大面积铺底，或用纯黑描边。",
+      "Don't 用青紫霓虹渐变、深底发光、玻璃拟态等冷硬 AI 通用审美。",
+      "Don't 把金色用于普通 UI 着色——它是品牌专属。",
+      "Don't 给静止态的按钮/输入框加阴影，或把阴影当常规分层手段。",
+      "Don't 用卡片套卡片堆叠空间感；用暖色面与细线分层替代。"
+    ]
+  }
+}

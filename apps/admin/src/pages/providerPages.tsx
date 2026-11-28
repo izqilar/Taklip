@@ -70,6 +70,8 @@ const TEAM_SCOPE: Record<string, string> = {
   self: 'pages.status.scopeSelf',
   service: 'pages.status.scopeService',
   provider: 'pages.status.scopeProvider',
+  dept: 'pages.status.scopeDept',
+  deptAndBelow: 'pages.status.scopeDeptAndBelow',
 };
 const TEAM_STATUS_OPTS = (Object.entries(TEAM_STATUS) as [string, { key: string }][]).map(([v, m]) => ({ value: v, label: t(m.key) }));
 const TEAM_SCOPE_OPTS = (Object.entries(TEAM_SCOPE) as [string, string][]).map(([v, l]) => ({ value: v, label: t(l) }));

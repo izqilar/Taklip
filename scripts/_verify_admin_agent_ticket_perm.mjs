@@ -86,10 +86,10 @@ try {
   ok('S4 dist 产物已同步 rebuild', /originalRole/.test(distGuard));
   ok('S5 流转中心深链带工单受理组织 org',
     /qs\.set\('org', counterpart\.userId\)/.test(flowPage));
-  ok('S6 团队管理页按深链覆盖 subject（列表 + 接收 + 拒绝三处）',
+  ok('S6 团队管理页按深链覆盖 subject（列表 + 去处理跳转两处）',
     /function flowSubjectOf/.test(teamPage) &&
     /\$\{sub \? `&\$\{sub\}` : ''\}/.test(teamPage) &&
-    (teamPage.match(/\$\{sub \? `\?\$\{sub\}` : ''\}/g) || []).length === 2);
+    /if \(sub\) q\.push\(sub\)/.test(teamPage));
   ok('S7 withSubject 对显式 subject 幂等（不再拼出重复参数）',
     /if \(\/\[\?&\]subject=\/\.test\(path\)\) return path;/.test(dp));
   ok('S8 普通角色隔离白名单未被放宽',
@@ -269,9 +269,9 @@ try {
   });
   await wait(2900);
   const finalUrl = page.url();
-  ok('U6 跳转落到 /sp/team 且带 code / bizId / org（受理组织）',
-    /\/sp\/team/.test(finalUrl) && finalUrl.includes(BIZ_CODE) && finalUrl.includes(BIZ_ID) &&
-    finalUrl.includes(`org=${ORG_ID}`), finalUrl);
+  ok('U6 跳转直达 /sp/team/join/:id 且带 code / bizId / subject（受理组织）',
+    new RegExp(`/sp/team/join/${BIZ_ID}\\?`).test(finalUrl) && finalUrl.includes(BIZ_CODE) &&
+    finalUrl.includes(BIZ_ID) && finalUrl.includes(`subject=${ORG_ID}`), finalUrl);
 
   const finalText = await page.evaluate(() => document.body.innerText || '');
   const toastText = await page.evaluate(() =>
@@ -280,16 +280,18 @@ try {
     !/权限不足|不是该组织的有效成员/.test(finalText + toastText) && apiErrors.length === 0,
     `api403=${apiErrors.slice(0, 2).join(' ; ')}`);
 
-  const focusText = await page.evaluate(() => document.querySelector('[data-testid="flow-focus-text"]')?.innerText || '');
-  ok('U8 团队管理页定位回执绑定 FL 工单与 JA 申请',
-    focusText.includes(TICKET_CODE) && focusText.includes(BIZ_CODE) && /已定位/.test(focusText),
-    focusText.slice(0, 110));
+  ok('U8 申请详情页页头绑定 FL 工单与 JA 申请',
+    finalText.includes(TICKET_CODE) && finalText.includes(BIZ_CODE),
+    finalText.slice(0, 110).replace(/\n/g, ' '));
 
-  const modalText = await page.evaluate(() => document.querySelector('.ant-modal')?.innerText || '');
-  ok('U9 自动打开「加入申请详情」且编号一致',
-    /加入申请详情/.test(modalText) && modalText.includes(BIZ_CODE), modalText.slice(0, 80).replace(/\n/g, ' '));
-  ok('U10 超级管理员可见「接收 / 拒绝」编辑操作',
-    /接收/.test(finalText) && /拒绝/.test(finalText));
+  ok('U9 直接进入统一申请详情页且三板块齐全、无遗留弹窗',
+    !!await page.$('[data-testid="join-detail-page"]') &&
+    !!await page.$('[data-testid="join-review-content"]') &&
+    !!await page.$('[data-testid="join-review-identity"]') &&
+    !!await page.$('[data-testid="join-review-opinion"]') &&
+    !(await page.$('.ant-modal')));
+  ok('U10 超级管理员在该视角可见「驳回 / 接受」编辑操作',
+    [/驳\s*回/, /接\s*收/].every((re) => re.test(finalText)) && !!await page.$('[data-testid="join-review-reject"]'));
 
   await page.screenshot({ path: `${ROOT}/shots/admin-agent-ticket-team.png`, fullPage: true });
   ok('U11 截图 shots/admin-agent-ticket-team.png 已生成',

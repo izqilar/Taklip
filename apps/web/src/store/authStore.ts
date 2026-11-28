@@ -8,14 +8,20 @@ import {
   clearTokens,
   getStoredUser,
   setStoredUser,
-  issueBridgeTicket,
   isConsoleLogin,
-  ADMIN_BASE,
+  consoleTargetPath,
+  buildAdminUrl,
   type UserInfo,
   type ServiceRole,
   type MemberStateSummary,
   type AuthResponse,
 } from '@/api/client';
+
+/**
+ * 登录身份单选意图（web 登录页账号/密码框之间）。
+ * 仅表达「用户想以哪种身份进入哪个端」，不改变服务端角色，越权防护仍在服务端。
+ */
+export type LoginAs = 'user' | 'admin';
 
 interface AuthState {
   user: UserInfo | null;
@@ -58,11 +64,12 @@ interface AuthState {
       role?: 'USER' | 'SERVICE_PROVIDER' | 'AGENT';
     },
   ) => Promise<boolean>;
-  /** 多方式登录（D6 显式 type：phone | email | userId | username） */
+  /** 多方式登录（D6 显式 type：phone | email | userId | username）；loginAs 表达登录身份意图 */
   login: (
     type: 'phone' | 'email' | 'userId' | 'username',
     account: string,
     password: string,
+    loginAs?: LoginAs,
   ) => Promise<boolean>;
   logout: () => void;
   /**
@@ -139,27 +146,83 @@ function roleFlags(user: UserInfo | null) {
 }
 
 /**
- * 角色层登录分流（web 端 ↔ 运营端对称门禁）。
+ * 登录响应里是否具备「团队成员资格」。
  *
- * 服务端 ROLE_HOME 规定 SP/AGENT/ADMIN 的落点是运营端（:5174）。若这些账号从 web 入口登录，
- * 绝不能在本端落库会话（否则会在 :5173 暴露其明文 ID/手机号，且越权访问 web 数据）。
- * 正确做法与运营端 authProvider 对 USER 的处理镜像：用刚拿到的 token 申请一次性票据，
- * 记录运营端目标 URL，由 Login 页 token 落库前立即跳转（URL 无明文 JWT）。
+ * 🔴 v2.1.0：以服务端下发的 `membership`（唯一成员关系，含 PENDING）为准；
+ * 兼容旧后端：无 membership 字段时退回 `staff`（仅 ACTIVE 成员）判定。
+ */
+function hasTeamMembership(res: AuthResponse): boolean {
+  if (res.user?.membership?.orgType) return true;
+  return Array.isArray(res.user?.staff) && (res.user!.staff!.length ?? 0) > 0;
+}
+
+/**
+ * 登录落点决策（web 登录页身份单选 + 服务端权威角色/成员资格）。
  *
- * @returns true 表示已识别为运营端账号并已设置 redirectToConsole（调用方须停止本端登录流程）
+ * 🔴 规则（v2.1.0 文档 §3.4 / D-02 / D-05 / D-10，与运营端 authProvider 同一判定表）：
+ *  ① 运营角色（SERVICE_PROVIDER/AGENT/ADMIN）：无论单选 → 直达其对应独立工作台，阻止穿越 web；
+ *  ② USER + 成员关系 + 选「管理员」→ 按 `memberLandingPath` 落点：
+ *     ACTIVE+GRANTED → 对应层成员工作台；PENDING / UNSET / REVOKED → 等待授权页；
+ *  ③ USER + 成员关系 + 选「普通用户」→ web（入团用户在 web 仍是普通用户）；
+ *  ④ 纯 USER（无成员）+ 选「管理员」→ 拦截报错，阻止普通用户穿越运营端；
+ *  ⑤ 纯 USER + 选「普通用户」→ web（默认）。
+ *  ⑥ 未知角色：沿用服务端 home 兜底判定，避免误伤旧后端。
+ *
+ * 🔴 新主流程**不再申请一次性票据**（D-05）：运营端改为独立登录 + 上下文门禁，
+ *  这里只拼一个纯链接；票据端点保留兼容既有业务深链（如编辑器跳转），主流程不依赖。
+ * 真正准入以运营端 authProvider（成员放行、纯 USER 拒绝）+ OrgAccessGuard（GRANTED 才放行）为准。
+ *
+ * @returns true 表示本次登录已被消费（调用方须停止本端登录流程）；
+ *          false 表示落本端 web 会话。
  */
 async function divertConsoleLogin(
   res: AuthResponse,
   set: (partial: Partial<AuthState>) => void,
+  loginAs: LoginAs = 'user',
 ): Promise<boolean> {
-  const home = res.home;
-  if (!isConsoleLogin(home, res.user?.role)) return false;
-  const ticket = await issueBridgeTicket(res.accessToken);
-  const target = home?.path ?? '/sp/studio';
-  const url = ticket
-    ? `${ADMIN_BASE}${target}?ticket=${encodeURIComponent(ticket)}`
-    : `${ADMIN_BASE}/login`;
-  set({ redirectToConsole: url, isLoading: false, error: null });
+  const role = res.user?.role;
+  const knownRoles = ['ADMIN', 'AGENT', 'SERVICE_PROVIDER', 'USER'];
+  const isConsoleRole = role === 'ADMIN' || role === 'AGENT' || role === 'SERVICE_PROVIDER';
+  const membership = res.user?.membership ?? null;
+  const grantState = res.user?.grantState ?? membership?.grantState ?? null;
+
+  let targetPath: string | null = null;
+
+  if (!role || !knownRoles.includes(role)) {
+    // ⑥ 未知角色：仅当服务端 home 明确指定 admin 落点时才导流；
+    //    🔴 绝不硬编码 /admin/dashboard 兜底 —— 未知身份默认进总台会越权。
+    //    无明确落点则落本端 web 会话（targetPath 保持 null）。
+    if (!isConsoleLogin(res.home, role)) return false;
+    targetPath = res.home?.origin === 'admin' && res.home.path ? res.home.path : null;
+  } else if (isConsoleRole) {
+    // ① 运营角色恒进运营端（无论单选），按角色直达对应独立工作台，阻止穿越 web
+    targetPath = consoleTargetPath(role, null) ?? res.home?.path ?? null;
+  } else if (loginAs === 'admin') {
+    // role === 'USER'
+    if (hasTeamMembership(res)) {
+      // ② 入团用户选管理员 → 成员工作台 / 等待授权页（判定表来自 @h5design/core）
+      targetPath = consoleTargetPath('USER', membership, grantState);
+      if (!targetPath) {
+        // 有成员关系但层级不可识别：无法安全定向，降级拦截
+        set({ redirectToConsole: null, isLoading: false, error: 'errors:error.adminNoMembership' });
+        return true;
+      }
+    } else {
+      // ④ 纯 USER 选管理员 → 拦截，不落本端会话、不跳转
+      set({ redirectToConsole: null, isLoading: false, error: 'errors:error.adminNoMembership' });
+      return true;
+    }
+  }
+  // else ③⑤ 选普通用户 → 落本端 web 会话（targetPath 保持 null）
+
+  if (!targetPath) return false;
+
+  // 纯链接跳转（不带票据）：运营端独立登录，未登录时由运营端登录页接管。
+  set({
+    redirectToConsole: await buildAdminUrl(targetPath),
+    isLoading: false,
+    error: null,
+  });
   return true;
 }
 
@@ -205,12 +268,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  login: async (type, account, password) => {
+  login: async (type, account, password, loginAs = 'user') => {
     set({ isLoading: true, error: null, redirectToConsole: null });
     try {
       const res = await api.login(type, account, password);
-      // 🔴 角色层门禁：运营端账号走了 web 入口 → 不落本端会话，票据桥接回 :5174
-      if (await divertConsoleLogin(res, set)) return false;
+      // 🔴 登录落点决策：按身份单选 + 角色 + 成员资格，落 web / 导流运营端 / 拦截
+      if (await divertConsoleLogin(res, set, loginAs)) return false;
       // 同上：把服务端下发的落点 home 并入 user（统一登录入口按 home.origin 分流）
       const user = res.home ? { ...res.user, home: res.home } : res.user;
       setTokens(res.accessToken, res.refreshToken);

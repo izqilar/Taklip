@@ -255,10 +255,15 @@ async function main() {
     scopeLabels[1] === '所在省/市/区域', scopeLabels.join('|'));
 
   // ——— 2. 三级层级展开 / 三角形 / 宽度自适应 ———
+  // 2026-11-26：板块独立编辑；email 在基础数据板块，region 在归属与作用域板块。
   console.log('\n【2】三级层级展开与宽度自适应');
-  await page.click('[data-testid="account-edit"]');
+  await page.click('[data-testid="section-edit-basis"]');
   await waitForSelector(page, '[data-testid="account-email"]');
   await setByTestId(page, 'account-email', EMAIL);
+  await page.click('[data-testid="section-save-basis"]');
+  await sleep(500);
+  await page.click('[data-testid="section-edit-scope"]');
+  await waitForSelector(page, '[data-testid="region-select"]');
   await page.click('[data-testid="region-select"]');
   await waitForSelector(page, '[data-testid="region-dropdown"]');
   await waitForLevel(page, '1');
@@ -367,7 +372,7 @@ async function main() {
     document.querySelector('[data-testid="region-select"]')?.getAttribute('data-label') ?? '');
   check('按「新疆维吾尔自治区 / 乌鲁木齐市 / 沙依巴克区」格式回填', label === FULL_PATH, label);
 
-  await page.click('[data-testid="account-save"]');
+  await page.click('[data-testid="section-save-scope"]');
   await page.waitForFunction(() => document.body.innerText.includes('已转为正式会员'), { timeout: 20000 })
     .catch(() => null);
   await sleep(600);

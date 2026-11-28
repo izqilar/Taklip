@@ -19,6 +19,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { OrgAccess } from '../common/decorators/org-access.decorator';
 import { OrgAccessGuard, staffOrgIdOf } from '../common/guards/org-access.guard';
+import { isRestrictedScope, memberOrgScope, NO_SCOPE_SENTINEL } from '../common/identity/member-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import type { JwtUser } from '../common/types/jwt-user';
 import { bucketMonthly, since180 } from './chart-util';
@@ -128,6 +129,26 @@ export class AgentConsoleController {
     req: ReqUser,
     subject?: string,
   ): Promise<{ regionPath?: string; orgId: string }> {
+    // 🔴 入团用户（文档 v2.1.0 M-06）：已授权 AGENT 成员按其**组织**收敛数据边界。
+    //  - orgId 取成员所属代理商（不是个人 userId，否则全部查空 / 错档）；
+    //  - 辖区取该代理商 owner 的 regionPath（与拥有者同一辖区，不跨组织）；
+    //  - dataScope 属「仅本人 / 服务域」时用哨兵辖区收窄为查空（fail-closed，
+    //    待该域补 self 级过滤后再放开）。
+    const memberScope = memberOrgScope(req.user);
+    if (memberScope?.orgType === 'AGENT') {
+      const owner = await this.prisma.user.findUnique({
+        where: { id: memberScope.orgId },
+        select: { regionPath: true },
+      });
+      return {
+        // dept/deptAndBelow 的业务域 where 未接真（D2）：与 self/service 同走查空哨兵，
+        // 禁止落入 owner.regionPath 辖区全域分支（否则加档即越权）。
+        regionPath: isRestrictedScope(memberScope.dataScope)
+          ? NO_SCOPE_SENTINEL
+          : owner?.regionPath ?? undefined,
+        orgId: memberScope.orgId,
+      };
+    }
     if (subject && req.user.role === 'ADMIN') {
       const agent = await this.prisma.user.findUnique({
         where: { id: subject },
@@ -439,8 +460,14 @@ export class AgentConsoleController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('subject') subject?: string,
+    @Query('q') q?: string,
+    @Query('accountStatus') accountStatus?: string,
+    @Query('staffRole') staffRole?: string,
+    @Query('grantState') grantState?: string,
+    @Query('deptId') deptId?: string,
   ) {
-    return this.staff.list('AGENT', agentTeamOrg(req, subject), page ? Number(page) : 1, pageSize ? Number(pageSize) : 20);
+    return this.staff.list('AGENT', agentTeamOrg(req, subject), page ? Number(page) : 1, pageSize ? Number(pageSize) : 20,
+      { q, accountStatus, staffRole, grantState, deptId, actor: req.user });
   }
 
   @Get('team/role-pool')
@@ -542,6 +569,34 @@ export class AgentConsoleController {
   @UseGuards(OrgAccessGuard)
   async deleteStaff(@Req() req: ReqUser, @Param('id') id: string) {
     return this.staff.remove(req.user, 'AGENT', agentTeamOrg(req), id);
+  }
+
+  /** 授权候选项（Q6）：三层岗位/权限/范围/默认，来自 core 真源，前端授权抽屉统一消费 */
+  @Get('authorization/options')
+  @OrgAccess('AGENT', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  authorizationOptions(@Query('serviceType') serviceType?: string) {
+    return this.staff.authorizationOptions('AGENT', serviceType);
+  }
+
+  /** 授权：为有效成员分配岗位 / 功能权限 / 数据范围（授权态 → GRANTED） */
+  @Post('team/:id/grant')
+  @OrgAccess('AGENT', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  async grantStaff(
+    @Req() req: ReqUser,
+    @Param('id') id: string,
+    @Body() body: { staffRole?: string; funcPerms?: string[]; dataScope?: string; serviceType?: string },
+  ) {
+    return this.staff.grant(req.user, 'AGENT', agentTeamOrg(req), id, body ?? {});
+  }
+
+  /** 撤销授权：清空功能权限并留痕（授权态 → REVOKED，立即失去工作台准入） */
+  @Post('team/:id/grant/revoke')
+  @OrgAccess('AGENT', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  async revokeStaffGrant(@Req() req: ReqUser, @Param('id') id: string, @Body() body: { reason?: string }) {
+    return this.staff.revokeGrant(req.user, 'AGENT', agentTeamOrg(req), id, body?.reason);
   }
 
   /** 员工操作时间线（P3 可视化）：仅本组织成员可见，受 OrgAccess 保护 */

@@ -1,73 +1,56 @@
 # 项目长期记忆 — 庆柬云 / TAKLIP Cloud
-> 铁律真源；细节见 `.workbuddy/memory/YYYY-MM-DD.md` 与 `docs/*`。只留跨轮仍生效规则。
+> 仅跨轮铁律与索引；细节见 `.workbuddy/memory/YYYY-MM-DD.md`、`docs/*`、`scripts/*`。🔴=踩坑铁律。按 §N 引用历史日志。
 
-## 1. 架构 / 构建 / 迁移
-- `github.com/izqilar/Taklip(main)`：server(:3000 NestJS+Prisma+PG)/admin(:5174 Refine+antd)/web(:5173 React18+Vite+Konva9+i18n 6语含RTL)；共享 `@h5design/{core,editor,render,ui,qualification,qualification-ui,flow-core,flow-ui,long-text}`，UI 一律内联 style；qualification 纯 TS 禁 type:module。
-- 🔴 `import`→src(Vite即时)/`require`→dist(Node须重建)；改 server/packages 源码必 `rm -rf dist tsconfig.tsbuildinfo tsconfig.build.tsbuildinfo && nest build`（只删 dist 报 `Cannot find module './types'`）；新进程晚于 build。
-- 角色 USER/SP/AGENT/ADMIN；权限真源 DataScopeInterceptor(ALL/REGION/SELF)；金额以分存；菜单 100% 前端硬编码（admin `config/resources.tsx`、web `USER_CENTER_NAV`），无后端 Menu 模型。
-- DB `postgresql://h5design:h5design_dev_2026@localhost:5432/h5design_platform`；ADMIN 13800000002 / SP 13800000001 / 视察 13900009988 / 验收 13911110001 / USER 13900001001~003 / AGENT 13900003004；密码 dev123456 或 Test123456。
-- :3000 `node dist/main`；看门狗 scripts/server-watchdog.js 5s 探活；🔴 后台 server 随发起 shell 结束即死→长跑 E2E 前探活；重建后杀 :3000 由看门狗拉新进程，自起 EADDRINUSE 正常。
-- 🔴 依赖部分安装损坏（bcrypt 缺 package.json/index.js/lib）：`pnpm install --filter X` 不重装，须 `rm -rf node_modules/.pnpm/<pkg>@<ver> apps/server/node_modules/<pkg>` + `pnpm install --filter X --force`。
-- 迁移禁 `migrate dev`：手写 SQL→`db execute --file`→`migrate resolve --applied`→`generate`；schema 只认 `///`；EPERM=server 占 DLL；根跑 prisma 脚本前置 DATABASE_URL。🔴 改 schema 前杀看门狗+全部 `node dist/main.js`；恢复 `SKIP_BUILD=1 bash scripts/keep-server.sh start`。
-- 🔴 NestJS DI：依赖 service 须在自己 Module imports；Prisma 显式 @map(snake_case)；类型导入 `../../prisma/prisma-client`；POST 默认 201。
+## 1 架构/构建
+- monorepo `github.com/izqilar/Taklip(main)`：server:3000 NestJS+Prisma+PG、admin:5174 Refine+antd5、web:5173 React18+Vite+Konva9+i18n 6语含RTL；共享 `@h5design/*`；UI 内联 style；金额分存。
+- 🔴 server/packages 改动需重建 dist：`npx tsc -p apps/server/tsconfig.json`；改 core 先 `pnpm --filter @h5design/core build`；重建前停 watchdog+`node dist/main.js`；后台 server 随 shell 死，E2E 前探活；停 watchdog 的后台失败通知属预期。
+- DB `postgresql://h5design:h5design_dev_2026@localhost:5432/h5design_platform`；ADMIN 13800000002 / SP 13800000001 / AGENT 13900003004(Test123456) / 视察 13900009988 / CONSOLE 18963818841 / USER 13900001001~003；密码 dev123456 或 Test123456。
+- 🔴 迁移禁 `migrate dev`：手写 SQL→`db execute --file`→`migrate resolve --applied`→`generate`；generate 遇 EPERM 先停 watchdog+node 再跑；schema 只认 `///`；表 PascalCase、列 snake_case。NestJS DI 依赖 service 须在本 Module imports；POST 默认 201。菜单真源：admin `config/resources.tsx`、web `USER_CENTER_NAV`。
+- 🔴 账户详情「归属与作用域」：真源 `common/identity/superior-org.ts`（辖区 USER→精确 regionPath 的 ACTIVE+APPROVED 服务商取最新；SP→resolveAgentId 最长前缀代理商；AGENT/ADMIN→null）；注入 `auth.service::buildRoleExtra`（/auth/me + /admin/users/:id）+ `user-console.controller::dashboard`。🔴 dashboard 的 `regionNamePath`/`superiorOrg` 在**响应顶层**不在 profile 内，web `Account.tsx` 必须合并顶层到 prof；运营端 `ProfilePage.tsx` 读 profile 本身。代理商主管部门文案统一「庆柬云文化传媒有限公司」（ADMIN 仍「管理总台」）；web 角色门禁禁 AGENT/SP/ADMIN 落库会话。验证 `_verify_superior_org`/`_guard_account_detail_v3`/`_e2e_superior_org_v4`。
 
-## 2. 通用坑
-- i18n：admin `common.json` LF（6语扁平点号键已下沉嵌套，新键一律嵌套）；web `locales/*.json` CRLF→按行插改勿整文件 Write；新文案 `t(key,{defaultValue})`；admin fallbackLng=zh-CN、web=en；web/zh-CN/common.json 有两个 `"account": {`。
-- CORS 仅 localhost:5173/5174；admin `API_URL` 已含 /api→页面路径禁再写 `/api/`；web+admin build 勿并行。
-- 🔴 antd 两字按钮自动插空格→Playwright 用 `/测\s*试/` 正则；运营端用户视角默认只读→点 `AccountPill .ap-mode` 切超管；检索手机号 13900009988（≠展示姓名，断言用 `EXPECT_NAME`）。
-- git 推送 `GIT_TERMINAL_PROMPT=0 git -c http.proxy=http://127.0.0.1:7890 -c credential.helper= push`；UI 脚本勿并行；多会话「修改不提交、跨轮累积」。
-- E2E：try/finally+SIGINT/SIGTERM+清理幂等；🔴 `process.exit()` 不执行 finally；每相位 `createBrowserContext()`（localhost cookie 不按端口隔离）；一律真实 `POST /api/auth/login` 禁 JWT 注入，token 键 `h5_admin_token/h5_admin_user`；改测试用户 DB 字段须 finally 还原；底部控件先 `scrollIntoView({block:'center'})`；Modal 截图前 sleep(400)。
-- 🔴 清理 WorkImageRef.assetId 对 Asset 是 Restrict→先删 ref 再删 asset；Vite 缓存异常删 `apps/web/node_modules/.vite/deps`；注册限流 5 次/分钟/IP；编号优先 cuid。
+## 2 通用坑
+- i18n：admin `common.json` LF 嵌套、web `locales/*.json` CRLF 按行改；新文案 `t(key,{defaultValue})`；键含冒号须 `nsSeparator:false`；admin fallback zh-CN、web en。
+- CORS 仅 localhost:5173/5174；admin `API_URL` 含 /api；web+admin build 勿并行、UI 脚本勿并行；admin build `node apps/admin/node_modules/vite/bin/vite.js build <绝对路径>`（dist 清空守卫需沙箱绕过）。
+- 🔴 antd 两字按钮插空格→`/保\s*存/`；运营端默认只读→点 `AccountPill .ap-mode`；Select 回填值在 `.ant-select-selection-item`，点 `.ant-select-selector`，rc-select 开下拉须派发 mousedown；Modal 截图前 sleep(400)；`Input allowClear` 图标是 input 兄弟节点、AutoComplete placeholder 在 `.ant-select-selection-placeholder`；🔴 React 受控 Input 中文清空不能用 clickCount:3+Backspace，须原生 setter+`input` 事件。
+- E2E：try/finally 幂等清理，🔴 `finally` 变量须在 try 外声明；禁 `process.exit()`；真实 `/api/auth/login`（`type:'phone'`、顶层 `accessToken`）；登录限流 20/min/IP，缓存 token+429 退避。git 推送 `GIT_TERMINAL_PROMPT=0 git -c http.proxy=http://127.0.0.1:7890 -c credential.helper= push`；多会话「修改不提交、跨轮累积」。
 
-## 3. 资格申请 / 主体资质
-- server `src/qualification/`：pipeline(transition 唯一入口)/settle(S1–S5)/timeout；禁直连 `update({status})`；幂等三层 L1 单一活跃/L2 P2002/L3 upsert+合同号重试。🔴 ensureCode(app,tx) 传 tx；transition 零命中 409；清理 Message 先删 MessageRead。
-- 真源 region.ts/join-actions.ts/role.ts/apply-content.ts；label 取 `split('（')[0]`；「申请内容」唯一出口 `qualification-ui/ApplyContentPanel.tsx`。🔴 撤回幂等键随重提轮次自增 `JOIN_WITHDRAW:${id}:c${n}`/`WITHDRAW:${id}:c${cycle}`；后置校验 `status!=='WITHDRAWN'` 抛 409。
-- 🔴 主体资质材料↔身份认证资料单一数据源（同一 User 表两视图，禁新表/副本）：9 字段 realName/gender/nation/idCard/idCardAddress/idCardExpire/idCardLongTerm/idCardFront/idCardBack；真源 `packages/qualification/src/identity-material.ts`；`buildIdentitySync()` 取 identity>legacy>User 现值+验真；材料列仅审计快照；材料变更撤销 identityMaterialVerified。
-  - 🔴 Web 回填唯一真源 `GET /api/user/dashboard` profile：禁读 useAuthStore.user/localStorage user_info；touchedRef 保护手填/清空；新建带 `state:{fresh:true}`。
-  - `PATCH /api/auth/me`(whitelist:false) 忽略未声明字段→DTO+service+client+authStore 同步声明；证件图四落点统一 `qualification-ui/CertPhotoBox.tsx`。🔴 `showMaterialPanel=!isJoin||layer==='PROVIDER'||layer==='AGENT'`；JOIN 提交契约不变。
-- 🔴 运营端「资格申请」以 Web 为唯一基准：`/user/apply`=PageHead(不传 chip)+新建业务申请+我的身份+我的申请；两端独立 `/user/apply-form`；三板块=业务申请表单/主体资质材料/申请说明；提交后 `navigate(...,{replace:true,state:{toast}})`→`[data-testid="apply-notice"]`。
-- 🔴 四落点：`/user/apply`、`/sp/qualification-apply`、`/user/apply-form`(编辑重提唯一入口 `?edit=&kind=&from=sp&userId=`)、`/sp/apply-form`(新建)。ADMIN 视察 objectScope 只在内存，跨路由必带 userId；`returnTo=from==='sp'?'/sp/qualification-apply':'/user/apply'`。JOIN→目标代理商，SETTLE→代理辖区(`regionDepth<3` 拦截)。🔴 运营端账号无法登录 web，禁「请在 web 端操作」占位；resubmit @Roles 含 ADMIN/SP。
-- 🔴 身份认证资料=共享标准模块（五视角唯一真源）：`identity-cert-rules.ts`+`useIdentityCertLinkage.ts`(320ms 两阶段)+`IdentityMaterialPanel.tsx`+`IdentityCertNotice.tsx`；宿主只做 `renderField(spec)`；顺序只改 `IDENTITY_CERT_FIELD_ORDER`（身份证号在出生日期前）；周岁按今年生日是否已过取整；<16→5年/16–25→10年/26–45→20年/≥46 清空日期+长期有效。🔴 材料校验撤销豁免 `policy/cert-validity-guard.ts`：证件号·影像变化⇒撤销；有效期=按证件号推导值⇒不撤销；手工改成别的日期⇒撤销。
+## 3 业务域索引
+- 资格：`src/qualification` pipeline(transition 唯一入口)，禁直连 `update({status})`；幂等 L1/L2/L3；主体资质↔身份认证同一 User 两视图，9 字段真源 `packages/qualification/src/identity-material.ts`，材料变更撤销 identityMaterialVerified；真源 region/join-actions/role/apply-content，label `split('（')[0]`；CONSOLE 隧道虚拟团队 `orgId='console'`。
+- 流转：flow-domain-sync 双写同事务+reconcile；flow-scope 资源级 404；mirrorOnly 零回写；分页 `size` 非 `take`；TEAM_JOIN 镜像单 owner=COUNTERPART、标题 JA-*。🔴 InspectSubjectGuard 类级 `/api/provider/*`：ADMIN+GET+合法 subject 改 `req.user.role` 留 `originalRole`；深链 `?org=`→`teamManage.tsx::flowSubjectOf()`。
+- 登录/账户：真源 `policy/member-state.constants.ts`，写只走 MemberStateService(CAS)；FeaturePolicyGuard method+path 首命中高危排前，新路由跑 `_policy_catalog_check.py`；注册 PRE_ACTIVE+guide=/user/account，转正共同5项+SP/AGENT 加 realName/contactAddress；web 唯一 `/user/account`；PATCH reason 必填、目标 ADMIN 403。AgentWallet/FEATURE_AGENT_SPLIT/FEATURE_AGENT_WITHDRAW 默认关。
+- 编辑/渲染：预览+导出同一 `packages/render/src/SchemaRenderer.tsx`；无填充唯一真值 `el.fill==='transparent'`；两端对齐 Konva justifySceneFunc、DOM 非末行 pre-wrap、kashida(U+0640)。
+- AI：`apps/admin/src/pages/ai-providers.tsx`+`apps/server/src/ai`；`/api/ai/*` 登录即可、`/api/admin/ai-*` ADMIN；空正文 `AI_UPSTREAM_THINKING_ONLY`、`finish_reason=length`，fetch 60s；`ai-config-sync.ts` 广播 `h5_ai_config_version`+1.5s reload；AutoComplete 手打未选不写回 Form；web LongTextInput/admin LongTextArea 无条件接入禁原生 textarea。
+- 画像字典：真源 ProfileTag+Version，code 不可变、改名=新建+停用+映射、口径变更 version+1+快照、启停不升版、6语 labels 必填；端点 `api/console/profile-tags*`，前端 `pages/profileTagDict.tsx`。
 
-## 4. 流转中心
-- flow-domain-sync 双写同事务+reconcile()+resyncDomain()；flow-scope.ts 资源级作用域+404 不可见；mirrorOnly 单向投影零回写；E2E 清理必删镜像单。
-- 🔴 分页参数 `size` 不是 `take`；标题唯一出口 `titleLabel()`；提现文案唯一出口 `withdrawal-notice.ts`；TEAM_JOIN 镜像单 owner=COUNTERPART、标题 JA-*。
-- 🔴 handled 谓词（flow-scope.ts `viewPredicate`）唯一真源：ADMIN/AGENT=「handlerId=我」∪「辖内/全域 未分配+非终态」；USER/SP=「handlerId=我」∪「COUNTERPART+handlerId=null+PENDING 镜像单」。详情跳转带 `from/ticket/code/bizId` 按席位分流。
-- 🔴 双编号体系：`FL-YYMMDD-BASE32(6)`(`flow/flow-code.ts`，FlowTicket.code 唯一键，P2002 重试 5 次) 与 `JA-YYYYMMDD-<业务单id末4位大写>`(`qualification/join-app-code.ts::joinAppCode`，派生展示号、DB 无 code 列、不参与幂等) 分属流程工单/业务申请两域，1:1 单向镜像永不相等。mirror 写 `titleParams.code`+`titleKey=flow.mirror.title.teamJoin`；前端唯一出口 `flow-ui/labels.ts::titleLabel()` 二段式，缺键回落 title。
-- 🔴 视察身份覆写≠权限降级：`InspectSubjectGuard` 类级注册 `/api/provider/*`，ADMIN+只读GET+合法 subject 改写 `req.user.role` 为被视察对象，**必保留 `originalRole:u.role`**；`OrgAccessGuard` 见 `originalRole==='ADMIN'||role==='ADMIN'` 放行所有层。深链 `?org=<COUNTERPART.userId>`→`teamManage.tsx::flowSubjectOf()` 覆盖 subject；`withSubject` 遇 URL 含 `subject=` 短路。验收 `_verify_admin_agent_ticket_perm.mjs` 37/37。
+## 4 身份/权限模型
+- 文档 `docs/入团用户身份改造-标准化开发文档.md` v2.4.0、`docs/运营端权限分配模块-改造优化方案.md` v1.2。
+- 🔴 身份四轴 User.role/OrgStaff(ACTIVE/PENDING/DISABLED/EXITED)/岗位授权/ActiveContext；入团不改 User.role，成员永不推导 ADMIN。
+- 🔴 grantState 推导不落列：GRANTED=ACTIVE∧岗位在池∧funcPerms 非空；UNSET=ACTIVE 但岗位/权限空；REVOKED=清权限+`STAFF_GRANT_REVOKED`；真源 `packages/core/src/member-landing.ts`。
+- 成员判定 `common/identity/membership.ts`+jwt activeContext+`/auth/access`；OrgAccessGuard ACTIVE∩层匹配∩GRANTED∩requirePerm；RolesGuard 仅成员层↔所有者角色，CONSOLE 成员 ADMIN-only 恒 403；member-scope self/service 查空 fail-closed、`@AllowSelfWrite()` 豁免、provider subjectId 返 NO_SCOPE_SENTINEL。
+- 授权写 staff.service 委托 authorization command；acceptJoin 建 ACTIVE+funcPerms=[]；端点 `{admin|agent|provider}/team/:id/grant|revoke` requirePerm team:manage。
+- 前端 `packages/member-workspace` 三层共用；PENDING/UNSET/REVOKED→`/member/waiting`；🔴 菜单真源 `MEMBER_MENU_PERMS`+`memberMenuPerm()` fail-closed；`IDENTITY_REFRESH_EVENT` 刷新。契约 `packages/core/src/authorization-model.ts`，alias 真源 `staff-roles.ts`，三端 options `GET {admin|agent|provider}/authorization/options`。`/admin/audit-logs` 返回数组、`/admin/team` 只含 CONSOLE；18963818841=客服/工单(all 无 qualification:manage)。
 
-## 5. 登录 / 会员状态机 / 账户详情
-- 登录显式 type(phone|email|userId|username)；请求 account、响应 accessToken；401 ACCOUNT_OR_PASSWORD_INVALID/ACCOUNT_DISABLED 是业务失败，🔴 不进「401→刷新→重试」；恢复 POST api/admin/zombie-users/:id/activate。
-- 真源 `policy/member-state.constants.ts`：MEMBER_STATE+FEATURE_CATALOG；写入只走 MemberStateService(CAS)；APP_GUARD FeaturePolicyGuard 按 method+path 首个命中，highRisk 排前；新增路由复跑 `_policy_catalog_check.py`。
-- 注册三角色一律 PRE_ACTIVE+guide=/user/account；转正必填共同5项+SP/AGENT 追加 realName/contactAddress；身份材料非前置；OCR 仅证件校验，默认 DevOcrProvider(simulated=true)；🔴 生产缺 AK/SK 且未配真实 provider⇒启动抛错。
-- web 唯一落点 /user/account；PolicyDeniedNotice 全站唯一 403 出口；admin dataProvider.parse 派发 `app:policy-denied`。🔴 字段真源 `apps/web/src/user/profileFields.tsx`（性别 M/F/U、删除须显式写空串）。
-- 🔴 运营端四角色账户详情唯一实现 `ProfilePage.tsx CommonSections`；空值→待完善；SectionProps 新增字段须同步 RoleSections 解构+p 对象+各 Sections `{...p}`；`canEdit=isOwnView||isSuperAdmin`；PATCH /api/admin/users/:id/profile reason 必填，目标 ADMIN 403；头像裁切 canvas 256×256 PNG 确认即落库。
-- AgentWallet/AgentWalletLog/TemplateOrder.agentId|agentIncome；Withdrawal 泛化 ownerType+agentId；🔴 FEATURE_AGENT_SPLIT/FEATURE_AGENT_WITHDRAW 默认关。
+## 5 组织治理/数据范围
+- 文档 `docs/组织与权限治理改造方案.md` v1.2；三表 OrgPost/StaffRoleTemplate/OrgDept + OrgStaff.deptId|templateIds；seed=core STAFF_ROLE_TEMPLATES+TEAM_SVC_META；迁移 `20261120000000_org_governance`。
+- 🔴 分层：岗位字典平台级（ADMIN 写、下层只读）；角色模板/部门/成员台账组织级（orgId 隔离+team:manage+ACTIVE∩GRANTED）；操作日志组织级只读。总台跨组织、下层仅本 orgId。
+- 端点 `apps/server/src/authorization/org-governance.service.ts|+controller.ts`(`api/org-governance`)；🔴 `assertOrgManager`(写)/`scopeReadOrg`(读) 双门禁，orgType/orgId 不信任前端、update/delete 以库中记录复核。前端 `pages/orgGovernance.tsx` 三页参数化 GovernanceScope；治理菜单不进 MEMBER_MENU_PERMS；权限文案真源 `i18n/permLabel.ts`。
+- dept/deptAndBelow：仅两档、不改 fail-closed、无迁移；`member-scope.ts` `deptWhere/deptAncestorIds`（ancestors.split(',').includes 精确）；🔴 `provider-console.subjectId()`/`agent-console.resolveAgentScope()` 查空闸门；E2E `_e2e_data_scope_dept.mjs` 19/19。
 
-## 6. 编辑器渲染 / 填充 / 对齐
-- 预览+导出同一渲染器 `packages/render/src/SchemaRenderer.tsx`（Puppeteer 截同一页）。
-- 🔴 「无填充」唯一真值 `el.fill==='transparent'`；三端同源 `core/src/fill.ts` 顶部短路；从 transparent 切 gradient/pattern/blend 须播种基底色。
-- 🔴 文本两端对齐：Konva justifySceneFunc；DOM 拉伸行 `whiteSpace:'pre-wrap'` 且仅非末行；阿语/维语插 kashida(U+0640)→`whiteSpace:'pre'`+起边对齐。
+## 6 权限树/岗位/员工/部门
+- `docs/权限配置树形化改造方案.md` v1.2：真源 `config/menuPermDeclarations.ts`（`_ia_menu_perm_map.py` 生成，现 **119 菜单/3 视角**）；组件 `components/perm/MenuPermTree.tsx`+`menuPermTreeLogic.ts`。🔴 新增/改菜单必须补 `MENU_MAP` 并重生成（否则 `--check` 与 `_verify_menu_sync_drill.mjs` 失败）；虚拟组只收池内未挂菜单权限，wallet:own/withdraw 不进树；树滚动错乱根因=叶子 key 重复+`<Tree height>` 复用错位→`buildPermTree` 加 `mounted` Set 去重。默认菜单视图。
+- §12 `agent:review|qualification|upgrade` 仅 CONSOLE 池；`agent.controller.ts` 5 端点改 `@OrgAccess('CONSOLE',{requirePerm,requireScope:'all'})`；改 core/server 后必重建 dist。
+- 岗位 v1.6：🔴 列表删排序列、表单删编码/排序；编码后端隐式生成 `${层代号}::${名}`（PROVIDER→SP），submit 剥离 code/sort；内置岗位不可 API 删，清理走 DB 直连；顶部三 Radio.Button 默认 CONSOLE，下层锁定。`assertPostLayerManager`：ADMIN 任意/拥有者精确/成员 层匹配∩GRANTED∩team:manage。E2E 251 断言全绿。
+- 员工 v3：权限单一真源=角色管理，表单只留「承担角色」多选+授权滑块；派生 `deriveFromTemplates()`；PATCH 不回写授权字段。🔴 `OrgStaff.templateIds String[]`（迁移 `20261122000000_staff_multi_templates`）。
+- 部门 v2.9 最终口径（演进细节见 `2026-11-25.md`/`2026-11-26.md`）：`orgGovernance.tsx`+`components/dept/CollapsibleDeptTree.tsx`，虚拟根 `DEPT_ROOT.id='__platform_root__'` 不落库、parentId=null 直属根，防环+级联 ancestors；🔴 禁 antd Table 原生树→自管控 `flattenDeptTree(expandedKeys)`+`DeptNameCell`，扁平化剥离 children、leaf 显式 isLeaf、默认展开合并 key。顶部双选「管理总台/全平台」，列头开关 `deptNameColumn`+`expandKeysForTree`+`manualKeys`；全平台树 `GET /api/org-governance/platform-tree`（ADMIN-only 4 SQL 并行 + in-flight 去重）固定层级：庆柬云→省全名→州/地区（地级市直接三级）→城市·代理商→辖区·服务商，未绑定进「其他」，agentId 优先→最长 regionPath→claimed 去重，折叠态只显二级。
+- 🔴 表单上级树三视角统一三层：庆柬云(disabled 默认)→组织昵称(虚拟 `__org_node__`，总台「庆柬云」/代理商昵称/服务商**自己昵称**，选中折算 null)→真实部门；后端 `depts/org-context` 返回 `orgName`（JWT scope 收窄）。列表树下层二级也用 `formOrgName`（非 `agentName`），虚拟标记 `virtualOrg`。超管视察下层 `useOrgScope` 必须取 `objectScope.id`（落到 ADMIN 自身 `dev_admin_001` 会导致昵称/部门错），`OrgDeptsPage` effect 同步 `scope.orgId`。🔴 antd TreeSelect value 不在 treeData 时直接回显原始 id，异步默认值必须数据源就绪后同步或保留兜底 label；编辑 excludeId 防环。
+- 验证脚本 `_verify_dept_management.mjs`/`_e2e_dept_tree_v2_1.mjs`/`_e2e_dept_provider_v2_6.mjs`/`_e2e_dept_parent_tree_v2_8.mjs`/`_e2e_dept_nick_v2_9.mjs`。未 commit。
 
-## 7. AI 接入 / 长文本（@h5design/long-text）
-- 「AI接入」页 `apps/admin/src/pages/ai-providers.tsx`；后端 `apps/server/src/ai/`。`/api/ai/*` 仅需登录，`/api/admin/ai-*` 全 @Roles('ADMIN')。
-- 🔴 思考型模型：content 可空、输出在 `reasoning_content|reasoning|thinking`；`finish_reason=length` 即预算被思考吃尽；连接测试预算≥256、HTTP 200+结构合法即通；润色正文为空报 `AI_UPSTREAM_THINKING_ONLY`，禁把 reasoning 当结果；fetch 超时 60s。
-- 🔴 AutoComplete 不把手打未选中文本写回 Form→onSearch+onSelect 双通道 setFieldValue；有值点开被过滤成 1 项→`input===当前值` 视为未搜索展示全量。
-- 「获取模型」`FetchModelsDto`：POST /admin/ai-providers/models + GET /:id/models，解析 data[].id/models[].name，ollama 回退 /api/tags。图标真源 `AiPolishButton.tsx`：idle=pencil-sparkles、polished=undo-2（lucide 线性），loading=SMIL。
-- 🔴 撤回态唯一真源 `useAiPolish.ts`：`markManualEdit()` 由宿主用户侧 onChange 调用（web LongTextInput/admin LongTextArea 各 1 处），人工输入立即 polished|error→idle；AI onApply 绝不触发；editSeqRef 作废在途；awaitingEchoRef+appliedRef 兜底程序化改写。
-- 🔴 无条件接入：web 11 个 LongTextInput+admin 32 个 LongTextArea 覆盖四视角；全端禁 `aiEnabled={false}`/原生 textarea/Input.TextArea（LongTextArea.tsx 封装例外）；只读框按钮 disabled；域外排除 packages/editor 与 packages/render 内 textarea。
-  - 🔴 `LongTextInput` 契约坑：`<textarea {...textareaProps} placeholder={placeholder}>`——顶层 `placeholder` 在展开之后**覆盖** textareaProps.placeholder；`data-testid` 走 textareaProps（需 `as TextareaHTMLAttributes` 断言），placeholder 必走顶层 prop。
-  - 🔴 个人简介真源：web `user/Account.tsx` 编辑态 LongTextInput（`data-testid=account-bio`、500字）、admin `account/ProfilePage.tsx::EditableField` 的 `fieldKey==='bio'` 分支 LongTextArea；查看态/提交链路不变。资质说明（SP 资质管理/AGENT 主体资质）预置 500 字，非 15-50。验收 `_verify_long_text_ui_gaps_20261117.mjs` 15/15。
-- 🔴 **启用开关语义（复用 isDefault，不新增字段）**：`getConfig().globalEnabled=存在 isDefault=true 记录`（🔴 非 provider 总数），全关⇒false；有启用项⇒true+defaultVendor。互斥由后端 `updateProvider` 事务保证（isDefault=true 时 `updateMany(NOT id)` 置 false），允许全关；用户确认**保留互斥**（AskUserQuestion）。列表末端 `<Switch checked=isDefault data-testid=provider-enable-${id}>`→`handleToggleEnable`(PATCH→broadcast+loadAll[含 ctx.refresh]→润色按钮显隐)。🔴 **不置顶**：`listProviders()` 仅按 createdAt asc 排序，启用不改变位置；提示文案 enableOn 仅「已启用该接入」（禁「其余接入已自动停用」）。
-  - 🔴 **跨页面按钮同步**：`AiPolishProvider` 的 globalEnabled 是 mount 快照，其它已打开页面不感知变更 → 新增 `packages/long-text/src/ai-config-sync.ts`（`broadcastAiConfigChange()` 写 localStorage 戳 `h5_ai_config_version`），Provider 监听 `storage`/`visibilitychange`/`focus` 自动 reload；admin 三个变更 handler(增/删/启停)成功后调广播。同源隔离(web/admin 各自独立)。🔴 storage 事件只在同一 browser context 的多 tab 间传播，E2E 跨页面测试必须用同 context 两 page。
-  - 🔴 E2E 建 isDefault=true provider 顶掉用户 Ollama；`_verify_long_text_ui_gaps_20261117.mjs`/`_verify_long_text_adopt_revert_e2e.mjs`/`_verify_ai_enable_switch_e2e.mjs`/`_verify_ai_polish_e2e.mjs` 已内建 cleanup 恢复基线默认项（含 polish，防连锁全关），仅 `_verify_ai_ollama_e2e.mjs` 仍须人工复核；跑完查 `GET /api/ai/config` 确认 globalEnabled=true。验收 `_verify_ai_enable_switch_e2e.mjs` 13/13、`_verify_ai_enable_sync_20261117.mjs` 7/7。
-- 🔴 润色输出纯净契约：回填=改写后正文本身，禁标题/解释/前后缀/格式标记，不新增删减推断原文。两层防线：① `ai.service.ts buildSystemPrompt` 末尾【输出规则｜最高优先级】6 条（在 persona/constraints 之后，保留 E2E 断言子串）；② `ai/polish-output.util.ts cleanPolishedText()` 回填前确定性剥离（整行判定+原行输出）。净化空抛 `AI_UPSTREAM_EMPTY_AFTER_CLEAN`；user message 仍为原文（不加定界符）。文档 `docs/…开发规范.md` §4.4。
-- 验收脚本 `_verify_ai_polish_e2e.mjs`(46)/`_verify_long_text_static.mjs`/`_verify_polish_output_clean.mjs`(47 例读 dist，须先 nest build)/`_verify_long_text_adopt_revert_e2e.mjs`(59)。
+## 7 角色管理 v2.x（2026-11-24）
+- 三视角共用 `RoleTemplatesPage`（`orgGovernance.tsx`，`/admin|agent|sp/role-templates`）；列表首列序号无岗位列、默认+状态 Switch；权限范围单一真源 `scopeSelectOptions(org)`（all/custom，custom 不进 core 白名单，batchGrant 收窄 self）；顶部三 Radio.Button 默认 CONSOLE+状态检索。
+- v2.3~v2.5：🔴 编辑态组织层可改并带 `editing.orgId`，服务端源/目标层双重 `assertOrgManager`；「数据权限域」弹窗角色名/层 disabled；三层均可存 all，授予成员统一走 core `templateScopeToMemberScope()`（all→CONSOLE all/AGENT agent/PROVIDER provider，custom→self）。脚本 `_guard/_verify/_e2e_role_management_v2.mjs` 56/24/54 全绿；截图 `shots/_e2e_role_v2_*`。
 
-## 8. 用户画像字典（P0 已上线，板块后置）
-- 真源 `ProfileTag`+`ProfileTagVersion`：code 稳定不可变、改名=新建+停用+映射、无原地改名/DELETE；口径变更 update 同事务 version+1+快照（客户端 version 忽略）；启停 setStatus 不升版；6语 labels 必填、L2 definition 必含「｜」三要素；停用不删除。
-- 端点 `api/console/profile-tags*`：写全 @Roles('ADMIN')；GET /active 任意登录只读仅返 ACTIVE；前端 `pages/profileTagDict.tsx`+`/admin/profile-tags`+白名单；种子脚本 `_seed_profile_tag_dict.mjs`。验收 `_verify_profile_tag_dict_{static,e2e,ui}.mjs`。
-
-## 9. 验证 / 其他
-- 脚本在 `scripts/`；通过数与两端 `tsc --noEmit` 记当日 `.workbuddy/memory/YYYY-MM-DD.md`；已知差异：web USER「贡献等级」admin 未接。
-- 其他活跃模块：CircleShare、SP 批量生成、invitation-mapping、图库分享、动画/背景音乐导出混音、菜单 IA、高考志愿/CRMEB/个人网页/小程序改造。
+## 8 平台字典管理（2026-11-26）
+- `PlatformDict` 模型+迁移 `20261127000000_platform_dict`；端点 `api/console/platform-dicts`（GET/POST + PATCH/DELETE :id，ADMIN-only；GET 支持 category/keyword/status）；四类 DEPT_NAME / ROLE_NAME / POST_NAME / KEY_VALUE；命名复用应用规范：POST_NAME=`{层代号}::{名}`（PROVIDER→SP，取首个适用层）、其余含 KEY_VALUE 留空=name（🔴 旧「键必填」已废）；code/category 创建后不可变，所有写操作写 AuditLog。本表是**名称标准库**，不直接改写 OrgDept/StaffRoleTemplate/OrgPost。
+- 🔴 适用层多选逗号串：前端 Checkbox.Group，`normalizeOrgType`（空/全选→null 通用，部分按 `CONSOLE/AGENT/PROVIDER` 定序）；全选后岗位编码前缀为 CONSOLE。`sortOrder` 已从 DTO/service/view 移除（DB 列保留 default 0 免迁移）。
+- 前端 `pages/platformDict.tsx` 同入口四 Tab（加 `destroyInactiveTabPane` 防隐藏 DOM 残留）；UI 重构：Tab 等宽+朱砂描边活动态、稳定标识只留动态 placeholder 不回填、状态 Switch、备注 `LongTextArea`+AI、去掉排序；菜单 `admin/platform-dicts`（平台设置组 BookOutlined）、路由 `/admin/platform-dicts`、accessControl ADMIN-only。
+- 🔴 NestJS 类级重复 `@UseGuards` 会覆盖 → RolesGuard 先跑、req.user 空 → 403「需要登录后访问」；须合并为 `@UseGuards(AuthGuard('jwt'), RolesGuard)`。🔴 antd 5.21 `Tabs.indicator` 无 color 字段，描边继承 colorPrimary。验证 `_e2e_platform_dict.mjs` 24/24、后端 9/9、归一化 4/4。未 commit。

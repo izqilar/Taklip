@@ -14,3 +14,21 @@ body,
 [dir='rtl'] {
   direction: rtl;
 }
+
+/* 尊重系统「减少动态」偏好：保留颜色/透明度等状态反馈，仅把关键帧瞬时化、
+   过渡缩短为可感知但不拖沓的 80ms。不全局归零 transform —— 轮播换帧与
+   -translate-x/y-1/2 居中属功能性定位，归零会破坏层级。装饰性 hover 位移
+   在组件层用 Tailwind motion-reduce: 变体单独取消。 */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 80ms !important;
+  }
+}

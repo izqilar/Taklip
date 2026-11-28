@@ -11,9 +11,17 @@ import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, LoginIdenti
 import type { JwtUser } from '../common/types/jwt-user';
 import { JWT_REFRESH_SECRET } from './jwt-secrets';
 import { homeForRole } from '../common/identity/role-home';
+import {
+  buildActiveContext,
+  deriveGrantState,
+  resolveMembershipAny,
+  withRevokedState,
+} from '../common/identity/membership';
 import { MemberStateService } from '../policy/member-state.service';
 import { COMPLETE_PROFILE_PATH, MEMBER_STATE } from '../policy/member-state.constants';
 import { isDerivedCertValidityWrite } from '../policy/cert-validity-guard';
+import { expandPermAliases } from '@h5design/core';
+import { resolveSuperiorInfo } from '../common/identity/superior-org';
 
 /** 密码重置令牌有效期（分钟），文档 §3.2 / §5.5 */
 const RESET_TOKEN_TTL_MIN = 30;
@@ -166,6 +174,46 @@ export class AuthService {
 
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return this.generateTokens(user.id, user.phone ?? '');
+  }
+
+  /**
+   * 小程序登录：wx.login 的 code → openid → 平台 User（复用微信扫码的静默注册）→ 平台 JWT。
+   * 开发文档 §8 拍板：小程序用户等同平台用户，openid 直连平台 User。
+   * 与 `api/mp/login`（宾客邀请码会话，只发 mp token）是两套体系，勿混用。
+   */
+  async mpLogin(code: string) {
+    const code2 = (code ?? '').trim();
+    if (!code2) {
+      throw new BadRequestException({ code: 'INVALID_PARAMS', message: '缺少登录凭证 code' });
+    }
+    const openid = await this.mpCode2Session(code2);
+    if (!openid) {
+      throw new BadRequestException({ code: 'WX_CODE2SESSION_FAILED', message: '微信登录凭证校验失败' });
+    }
+    const user = await this.findOrCreateByOpenid('wxOpenid', openid);
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    return this.generateTokens(user.id, user.phone ?? '');
+  }
+
+  /** 小程序 code2session：与 wechat-mp 同口径；未配置凭证走开发 mock。 */
+  private async mpCode2Session(code: string): Promise<string> {
+    const appid = process.env.WX_MP_APPID;
+    const secret = process.env.WX_MP_SECRET;
+    if (appid && secret) {
+      const url =
+        `https://api.weixin.qq.com/sns/jscode2session?appid=${encodeURIComponent(appid)}` +
+        `&secret=${encodeURIComponent(secret)}&js_code=${encodeURIComponent(code)}&grant_type=authorization_code`;
+      const res = await fetch(url);
+      const j = (await res.json()) as { errcode?: number; errmsg?: string; openid?: string };
+      if (j.errcode) {
+        throw new BadRequestException({
+          code: 'WX_CODE2SESSION_FAILED',
+          message: `微信登录凭证校验失败：${j.errmsg ?? j.errcode}`,
+        });
+      }
+      return j.openid ?? '';
+    }
+    return 'oMP_' + createHash('sha1').update(code).digest('hex').slice(0, 20);
   }
 
   /**
@@ -524,8 +572,12 @@ export class AuthService {
   /**
    * 角色管理管线（P1）：当前操作者的权限摘要，供 Refine accessControlProvider 使用。
    * scope 表示数据作用域：ALL(管理员全量) / REGION(代理商辖区) / SELF(仅自己)。
+   *
+   * 🔴 入团用户身份改造 v2.1.0（M-03 / M-08）：本端点是**权限摘要唯一真源**，
+   * 一并下发逻辑授权态 `grantState`、唯一成员关系 `membership` 与 `activeContext`。
+   * 不新建平行摘要端点（R-09 真源复用）。
    */
-  getAccess(user: JwtUser) {
+  async getAccess(user: JwtUser) {
     const scope = user.role === 'ADMIN' ? 'ALL' : user.role === 'AGENT' ? 'REGION' : 'SELF';
     const baseline: string[] =
       user.role === 'ADMIN'
@@ -538,7 +590,20 @@ export class AuthService {
     // P1（guard 消费权限）：员工（USER 身份 + 有效成员关系）的岗位权限合并进可用权限集。
     // legacy 角色持有者也保留其基线；员工叠加其所在组织授予的 funcPerms。
     const staffPerms = (user.staff ?? []).flatMap((s) => s.funcPerms ?? []);
-    const permissions = Array.from(new Set([...baseline, ...staffPerms]));
+    // M-22 / B-04：baseline 与岗位池权限键双向补齐别名，前端菜单与后端 requirePerm
+    // 无论取哪套命名都能命中（双写一个版本周期，不做单边重命名）。
+    const permissions = expandPermAliases(Array.from(new Set([...baseline, ...staffPerms])));
+
+    // —— 授权态与活动上下文（文档 §3.2 两轴组合矩阵）——
+    const active = (user.staff ?? [])[0] ?? null;
+    const baseGrant = deriveGrantState(active);
+    const grantState = await withRevokedState(this.prisma, baseGrant, active?.sid);
+    const activeContext = buildActiveContext(user, active, grantState);
+    // ACTIVE 成员不存在时，登录侧仍需知晓「在途加入（PENDING）」这一事实（M-10 / R-04）：
+    // PENDING 可认证但必须落等待授权页，不能误判为纯 USER 而无提示。
+    const membershipRow =
+      active ?? (user.role === 'USER' ? await resolveMembershipAny(this.prisma, user.id, true) : null);
+
     return {
       id: user.id,
       role: user.role,
@@ -562,6 +627,23 @@ export class AuthService {
         // 必带 funcPerms：前端据此判定员工能否执行 team:manage 等写操作（与后端 OrgAccessGuard 同源）
         funcPerms: s.funcPerms ?? [],
       })),
+      // —— 入团用户身份改造 v2.1.0：逻辑授权态 + 唯一成员关系 + 活动上下文 ——
+      grantState,
+      membership: membershipRow
+        ? {
+            sid: membershipRow.sid,
+            orgType: membershipRow.orgType,
+            orgId: membershipRow.orgId,
+            staffRole: membershipRow.staffRole,
+            funcPerms: membershipRow.funcPerms ?? [],
+            dataScope: membershipRow.dataScope,
+            accountStatus: membershipRow.accountStatus,
+            grantState: membershipRow.sid === active?.sid
+              ? grantState
+              : deriveGrantState(membershipRow),
+          }
+        : null,
+      activeContext,
     };
   }
 
@@ -650,7 +732,7 @@ export class AuthService {
     let roleExtra: Record<string, unknown> = {};
 
     if (user.role === 'ADMIN') {
-      const access = this.getAccess(user as any);
+      const access = await this.getAccess(user as any);
       const permLabelMap: Record<string, string> = {
         'user:read': '用户查询', 'user:update': '用户编辑', 'user:role': '角色管理',
         'provider:review': '入驻审核', 'agent:manage': '区域管理', 'region:read': '区域查询',
@@ -704,6 +786,19 @@ export class AuthService {
         vipTier: vipTierName(user.vipLevel ?? 0),
         activeOrders,
       };
+    }
+
+    // 🔴 账户详情「归属与作用域」派生字段（2026-11-26）：完整区域路径 + 按 region 匹配的主管部门。
+    // 与角色专属指标并行计算失败不应让整个档案加载 500，故单独 try/catch 降级为空。
+    try {
+      const superior = await resolveSuperiorInfo(
+        this.prisma,
+        { role: user.role, regionPath: user.regionPath },
+        (rp) => this.qualificationPipeline.resolveAgentId(rp),
+      );
+      roleExtra = { ...roleExtra, ...superior };
+    } catch (e) {
+      // 归属解析为非关键路径，降级为 null 由前端显示「—」，不影响档案主体。
     }
 
     return roleExtra;
@@ -879,11 +974,33 @@ export class AuthService {
     const user = await this.validateUser(userId);
     // P1（员工登录落点）：USER + 有效成员关系 → 进入对应层运营端；否则按角色落点
     const home = homeForRole(user?.role, staff);
+
+    // 🔴 入团用户身份改造 v2.1.0（M-08）：登录响应同时下发逻辑授权态与唯一成员关系，
+    // 供运营端 authProvider 判定落点（GRANTED→成员工作台 / 其他→等待授权页，R-04）。
+    // 含 PENDING：在途加入的账号也要能通过认证并看到「待接收」提示（M-10）。
+    const memberRow = user?.role === 'USER'
+      ? await resolveMembershipAny(this.prisma, userId, true)
+      : null;
+    const grantState = await withRevokedState(this.prisma, deriveGrantState(memberRow), memberRow?.sid);
+    const activeContext = buildActiveContext({ role: user?.role ?? 'USER' }, memberRow, grantState);
+    const membership = memberRow
+      ? {
+          sid: memberRow.sid,
+          orgType: memberRow.orgType,
+          orgId: memberRow.orgId,
+          staffRole: memberRow.staffRole,
+          funcPerms: memberRow.funcPerms ?? [],
+          dataScope: memberRow.dataScope,
+          accountStatus: memberRow.accountStatus,
+          grantState,
+        }
+      : null;
+
     return {
       accessToken,
       refreshToken,
       expiresIn: 7200,
-      user: { ...user, staff },
+      user: { ...user, staff, membership, grantState, activeContext },
       // 登录后应落地的工作台（统一登录入口按此分流；未知角色兜底为终端用户）
       home,
     };

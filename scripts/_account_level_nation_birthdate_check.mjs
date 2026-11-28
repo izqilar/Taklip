@@ -106,53 +106,44 @@ async function setByTestId(page, testId, value) {
     return true;
   }, { testId, value });
 }
-/** 读取基础数据面板某字段单元格：返回 {tier, starCount, text} */
-async function readBasisCell(page, label) {
-  return page.evaluate((label) => {
-    const root = document.querySelector('[data-testid="panel-basis"]');
-    if (!root) return null;
-    const cells = Array.from(root.children);
-    const cell = cells.find((c) => (c.querySelector('span')?.textContent || '').trim() === label);
-    if (!cell) return null;
-    const txt = cell.textContent || '';
+/**
+ * 2026-11-26 新布局：用户等级 / 认证状态已集成到账号板块（Hero）。
+ * 等级读 hero-vip-level（含 status badge + 星标），认证态读 hero-member-state。
+ * 返回 {tier, starCount, text}。
+ */
+async function readHeroVip(page) {
+  return page.evaluate(() => {
+    const el = document.querySelector('[data-testid="hero-vip-level"]');
+    if (!el) return null;
+    const txt = el.textContent || '';
     const tier = ['普通用户', '银卡会员', '金卡会员', '黑金会员'].find((t) => txt.includes(t));
-    const starEl = cell.querySelector('[aria-label$="星"]');
+    const starEl = el.querySelector('[aria-label$="星"]');
     const starCount = starEl ? parseInt(starEl.getAttribute('aria-label') || '0', 10) : 0;
     return { tier, starCount, text: txt.trim() };
-  }, label);
+  });
 }
 async function readCertStatus(page) {
-  const c = await readBasisCell(page, '认证状态');
-  const txt = c?.text || '';
-  // 单元格文本为「认证状态」标签 + 值拼接（如「认证状态预备会员」），剥离标签仅留状态值
-  return txt.startsWith('认证状态') ? txt.slice('认证状态'.length) : txt;
+  return page.evaluate(() => (document.querySelector('[data-testid="hero-member-state"]')?.textContent || '').trim());
 }
-/** 等待基础数据面板「用户等级」星标数 == 期望值（绕开首屏异步拉取竞态） */
+/** 等待 Hero「用户等级」星标数 == 期望值（绕开首屏异步拉取竞态） */
 async function waitForTierStars(page, expStars, timeout = 9000) {
   try {
     await page.waitForFunction((exp) => {
-      const root = document.querySelector('[data-testid="panel-basis"]');
-      if (!root) return false;
-      const cells = Array.from(root.children);
-      const cell = cells.find((c) => (c.querySelector('span')?.textContent || '').trim() === '用户等级');
-      if (!cell) return false;
-      const starEl = cell.querySelector('[aria-label$="星"]');
-      const stars = starEl ? parseInt(starEl.getAttribute('aria-label') || '0', 10) : -1;
+      const el = document.querySelector('[data-testid="hero-vip-level"]');
+      if (!el) return false;
+      const starEl = el.querySelector('[aria-label$="星"]');
+      const stars = starEl ? parseInt(starEl.getAttribute('aria-label') || '0', 10) : 0;
       return stars === exp;
     }, { timeout }, expStars);
     return true;
   } catch { return false; }
 }
-/** 等待基础数据面板「认证状态」文案包含期望值（绕开 member-state 异步竞态） */
+/** 等待 Hero「认证状态」文案包含期望值（绕开 member-state 异步竞态） */
 async function waitForCertStatus(page, expected, timeout = 9000) {
   try {
     await page.waitForFunction((exp) => {
-      const root = document.querySelector('[data-testid="panel-basis"]');
-      if (!root) return false;
-      const cells = Array.from(root.children);
-      const cell = cells.find((c) => (c.querySelector('span')?.textContent || '').trim() === '认证状态');
-      if (!cell) return false;
-      return (cell.textContent || '').includes(exp);
+      const el = document.querySelector('[data-testid="hero-member-state"]');
+      return !!el && (el.textContent || '').includes(exp);
     }, { timeout }, expected);
     return true;
   } catch { return false; }
@@ -221,10 +212,10 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForSelector(page, '[data-testid="panel-basis"]', 20000);
     const okStars = await waitForTierStars(page, t.stars);
-    const c = await readBasisCell(page, '用户等级');
+    const c = await readHeroVip(page);
     check(`vipLevel=${t.v} → 等级标签「${t.key}」且 ${t.stars} 星`,
       okStars && !!c && c.tier === t.key && c.starCount === t.stars,
-      c ? `tier=${c.tier} stars=${c.starCount}` : 'cell not found');
+      c ? `tier=${c.tier} stars=${c.starCount}` : 'hero-vip-level not found');
   }
   await prisma.user.update({ where: { id: user.id }, data: { vipLevel: orig.vipLevel } });
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -254,7 +245,8 @@ async function main() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForSelector(page, '[data-testid="panel-basis"]', 20000);
   await sleep(300);
-  await page.click('[data-testid="account-edit"]');
+  // 2026-11-26：身份认证字段归「身份认证资料」板块，需点该板块的独立编辑入口
+  await page.click('[data-testid="section-edit-identity"]');
   await waitForSelector(page, '[data-testid="nation-input"]', 15000);
   await page.click('[data-testid="nation-input"]');
   const dropOk = await waitForSelector(page, '[data-testid="nation-dropdown"]', 10000);
@@ -263,9 +255,10 @@ async function main() {
   check('下拉含 56 个民族选项', total === 56, `count=${total}`);
   const inBody = await page.evaluate(() => document.querySelector('[data-testid="nation-dropdown"]')?.parentElement === document.body);
   check('民族下拉 portal 到 body（不被 Panel 裁剪）', !!inBody);
-  // 过滤
-  await page.type('[data-testid="nation-input"]', '维');
-  await sleep(200);
+  // 过滤（🔴 用受控 setter 一次性设值：测试账号 nation 可能是上次落库的「维吾尔族」，
+  //   page.type 会追加成「维吾尔族维」导致过滤为空；受控 setter 直接把 value/kw 设为「维」）
+  await setByTestId(page, 'nation-input', '维');
+  await sleep(300);
   const filtered = await page.evaluate(() => {
     const opts = Array.from(document.querySelectorAll('[data-testid="nation-option"]'));
     return { count: opts.length, names: opts.map((o) => o.getAttribute('data-value')) };
@@ -332,7 +325,8 @@ async function main() {
   const bv = await page.evaluate(() => document.querySelector('[data-testid="birthdate-input"]')?.getAttribute('data-value') || '');
   check('保存前·民族已落入表单', nv === '维吾尔族', nv);
   check('保存前·出生日期已落入表单', bv === '1992-08-09', bv);
-  await page.click('[data-testid="account-save"]');
+  // 2026-11-26：身份板块编辑态下，保存按钮在板块右上角
+  await page.click('[data-testid="section-save-identity"]');
   // 轮询 DB 终态（落库为异步写 + 本地回显刷新，给足时间）
   let db = null;
   for (let i = 0; i < 12; i++) {

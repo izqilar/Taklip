@@ -13,6 +13,7 @@ import {
   type ResourceMeta,
 } from '../../config/resources';
 import { t } from '../../i18n/t';
+import { getAccessInfo, memberResourceVisible } from '../../providers/accessControlProvider';
 
 type MenuNode = (typeof resources)[number];
 
@@ -61,9 +62,23 @@ const isActivePath = (r: MenuNode, pathname: string) => {
  * 菜单项样式还原原型 .mi：hover 暖石底，选中朱砂软底 + 左侧 3px 竖条 + 朱砂字。
  */
 export const LayerSider = ({ onNavigate }: { onNavigate?: () => void }) => {
-  const { view } = useLayer();
+  const { view, isMember, activeContext } = useLayer();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // 🔴 成员菜单门控（文档 v2.1.0 M-16）：成员只看到本层且已授权的模块，
+  // 判定与 accessControlProvider.can() 共用同一张表（memberResourceVisible）。
+  const [memberPerms, setMemberPerms] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!isMember) return;
+    let alive = true;
+    void getAccessInfo().then((info) => {
+      if (alive) setMemberPerms(info?.permissions ?? []);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isMember, activeContext?.grantState]);
 
   // 侧栏角标（菜单名 + 真实待办数），按当前角色作用域统计，路由变化/轮询自动回落
   const badges = useBadges();
@@ -94,6 +109,10 @@ export const LayerSider = ({ onNavigate }: { onNavigate?: () => void }) => {
       if (m?.layer !== view || !r.list) return false;
       // 回收站菜单按 user:delete 权限门控，无权限的管理员（含普通管理员）不显示
       if (r.name === 'admin/zombie-users' && !zombieCan?.can) return false;
+      // 成员：只保留本层已授权模块（与成员工作台模块集合一致）
+      if (isMember) {
+        return memberResourceVisible(String(r.name), activeContext?.orgType, memberPerms) === true;
+      }
       return true;
     });
     const map = new Map<MenuGroupKey, MenuNode[]>();
@@ -109,7 +128,7 @@ export const LayerSider = ({ onNavigate }: { onNavigate?: () => void }) => {
     }
     const keys = [...map.keys()].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
     return { grouped: map, groupKeys: keys, ungrouped: rest };
-  }, [view, zombieCan]);
+  }, [view, zombieCan, isMember, memberPerms, activeContext?.orgType]);
 
   // 命中的分组自动展开：避免折叠后跟随路由跳转却看不到当前项
   useEffect(() => {

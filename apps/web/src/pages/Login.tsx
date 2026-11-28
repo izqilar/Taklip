@@ -5,7 +5,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAuthStore } from '@/store/authStore';
+import { useAuthStore, type LoginAs } from '@/store/authStore';
 import { api, buildAdminUrl } from '@/api/client';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import QRCode from 'qrcode';
@@ -38,6 +38,8 @@ export default function Login() {
   const [idType, setIdType] = useState<IdType>('phone');
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
+  /** 登录身份意图：默认「普通用户」；仅表达想进哪个端，不改服务端角色 */
+  const [loginAs, setLoginAs] = useState<LoginAs>('user');
 
   /** 登录成功后的统一落点分发（沿用既有 ROLE_HOME 逻辑） */
   const dispatchHome = useCallback(async () => {
@@ -59,12 +61,12 @@ export default function Login() {
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      const ok = await login(idType, account.trim(), password);
+      const ok = await login(idType, account.trim(), password, loginAs);
       // 运营端账号走 web 入口：login 返回 false 但已备好桥接 URL，仍须跳转
       if (!ok && !useAuthStore.getState().redirectToConsole) return;
       await dispatchHome();
     },
-    [login, idType, account, password, dispatchHome],
+    [login, idType, account, password, loginAs, dispatchHome],
   );
 
   return (
@@ -163,6 +165,44 @@ export default function Login() {
                 className="w-full rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
               />
             </div>
+
+            {/* 登录身份单选：普通用户 / 管理员（默认普通用户），纳入登录路由判断 */}
+            <fieldset>
+              <legend className="mb-1 block text-sm text-gray-400">
+                {t('errors:login.identityLabel', '登录身份')}
+              </legend>
+              <div className="flex gap-2" role="radiogroup" aria-label={t('errors:login.identityLabel', '登录身份')}>
+                {(
+                  [
+                    ['user', 'errors:login.roleUser', '普通用户'],
+                    ['admin', 'errors:login.roleAdmin', '管理员'],
+                  ] as [LoginAs, string, string][]
+                ).map(([val, key, fallback]) => (
+                  <label
+                    key={val}
+                    data-testid={`login-as-${val}`}
+                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition ${
+                      loginAs === val
+                        ? 'border-blue-500 bg-blue-500/10 text-blue-300'
+                        : 'border-gray-600 text-gray-400 hover:border-gray-400'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="loginAs"
+                      value={val}
+                      checked={loginAs === val}
+                      onChange={() => {
+                        setLoginAs(val);
+                        clearError();
+                      }}
+                      className="h-3 w-3 accent-blue-500"
+                    />
+                    {t(key, fallback)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             <div>
               <label className="mb-1 block text-sm text-gray-400">

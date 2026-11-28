@@ -34,13 +34,23 @@ export default function TemplateCard({ template, onUse }: TemplateCardProps) {
   return (
     <>
       <div
-        className="group relative cursor-pointer overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg"
-        onClick={() => onUse(template.id)}
+        role="button"
+        tabIndex={0}
+        aria-label={t('common:button.previewTemplate', { defaultValue: '预览模板 {{name}}', name: template.name })}
+        onClick={() => setPreview(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setPreview(true);
+          }
+        }}
+        className="group relative cursor-pointer overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D24830] motion-reduce:hover:translate-y-0 motion-reduce:transition-none"
       >
         {/* 收藏切换 */}
         <button
           type="button"
           aria-label={t('common:favorites.toggle')}
+          aria-pressed={favorited}
           onClick={(e) => {
             e.stopPropagation();
             toggleFavorite(toFavorite());

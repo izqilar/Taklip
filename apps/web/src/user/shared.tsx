@@ -455,22 +455,26 @@ export function Panel({
   className = '',
   /** 标题区底色（如「状态 / 当前阶段要求 / 流转记录」分区色），不传则用默认透明 */
   titleBg,
+  /** 板块右上角独立操作（账户详情各板块的「编辑 / 保存 / 取消」），其它页面不传则无影响 */
+  action,
 }: {
   title?: ReactNode;
   hint?: ReactNode;
   children: ReactNode;
   className?: string;
   titleBg?: string;
+  action?: ReactNode;
 }) {
   return (
     <section className={`overflow-hidden rounded-[10px] border border-[rgba(74,60,42,0.10)] bg-[#fffefb] ${className}`}>
-      {(title != null || hint != null) && (
+      {(title != null || hint != null || action != null) && (
         <header
           className="flex items-center gap-2.5 border-b border-[rgba(74,60,42,0.10)] px-4 py-3 text-[14.5px] font-[650] text-[#2a2118]"
           style={titleBg ? { backgroundColor: titleBg } : undefined}
         >
           {title}
           {hint != null && <span className="ml-auto text-xs font-normal text-[#6e5f4a]">{hint}</span>}
+          {action != null && <span className={hint != null ? '' : 'ml-auto'}>{action}</span>}
         </header>
       )}
       {children}

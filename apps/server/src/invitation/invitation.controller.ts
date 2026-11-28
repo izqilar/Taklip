@@ -16,6 +16,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
 import { InvitationService, type RenderMode } from './invitation.service';
+import { FieldFormatService } from '../common/field-format.service';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import type { JwtUser } from '../common/types/jwt-user';
@@ -46,7 +47,10 @@ const subjectId = (req: AuthedRequest, subject?: string) =>
 @Controller('api/invitations')
 @UseGuards(AuthGuard('jwt'), RolesGuard)
 export class InvitationController {
-  constructor(private readonly svc: InvitationService) {}
+  constructor(
+    private readonly svc: InvitationService,
+    private readonly fieldFormat: FieldFormatService,
+  ) {}
 
   private scope(req: AuthedRequest, ownerType?: string, clientId?: string, subject?: string) {
     // 复用名单模块的归属解析（单一真值），避免两套角色判定分叉。
@@ -167,6 +171,16 @@ export class InvitationController {
     @Query('subject') subject?: string,
   ) {
     return this.svc.getHealth(this.scope(req, t, c, subject), id);
+  }
+
+  /**
+   * 占位符地区格式化字典（只读）：datetime/address 的 key → { type, format }。
+   * 全局字典配置、非用户数据；供 web 逐人预览与导出渲染套用同一套格式串，保证所见即所得。
+   */
+  @Get('format-context')
+  @Roles('USER', 'SERVICE_PROVIDER', 'ADMIN')
+  async formatContext() {
+    return { ctx: await this.fieldFormat.context(), locale: 'zh-CN' };
   }
 
   /** 保存变量映射（D4 反转：variableMapping 持久化） */

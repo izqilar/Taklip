@@ -3,7 +3,13 @@
  * 自动携带 JWT Authorization header。
  */
 
-import type { BackgroundMusic, GuestFieldDef } from '@h5design/core';
+import type { BackgroundMusic, GuestFieldDef, PersonalizeFormatOptions } from '@h5design/core';
+import {
+  MEMBER_HOME_PATH,
+  memberLandingPath,
+  type GrantState,
+  type MemberRelationLite,
+} from '@h5design/core';
 /** 社交圈视图类型（回收站 helper 的返回类型；纯类型依赖，运行时零引用） */
 import type { CircleView, RecycleCircleItem } from '../user/socialCircleParts';
 
@@ -101,6 +107,38 @@ export interface UserInfo {
    * 与本端一致时内部跳转，不一致时跨端桥接（?ticket= 一次性票据）。
    */
   home?: { origin: 'web' | 'admin'; path: string };
+  /**
+   * 登录响应随 user 下发的团队成员资格快照（服务端 loadStaffContext：仅 ACTIVE 成员）。
+   * 供登录页「普通用户 / 管理员」单选路由判断：USER + 有效成员 = 入团用户，可进运营端。
+   * 真正的准入以服务端运营端 authProvider + OrgAccessGuard 为准，此处仅作前端路由意图。
+   */
+  staff?: {
+    sid?: string;
+    orgType?: 'PROVIDER' | 'AGENT' | 'CONSOLE' | string;
+    orgId?: string | null;
+    staffRole?: string | null;
+    dataScope?: string | null;
+    funcPerms?: string[];
+    accountStatus?: string;
+  }[];
+  /**
+   * 入团用户身份改造 v2.1.0：唯一成员关系（含 PENDING）+ 逻辑授权态。
+   * web 登录页「管理员」单选据此决定直达成员工作台 / 等待授权页（不再使用票据桥接）。
+   */
+  membership?: (MemberRelationLite & { sid?: string; staffRole?: string }) | null;
+  grantState?: GrantState;
+  /** 活动组织上下文（仅已授权成员；服务端 req.user.activeContext）+ 权限摘要快照 */
+  activeContext?: {
+    role?: string;
+    sid: string;
+    orgType: 'PROVIDER' | 'AGENT' | 'CONSOLE';
+    orgId: string;
+    staffRole: string;
+    funcPerms: string[];
+    dataScope: string;
+    grantState: GrantState;
+    accountStatus: string;
+  } | null;
   /** —— 注册管线：整型会员状态 0=PRE_ACTIVE 预备会员 / 1=ACTIVE 正式会员 —— */
   memberState?: number;
   memberStateUpdatedAt?: string | null;
@@ -645,16 +683,69 @@ export function isConsoleLogin(
 }
 
 /**
- * 构造携带登录态的运营端 URL（?ticket=<一次性票据>）。
- * 运营端(5174) 的 bootstrap.ts 在启动最早阶段用票据调 /api/auth/exchange
- * 换取登录令牌并写入它自己的登录态存储（h5_admin_token / h5_admin_user），
- * 实现 Web 端 → 运营端免二次登录（跨端 SSO 桥接）。
+ * 运营端「各角色层独立工作台」落点表（web 端唯一真源，与服务端 ROLE_HOME 对齐）。
+ *
+ * 🔴 入团用户身份改造 v2.1.0（文档 §3.3 / M-01）：
+ *  - 平台运营角色（ADMIN/AGENT/SERVICE_PROVIDER）→ 各自拥有者工作台；
+ *  - 入团用户（USER + 成员）→ **成员工作台**（/admin/member、/agent/member、/sp/member），
+ *    不落拥有者经营总览；未授权 / 待接收 → 等待授权页（零团队数据）。
+ * 落点表与 `@h5design/core` 的 MEMBER_HOME_PATH 同一真源，禁止另行手写。
  */
-export async function buildAdminUrl(path = ''): Promise<string> {
-  const ticket = await issueBridgeTicket();
-  return ticket
-    ? `${ADMIN_BASE}${path}?ticket=${encodeURIComponent(ticket)}`
-    : `${ADMIN_BASE}${path}`;
+export const CONSOLE_ROLE_HOME_PATH: Record<string, string> = {
+  ADMIN: '/admin/dashboard',
+  AGENT: '/agent/dashboard',
+  SERVICE_PROVIDER: '/sp/studio',
+};
+
+/** 入团用户（USER + 团队成员）按「团队层级 orgType」落到对应**成员工作台** —— 无默认总台兜底 */
+export const MEMBER_ORG_HOME_PATH: Record<string, string> = { ...MEMBER_HOME_PATH };
+
+/** 兼容旧名（外部若有 import CONSOLE_HOME_PATH 不中断） */
+export const CONSOLE_HOME_PATH: Record<string, string> = {
+  ...CONSOLE_ROLE_HOME_PATH,
+  ...MEMBER_ORG_HOME_PATH,
+};
+
+/**
+ * 计算账号在运营端应直达的工作台路径（分层唯一出口）。
+ *
+ * - 平台运营角色（ADMIN/AGENT/SERVICE_PROVIDER）：按 role 精确落点；
+ * - 入团用户（USER + 成员关系，含 PENDING）：由 `memberLandingPath` 唯一判定 ——
+ *   ACTIVE+GRANTED → 对应层成员工作台；PENDING / UNSET / REVOKED → 等待授权页；
+ * - 纯 USER / 未知角色：返回 null（不得进运营端）。
+ */
+export function consoleTargetPath(
+  role: string | undefined,
+  membership: MemberRelationLite | null | undefined,
+  grantState?: GrantState | null,
+): string | null {
+  // ① 平台运营角色：按平台角色落点（各进各的独立工作台）
+  if (role && role !== 'USER') return CONSOLE_ROLE_HOME_PATH[role] ?? null;
+  // ② 入团用户：成员工作台 or 等待授权页（判定表来自共享包，杜绝前后端漂移）
+  if (role === 'USER' && membership?.orgType) {
+    return memberLandingPath(
+      { orgType: membership.orgType, accountStatus: membership.accountStatus, grantState: membership.grantState },
+      grantState ?? membership.grantState ?? null,
+    );
+  }
+  // ③ 纯 USER / 无有效层级成员 / 未知角色：拒绝进入运营端
+  return null;
+}
+
+/**
+ * 构造运营端 URL。
+ *
+ * 🔴 文档 v2.1.0 D-05 / D-10 / M-12：新主流程**不再携带一次性票据**，
+ * 「前往运营端」是纯链接 —— 运营端独立登录 + 上下文门禁。
+ * 票据端点（/api/auth/ticket + /auth/exchange）保留兼容既有业务深链调用方，
+ * `ticket` 参数仅为兼容旧调用签名，主流程不得传入。
+ *
+ * @param path   目标工作台路径（由 consoleTargetPath 计算）
+ * @param ticket 兼容参数（业务深链可选；登录主流程禁止使用）
+ */
+export async function buildAdminUrl(path = '', ticket?: string | null): Promise<string> {
+  const base = `${ADMIN_BASE}${path || '/login'}`;
+  return ticket ? `${base}?ticket=${encodeURIComponent(ticket)}` : base;
 }
 
 /**
@@ -1453,6 +1544,10 @@ export const api = {
       `/api/invitations/projects/${projectId}/mapping`,
       { method: 'PUT', body: JSON.stringify({ mapping }) },
     ),
+
+  /** 占位符地区格式化字典（只读）：datetime/address 的格式串，供逐人预览与导出同口径渲染 */
+  getInvitationFormatContext: () =>
+    request<PersonalizeFormatOptions>('/api/invitations/format-context'),
 
   /** 获取项目生成期画布元素（D 模式点选用，§2.5） */
   getProjectElements: (projectId: string) =>

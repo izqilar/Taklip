@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { StaffService } from './staff.service';
 import { AuditModule } from '../audit/audit.module';
 import { QualificationModule } from '../qualification/qualification.module';
+import { AuthorizationModule } from '../authorization/authorization.module';
 
 /**
  * 组织内员工模块。
@@ -18,7 +19,7 @@ import { QualificationModule } from '../qualification/qualification.module';
  *   QualificationModule 只依赖 PrismaModule（不反向依赖 console / admin），无循环依赖风险。
  */
 @Module({
-  imports: [AuditModule, QualificationModule],
+  imports: [AuditModule, QualificationModule, AuthorizationModule],
   providers: [StaffService],
   exports: [StaffService],
 })

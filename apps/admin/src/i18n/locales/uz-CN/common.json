@@ -297,7 +297,9 @@
       "negotiating": "Negotiating",
       "arbitrating": "Arbitrating",
       "escalating": "Escalating",
-      "plsInputContent": "Please enter content"
+      "plsInputContent": "Please enter content",
+      "accountStatusInvalid": "Hisob holati yaroqsiz. Faol, Kutilayotgan yoki O‘chirilganni tanlang.",
+      "grantStatusInvalid": "Faqat faol aʼzolarga ruxsat berilishi mumkin. Avval bu aʼzoni faollashtiring."
     },
     "toast": {
       "selectRegion": "Please select a region",
@@ -427,6 +429,35 @@
       "idCardAudit": "提交后需人工审核，审核期间不可再次修改",
       "readonlyNoWrite": "只读观测模式下不可编辑",
       "readonlyObserve": "当前为只读观测模式，编辑与保存已禁用；如需修改请在顶栏「权限模式」切换为超级管理员。"
+    },
+    "dept": {
+      "rootName": "TAKLIP",
+      "parent": "Yuqori bo'lim",
+      "name": "Bo'lim nomi",
+      "orderNum": "Tartib raqami",
+      "createdAt": "Yaratilgan vaqti",
+      "leader": "Mas'ul",
+      "phone": "Telefon",
+      "email": "Elektron pochta",
+      "status": "Holat",
+      "remark": "Izoh",
+      "hintScopeAll": "Nomzodlar faqat boshqaruv markazi xodimlari",
+      "hintScopeOrg": "Nomzodlar faqat ushbu tashkilot bilan cheklangan; yangi ism kiritishingiz mumkin",
+      "hintDrag": "Bir darajadagi bo'limlarni sudrab tartiblang."
+    },
+    "team": {
+      "employeeList": "Xodimlar ro'yxati",
+      "permissionScope": "Ruxsat doirasi",
+      "viewPermTitle": "Xodim ruxsatlarini ko'rish",
+      "editPermTitle": "Xodimni tahrirlash",
+      "colStaffStatus": "Xodim holati",
+      "create": "＋ Yangi xodim",
+      "createMember": "Yangi xodim",
+      "colMemberNo": "Xodim raqami",
+      "role": "Lavozim",
+      "roleTemplatePlaceholder": "Rollarni tanlang (ko'p tanlash)",
+      "confirmRemove": "{{name}} xodimni o'chirishni tasdiqlaysizmi?",
+      "needRole": "Kamida bitta rol tanlang"
     }
   },
   "group": {
@@ -557,10 +588,12 @@
       "orders": "Buyurtmalarni boshqarish",
       "wallets": "Hamyonlar umumiy ko'rinishi",
       "withdrawals": "Pul yechishni ko'rib chiqish",
-      "messages": "Xabarlar markazi",
-      "feedback": "Baholar va fikrlar markazi",
+      "messages": "E'lonlar",
+      "serviceEvaluations": "Xizmat baholari",
+      "businessFeedback": "Ishiy fikr-mulohaza",
+      "feedback": "Ishiy fikr-mulohaza",
       "regions": "Hududlarni boshqarish",
-      "roles": "Rollar va huquqlar",
+      "roles": "Xodim roli",
       "settings": "Tizim sozlamalari",
       "fonts": "Shriftlarni boshqarish",
       "audit-logs": "Amallar jurnali",
@@ -759,6 +792,129 @@
     "filterProvider": "Ta'minotchi",
     "filterAgent": "Agent",
     "filterAllStatus": "Barcha holatlar",
-    "searchPlaceholder": "Ariza beruvchi / telefonni qidirish"
+    "searchPlaceholder": "Ariza beruvchi / telefonni qidirish",
+    "member": "Jamoa a'zosi",
+    "members": "Jamoa a'zolari",
+    "join": "Jamoaga qo'shilish",
+    "memberRole": "Jamoa roli",
+    "fillSupplementReceipt": "Qo'shimcha ma'lumot so'rovi qo'yish"
+  },
+  "member": {
+    "loading": "Jamoa shaxsi o‘qilmoqda…",
+    "boundaryNote": "A’zo ish maydoni faqat sizga berilgan rol doirasidagi jamoa ma’lumotlarini ko‘rsatadi.",
+    "header": {
+      "crumb": "Jamoa a’zosi"
+    },
+    "identity": {
+      "member": "Jamoa a’zosi",
+      "orgType": "Qatlam",
+      "dataScope": "Ma’lumot doirasi",
+      "team": "Jamoa"
+    },
+    "org": {
+      "console": "Boshqaruv markazi",
+      "agent": "Agent",
+      "provider": "Xizmat ko‘rsatuvchi",
+      "consoleTeam": "Boshqaruv markazi"
+    },
+    "scope": {
+      "self": "Faqat o‘zim",
+      "service": "O‘zim (xizmat)",
+      "provider": "Shu xizmat ko‘rsatuvchi",
+      "region": "Shu hudud",
+      "agent": "Shu agent",
+      "all": "Butun platforma"
+    },
+    "grant": {
+      "granted": "Berildi",
+      "unset": "Berilishi kutilmoqda",
+      "revoked": "Qaytarib olindi",
+      "column": "Huquq holati",
+      "pending": "Qabul qilinishini kutmoqda",
+      "disabled": "O‘chirilgan",
+      "exited": "Chiqib ketgan",
+      "assign": "Rol berish",
+      "revoke": "Huquqni qaytarib olish",
+      "confirmRevoke": "Bu a’zoning rol huquqini qaytarib olishni tasdiqlaysizmi? Kirish darhol yopiladi.",
+      "reason": "Sabab",
+      "reasonPlaceholder": "Sababni yozing (shart)",
+      "reasonRequired": "Sababni yozing",
+      "assignTitle": "Rol berish",
+      "revokeSuccess": "Huquq qaytarib olindi",
+      "assignSuccess": "Huquq berildi",
+      "emptySelf": "Rol doirasi «faqat o‘zim», hozircha bog‘liq ma’lumot yo‘q",
+      "switchOn": "Ruxsat berish",
+      "switchOff": "Ruxsatni olish"
+    },
+    "authorize": {
+      "title": "Lavozim vakolati",
+      "hint": "Lavozim, ruxsat va ma’lumot doirasi variantlari yagona vakolat qoidalaridan olinadi, yakuniy qarorni jamoa rahbari qabul qiladi."
+    },
+    "modules": {
+      "title": "Mavjud modullar",
+      "empty": "Bu rolga funksiya huquqlari berilmagan. Jamoa administratoriga murojaat qiling."
+    },
+    "workspace": {
+      "consoleTitle": "Markaz a’zosining ish maydoni",
+      "consoleDesc": "Berilgan rol doirasida markaz ishlarini bajaring.",
+      "agentTitle": "Agent a’zosining ish maydoni",
+      "agentDesc": "Berilgan rol doirasida hudud ishlarini bajaring.",
+      "providerTitle": "Xizmat ko‘rsatuvchi a’zosining ish maydoni",
+      "providerDesc": "Berilgan rol doirasida jamoa ishlarini bajaring."
+    },
+    "waiting": {
+      "titlePending": "Qo‘shilish so‘rovi qabul qilinishini kutmoqda",
+      "descPending": "So‘rovingiz yuborildi, jamoa administratorining qabul qilishini kutmoqda. Keyin rol berilishi kerak.",
+      "titleUnset": "Rol berilishini kutish",
+      "descUnset": "Siz jamoa a’zosisiz, lekin rol hali berilmagan. Jamoa administratoriga murojaat qiling.",
+      "titleRevoked": "Rol huquqi qaytarib olindi",
+      "descRevoked": "Rolingiz qaytarib olindi, ish maydoniga kira olmaysiz. Administratorga murojaat qiling.",
+      "accountStatus": "A’zo holati",
+      "grantState": "Huquq holati",
+      "org": "Jamoa",
+      "role": "Rol",
+      "refresh": "Holatni yangilash",
+      "refreshing": "Yangilanmoqda…",
+      "toUserCenter": "Foydalanuvchi markaziga",
+      "signOut": "Chiqish"
+    },
+    "mod": {
+      "flow": "Oqim markazi",
+      "flowDesc": "Kutilayotgan talablar",
+      "users": "Foydalanuvchilar",
+      "usersDesc": "Doira bo‘yicha qidirish",
+      "providerReview": "Qo‘shilishni tekshirish",
+      "providerReviewDesc": "Xizmat ko‘rsatuvchi so‘rovlari",
+      "qualification": "Malaka tekshiruvi",
+      "qualificationDesc": "Malaka so‘rovlarini tekshirish",
+      "templates": "Shablon tekshiruvi",
+      "templatesDesc": "Shablon e’lonini tekshirish",
+      "finance": "Moliya solishtiruvi",
+      "financeDesc": "Hamyon yozuvlari",
+      "withdrawals": "Pul chiqarishni tekshirish",
+      "withdrawalsDesc": "Pul chiqarish talablari",
+      "feedback": "Fikr-mulohaza",
+      "feedbackDesc": "Talablar va shikoyatlar",
+      "messages": "Xabarlar",
+      "messagesDesc": "Ichki xabarlar",
+      "providers": "Xizmat ko‘rsatuvchilar",
+      "providersDesc": "Hudud xizmatlari",
+      "agentQualification": "Qo‘shilishni tekshirish",
+      "agentQualificationDesc": "Hudud so‘rovlarini tekshirish",
+      "orders": "Buyurtmalar",
+      "ordersDesc": "Hudud buyurtmalari",
+      "settle": "Foyda solishtiruvi",
+      "settleDesc": "Foyda tafsilotlari",
+      "feedbackAgent": "Fikrni ko‘rib chiqish",
+      "feedbackAgentDesc": "Hudud fikrlari",
+      "team": "Jamoa a’zolari",
+      "teamDesc": "A’zolar va rol huquqlari",
+      "ordersProviderDesc": "Jamoa buyurtmalari",
+      "templatesProvider": "Shablonlar",
+      "templatesProviderDesc": "Shablon yaratish va e’lon qilish",
+      "works": "Ishlar",
+      "worksDesc": "Ishlarni saqlash",
+      "qualificationProviderDesc": "Jamoa malaka hujjatlari"
+    }
   }
 }

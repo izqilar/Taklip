@@ -37,7 +37,11 @@ export const APPLY_COLS = ['13%', '10%', '9%', '19%', '11%', '16%', '22%'] as co
 const dt = (v: any) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—');
 
 const layerLabel = (layer: OrgLayer) =>
-  layer === 'AGENT' ? A('layer.agent', '代理商') : A('layer.provider', '服务商');
+  layer === 'AGENT'
+    ? A('layer.agent', '代理商')
+    : layer === 'CONSOLE'
+      ? A('layer.console', '管理总台')
+      : A('layer.provider', '服务商');
 
 /** 主体名称：加入 = 团队 · 角色层 · 区域短名；入驻 = 成为<角色层> · 区域短名 */
 export function applySubjectName(row: ApplyRowView): string {

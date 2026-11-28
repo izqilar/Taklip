@@ -9,6 +9,7 @@ import { authProvider } from '../../providers/authProvider';
 import { cleanCode, roleText } from '../../config/labels';
 import { ACCOUNT_MODES, ACCOUNT_NAV, ACCOUNT_TODOS } from '../../config/accountPanel';
 import { useBadges } from '../../hooks/useBadges';
+import { MEMBER_HOME_PATH } from '@h5design/core';
 import '../../styles/account-panel.css';
 
 /**
@@ -65,6 +66,8 @@ interface Identity {
   providerStatus?: string | null;
   realNameStatus?: string | null;
   status?: string | null;
+  /** 入团用户身份改造 v2.1.0：成员身份以活动上下文为准（M-15） */
+  activeContext?: import('@h5design/member-workspace').ActiveContextLite | null;
 }
 
 /** 服务商看资质状态，其余看实名状态（原型 .ap-tags 第二个标签） */
@@ -94,7 +97,7 @@ function authTag(user: Identity): { text: string; cls: string } {
 }
 
 export const AccountPill = ({ onViewProfile }: { onViewProfile: (userId?: string) => void }) => {
-  const { view, readonly, setReadonly, objectScope } = useLayer();
+  const { view, readonly, setReadonly, objectScope, activeContext, isMember } = useLayer();
   const navigate = useNavigate();
   const badges = useBadges();
   const { data: identity } = useGetIdentity<Identity>({});
@@ -115,8 +118,22 @@ export const AccountPill = ({ onViewProfile }: { onViewProfile: (userId?: string
   const accountId = cleanCode(user.id);
   const auth = authTag(user);
 
+  // 🔴 入团用户（M-15 / G-09）：身份标签统一为「团队成员」+ 岗位，不再显示平台角色「普通用户」，
+  // 避免用户误以为自己在运营端仍是终端用户视角。
+  const member = activeContext ?? user.activeContext ?? null;
+  const memberChip = member && isMember ? `团队成员 · ${member.staffRole}` : null;
+
   const todos = ACCOUNT_TODOS[role] ?? [];
-  const nav = ACCOUNT_NAV[view] ?? ACCOUNT_NAV.console;
+  // 成员的快捷入口指向成员工作台自身（不是拥有者经营总览，R-06）
+  const nav = isMember && member
+    ? {
+        links: [
+          { label: '成员工作台', to: MEMBER_HOME_PATH[member.orgType], icon: '🏠' },
+          { label: '账户详情', to: '/account/profile', icon: '👤' },
+        ],
+        tools: [],
+      }
+    : (ACCOUNT_NAV[view] ?? ACCOUNT_NAV.console);
 
   const go = (to: string) => {
     setOpen(false);
@@ -163,7 +180,7 @@ export const AccountPill = ({ onViewProfile }: { onViewProfile: (userId?: string
             </span>
           </div>
           <div className="ap-tags">
-            <span className="tag ac">{roleText(role)}</span>
+            <span className="tag ac">{memberChip ?? roleText(role)}</span>
             <span className={`tag ${auth.cls}`}>{auth.text}</span>
           </div>
         </div>
@@ -275,7 +292,7 @@ export const AccountPill = ({ onViewProfile }: { onViewProfile: (userId?: string
             {readonly && isAdmin ? (
               <span className="tag ro">只读</span>
             ) : (
-              <span className="tag write">{roleText(role)}</span>
+              <span className="tag write">{memberChip ?? roleText(role)}</span>
             )}
           </span>
           <span className="dd">⌄</span>

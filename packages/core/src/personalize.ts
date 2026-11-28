@@ -12,9 +12,21 @@ import type { Element, Project, TextElement, VariableFitMode } from './schema';
 import { DEFAULT_VARIABLE_FIT } from './schema';
 import { inferTitle, getGuestFieldDef } from './guest-fields';
 import type { GuestData } from './guest-fields';
+import { formatFieldValue } from './field-format';
+import type { FieldFormatContext } from './field-format';
 
 /** 变量映射：元素 binding.key → 名单字段 key。缺省为恒等映射。 */
 export type GuestMapping = Record<string, string>;
+
+/**
+ * 个性化格式化选项（可选，默认不传 → 行为与改造前完全一致）。
+ * - ctx：占位符 key → { type, format } 规则（来自注册表）
+ * - locale：当前语言，仅当格式串缺失时用于日期预设回落
+ */
+export interface PersonalizeFormatOptions {
+  ctx?: FieldFormatContext | null;
+  locale?: string;
+}
 
 /** 个性化上下文（单条名单记录） */
 export interface PersonalizeRecord {
@@ -189,11 +201,18 @@ export function resolveBindingValue(
   data: GuestData,
   mapping?: GuestMapping,
   fallback?: string,
+  fmt?: PersonalizeFormatOptions,
 ): string {
   const sourceKey = mapping?.[key] ?? key;
   const raw = data?.[sourceKey];
-  if (raw != null && raw !== '') return String(raw);
-  if (fallback != null && fallback !== '') return fallback;
+  // ★ 格式化只作用于「取到的值」与「显式 fallback」；称谓推断等非字段值不套用
+  const apply = (v: string): string => {
+    if (!fmt) return v;
+    const out = formatFieldValue(key, v, fmt.ctx, fmt.locale);
+    return out == null ? '' : String(out);
+  };
+  if (raw != null && raw !== '') return apply(String(raw));
+  if (fallback != null && fallback !== '') return apply(fallback);
   // 称谓兜底：guest_title 留空时按 gender 推断（规范 §9.1）
   if (key === 'guest_title' || sourceKey === 'guest_title') return inferTitle(data);
   return '';
@@ -242,15 +261,21 @@ export function applyTokens(
   data: GuestData,
   mapping?: GuestMapping,
   fallbacks?: GuestMapping,
+  fmt?: PersonalizeFormatOptions,
 ): string {
   if (!text || !text.includes('{{')) return text;
   return text.replace(TOKEN_RE, (_m, key: string) =>
-    resolveBindingValue(key, data, mapping, fallbacks?.[key]),
+    resolveBindingValue(key, data, mapping, fallbacks?.[key], fmt),
   );
 }
 
 /** 单个元素的个性化替换（返回新对象，不改原对象） */
-function personalizeElement(el: Element, data: GuestData, mapping?: GuestMapping): Element {
+function personalizeElement(
+  el: Element,
+  data: GuestData,
+  mapping?: GuestMapping,
+  fmt?: PersonalizeFormatOptions,
+): Element {
   const next = { ...el } as Element;
   const key = el.binding?.key;
   const fallback = el.binding?.fallback;
@@ -265,26 +290,26 @@ function personalizeElement(el: Element, data: GuestData, mapping?: GuestMapping
       const current = textEl.text ?? '';
       if (current.includes('{{')) {
         // 混合文案：按令牌替换，保留前后缀；空令牌 → 空串，元素不隐藏
-        textEl.text = applyTokens(current, data, mapping, fallbacks);
+        textEl.text = applyTokens(current, data, mapping, fallbacks, fmt);
       } else {
         // 整段替换（规范 §7）
-        const v = resolveBindingValue(key, data, mapping, fallback);
+        const v = resolveBindingValue(key, data, mapping, fallback, fmt);
         textEl.text = v;
         if (v === '' && hideWhenEmpty) (next as { visible: boolean }).visible = false;
       }
     } else if (textEl.text?.includes('{{')) {
-      textEl.text = applyTokens(textEl.text, data, mapping);
+      textEl.text = applyTokens(textEl.text, data, mapping, undefined, fmt);
     }
     // i18n 多语种文案同步替换，避免预览语种回落成模板原文
     if (textEl.i18n && Object.keys(textEl.i18n).length) {
       const i18n: Record<string, string> = {};
       for (const [lang, t] of Object.entries(textEl.i18n)) {
         if (key && !t.includes('{{')) {
-          const v = resolveBindingValue(key, data, mapping, fallback);
+          const v = resolveBindingValue(key, data, mapping, fallback, fmt);
           i18n[lang] = v;
           if (v === '' && hideWhenEmpty) (next as { visible: boolean }).visible = false;
         } else {
-          i18n[lang] = applyTokens(t, data, mapping, fallbacks);
+          i18n[lang] = applyTokens(t, data, mapping, fallbacks, fmt);
         }
       }
       textEl.i18n = i18n;
@@ -295,7 +320,7 @@ function personalizeElement(el: Element, data: GuestData, mapping?: GuestMapping
   // 非文本元素：图片类按 src 替换；src 为空则该图无从展示，同样按 D2 隐藏
   const src = imageSrcOf(next);
   if (key && src !== undefined) {
-    const v = resolveBindingValue(key, data, mapping, fallback);
+    const v = resolveBindingValue(key, data, mapping, fallback, fmt);
     (next as unknown as { src: string }).src = v;
     if (v === '' && hideWhenEmpty) (next as { visible: boolean }).visible = false;
   }
@@ -313,12 +338,13 @@ export function personalizeSchema(
   baseSchema: Project,
   record: PersonalizeRecord,
   mapping?: GuestMapping,
+  fmt?: PersonalizeFormatOptions,
 ): Project {
   const data = record.data ?? {};
   const out = deepClone(baseSchema);
   out.pages = (out.pages ?? []).map((page) => ({
     ...page,
-    elements: (page.elements ?? []).map((el) => personalizeElement(el, data, mapping)),
+    elements: (page.elements ?? []).map((el) => personalizeElement(el, data, mapping, fmt)),
   }));
   return out;
 }
@@ -331,8 +357,9 @@ export function personalizeSchemas(
   baseSchema: Project,
   records: PersonalizeRecord[],
   mapping?: GuestMapping,
+  fmt?: PersonalizeFormatOptions,
 ): Project[] {
-  return records.map((r) => personalizeSchema(baseSchema, r, mapping));
+  return records.map((r) => personalizeSchema(baseSchema, r, mapping, fmt));
 }
 
 /**

@@ -48,6 +48,8 @@ const RADIO_EXPECT = {
   'apply-radio-SETTLE': { label: '入驻', desc: '资格升级成为服务商 / 代理商主体，由总台审批' },
   'apply-radio-PROVIDER': { label: '服务商', desc: '提供婚礼服务，管理作品与模板' },
   'apply-radio-AGENT': { label: '代理商', desc: '管辖指定辖区（省 / 市 / 区县）' },
+  // 第十六轮：运营端用户视角按 web 补齐「管理总台」（仅「加入」隧道出现）
+  'apply-radio-CONSOLE': { label: '管理总台', desc: '加入平台管理总台员工团队，由平台管理员审核' },
 };
 const COMBOS = [
   { id: 'join-provider', mode: 'JOIN', layer: 'PROVIDER', region: '所属区域（选填）', target: '归属团队*', scope: '', scopes: 0 },
@@ -254,13 +256,13 @@ async function runCombos(page, tag, prefix, errors) {
     await setCombo(page, c.mode, c.layer);
     const s = await readFormState(page);
     out[c.id] = s;
-    // web 端「加入」隧道新增第三张层次卡「管理总台」(apply-radio-CONSOLE)，故 JOIN 时 web=5 / 其余=4
-    const expectRadioCount = tag === 'web' && c.mode === 'JOIN' ? 5 : 4;
+    // 第十六轮：两端「加入」隧道都有第三张层次卡「管理总台」(apply-radio-CONSOLE) ⇒ JOIN=5 / 入驻=4
+    const expectRadioCount = c.mode === 'JOIN' ? 5 : 4;
     check(`${prefix} ${c.id} 单选状态正确（申请类型 + 申请层次各恰好一项）`,
       s.radioCount === expectRadioCount && s.radios[`apply-radio-${c.mode}`]?.checked && s.radios[`apply-radio-${c.layer}`]?.checked
       && !s.radios[`apply-radio-${c.mode === 'JOIN' ? 'SETTLE' : 'JOIN'}`]?.checked
       && !s.radios[`apply-radio-${c.layer === 'PROVIDER' ? 'AGENT' : 'PROVIDER'}`]?.checked
-      && (tag !== 'web' || c.mode !== 'JOIN' || s.radios['apply-radio-CONSOLE']?.checked === false),
+      && (c.mode !== 'JOIN' || s.radios['apply-radio-CONSOLE']?.checked === false),
       JSON.stringify(Object.fromEntries(Object.entries(s.radios).map(([k, v]) => [k, v.checked]))));
     check(`${prefix} ${c.id} 字段规则与效果图一致（所属区域 / 归属团队 / 服务类型）`,
       s.labels.region === c.region && s.labels.target === c.target && s.labels.scope === c.scope
@@ -402,17 +404,20 @@ try {
     for (const c of COMBOS) {
       const w = webStates[c.id];
       const a = adminStates[c.id];
+      // 管理总台卡仅在「加入」隧道出现，入驻链路不参与比对
+      const expectRadios = Object.entries(RADIO_EXPECT)
+        .filter(([k]) => c.mode === 'JOIN' || k !== 'apply-radio-CONSOLE');
       check(`X ${c.id} 操作提示文案 / 单选卡文案 / 服务类型文案两端逐字一致`,
         JSON.stringify(w.tip) === JSON.stringify(a.tip)
-        && Object.entries(RADIO_EXPECT).every(([k, v]) =>
+        && expectRadios.every(([k, v]) =>
           w.radios[k]?.label === a.radios[k]?.label && w.radios[k]?.desc === a.radios[k]?.desc
           && w.radios[k]?.label === v.label && w.radios[k]?.desc === v.desc)
         && JSON.stringify(w.scopes) === JSON.stringify(a.scopes)
         && (c.scopes === 0 || JSON.stringify(w.scopes) === JSON.stringify(SCOPE_EXPECT)),
         `tip=${w.tip.length}/${a.tip.length} scopes=${w.scopes.length}/${a.scopes.length}`);
-      // apply-radio-CONSOLE 为 web「加入」隧道新增项（运营端用户视角不含），比对时剔除
+      // 第十六轮：两端都含 CONSOLE 卡，不再剔除，逐项比较选中态
       const checkedMap = (st) => JSON.stringify(
-        Object.fromEntries(Object.entries(st.radios).filter(([k]) => k !== 'apply-radio-CONSOLE').map(([k, v]) => [k, v.checked])),
+        Object.fromEntries(Object.entries(st.radios).map(([k, v]) => [k, v.checked])),
       );
       check(`X ${c.id} 字段标记 / 单选状态 / 材料板块结构两端一致`,
         JSON.stringify(w.labels) === JSON.stringify(a.labels)

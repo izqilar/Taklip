@@ -89,6 +89,9 @@ const FORM_KEYS = [
 type FormKey = (typeof FORM_KEYS)[number];
 type FormState = Record<FormKey, string>;
 
+/** 账户详情可编辑板块：账号板块之上，基础数据 / 身份认证 / 归属作用域 / 账号安全 / 会员与资产 / 贡献等级 各自独立编辑 */
+type EditSection = 'basis' | 'identity' | 'scope' | 'security' | 'vip' | 'contribution';
+
 /** dashboard.profile 与 store.user 双向兜底：任一侧刷新后都能完整回填编辑表单 */
 function formFromProfile(prof: any, user: any): FormState {
   return {
@@ -175,6 +178,42 @@ const Cell = ({
 const Field = ({ label, value, num }: { label: string; value: ReactNode; num?: boolean }) => (
   <Cell label={label} num={num}>{value || '—'}</Cell>
 );
+
+/** 板块右上角独立「编辑 / 保存 / 取消」按钮组（各板块互不干涉） */
+function SectionAction({
+  section, editing, saving, onEdit, onSave, onCancel, testId,
+}: {
+  section: EditSection;
+  editing: boolean;
+  saving: boolean;
+  onEdit: (s: EditSection) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  testId?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-2" data-testid={`section-action-${section}`}>
+      {editing ? (
+        <>
+          <button type="button" data-testid={testId || `section-save-${section}`} disabled={saving} onClick={onSave}
+            className="rounded-lg bg-[#D24830] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+            {saving ? t('common:userCenter.loading') : t('common:userCenter.account.save')}
+          </button>
+          <button type="button" onClick={onCancel}
+            className="rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1.5 text-sm text-[#4c4236]">
+            {t('common:button.cancel')}
+          </button>
+        </>
+      ) : (
+        <button type="button" data-testid={testId || `section-edit-${section}`} onClick={() => onEdit(section)}
+          className="rounded-lg bg-[#D24830] px-3 py-1.5 text-sm font-medium text-white">
+          {t('common:userCenter.account.edit')}
+        </button>
+      )}
+    </span>
+  );
+}
 
 /** 空值统一显示「待完善」徽章（附件 3 / 4） */
 function ValueOrPending({ value, render }: { value?: string | null; render?: (v: string) => ReactNode }) {
@@ -328,7 +367,8 @@ export default function Account() {
   const [profile, setProfile] = useState<any>(null);
   const [membership, setMembership] = useState<MemberStateSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(false);
+  /** 板块级编辑：一次只有一个板块进入编辑态，各板块编辑互不干涉 */
+  const [editingSection, setEditingSection] = useState<EditSection | null>(null);
   const [saving, setSaving] = useState(false);
   const [recognizing, setRecognizing] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -350,6 +390,33 @@ export default function Account() {
   const tr = useMemberText();
   const genderLabel = useGenderLabel();
   const regionOptions = useRegionOptions();
+
+  /** 板块级编辑派生：仅当前板块字段可改，其它板块保持查看态（与 admin 四视角一致） */
+  const basisEditing = editingSection === 'basis';
+  const identityEditing = editingSection === 'identity';
+  const scopeEditing = editingSection === 'scope';
+  /** 板块右上角「编辑 / 保存 / 取消」入口；不可编辑板块（统计类）给只读提示 */
+  const sectionAction = (section: EditSection) => (
+    <SectionAction
+      section={section}
+      editing={editingSection === section}
+      saving={saving}
+      onEdit={startEdit}
+      onSave={save}
+      onCancel={cancelEdit}
+    />
+  );
+  const readOnlySectionAction = (section: EditSection) => (
+    <span data-testid={`section-action-${section}`}>
+      <button
+        type="button"
+        onClick={() => setMsg({ text: t('common:userCenter.account.readonlySection', { defaultValue: '该板块为系统统计数据，暂不支持手动编辑' }), ok: true })}
+        className="rounded-lg border border-[#D24830] px-3 py-1.5 text-sm font-medium text-[#D24830]"
+      >
+        {t('common:userCenter.account.edit')}
+      </button>
+    </span>
+  );
 
   /* ───────── 身份认证资料：共享联动控制器（唯一行为出口） ───────── */
   /** 注意：hooks 必须早于下方 `if (loading && !profile) return`，故档案取值用可选链 */
@@ -396,7 +463,7 @@ export default function Account() {
     setForm(formFromProfile(profile?.profile ?? {}, user));
     setLongTerm(!!profile?.profile?.idCardLongTerm);
     identityLinkage.clear();
-    setEditing(true);
+    setEditingSection('identity');
     const timer = window.setTimeout(() => {
       document.getElementById('identity-material')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
@@ -407,7 +474,15 @@ export default function Account() {
   if (loading && !profile) return <LoadingDots />;
 
   const p = profile ?? {};
-  const prof = p.profile ?? {};
+  // 🔴 派生字段层级兼容（2026-11-26）：/api/user/dashboard 把 regionNamePath / superiorOrg
+  //    放在响应顶层（与 /auth/me、/admin/users/:id 一致），而非嵌套在 profile 内。
+  //    旧写法 prof = p.profile 会丢失这两个字段，导致「所属主管部门」永远显示「—」。
+  //    合并顶层派生字段到 prof，同时保留嵌套写法兼容（老数据 / 抽屉复用不空）。
+  const prof = {
+    ...(p.profile ?? {}),
+    regionNamePath: p.regionNamePath ?? p.profile?.regionNamePath ?? null,
+    superiorOrg: p.superiorOrg ?? p.profile?.superiorOrg ?? null,
+  };
   const name = prof.nickname || prof.realName || prof.phone || user?.nickname || user?.realName || user?.phone || '—';
   const role = user?.role ?? 'USER';
   const roleLabel = t(`common:role.${role}`);
@@ -418,7 +493,19 @@ export default function Account() {
         ? { role: 'agent' as const, tier: prof.agentTier ?? 0, score: prof.tierScore ?? 0, updatedAt: prof.tierUpdatedAt ?? null }
         : null;
   const vipTier = tierKeyOf(prof.vipLevel);
-  const regionName = regionLabel(regionOptions, prof.regionId, prof.regionName) || '未设置';
+  // 🔴 完整区域路径优先（2026-11-26）：服务端按 regionPath 下发 regionNamePath（省 / 市 / 区），
+  //    不再只显示辖区名；逐级回退到本地树 / 服务端 regionName，保证老数据与竞态不空。
+  const regionName = prof.regionNamePath || regionLabel(regionOptions, prof.regionId, prof.regionName) || '未设置';
+  // 「所属主管部门」按 region 自动匹配（辖区用户→服务商 / 城市服务商→代理商）；
+  // 2026-11-26：代理商的平台主管部门统一为「庆柬云文化传媒有限公司」（不再显示「管理总台」）；
+  // 管理员无上级组织 → 管理总台；未匹配到 → 「—」。
+  const superiorText: string = prof.superiorOrg?.name
+    ? `${prof.superiorOrg.name}（${prof.superiorOrg.role === 'SERVICE_PROVIDER' ? '服务商' : '代理商'}）`
+    : role === 'AGENT'
+      ? '庆柬云文化传媒有限公司'
+      : role === 'ADMIN'
+        ? '管理总台'
+        : '—';
   const fullId = cleanCode(prof.id);
   const abnormal = prof.status === 'DISABLED' || user?.status === 'DISABLED';
   const phoneText = abnormal ? maskPhone(prof.phone) : prof.phone || '—';
@@ -427,12 +514,18 @@ export default function Account() {
   const emailInvalid = !!form.email && !isEmail(form.email);
   const set = (k: FormKey) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  const startEdit = () => {
+  const startEdit = (section: EditSection = 'basis') => {
     setMsg(null);
     identityLinkage.clear();
     setForm(formFromProfile(prof, user));
     setLongTerm(!!prof.idCardLongTerm);
-    setEditing(true);
+    setEditingSection(section);
+  };
+
+  const cancelEdit = () => {
+    identityLinkage.clear();
+    setEditingSection(null);
+    setMsg(null);
   };
 
   /** 附件 2：Hero 头像即上传入口，独立于编辑态，避免「编辑未保存」丢图。
@@ -573,7 +666,7 @@ export default function Account() {
       await reloadMembership();
       if (res.activated) {
         await refreshMemberState();
-        setEditing(false);
+        setEditingSection(null);
         setMsg({ text: t('common:member.activatedTitle', { defaultValue: '已转为正式会员，平台功能已开放' }), ok: true });
         const next = sessionStorage.getItem('policy:next');
         if (next && !next.startsWith('/user/account')) {
@@ -591,7 +684,7 @@ export default function Account() {
       setMsg({ text: details.length ? `${res.message} ${details.join('；')}` : res.message, ok: res.errors.length === 0 });
       // 正式会员二次编辑保存成功（无错误、无转正缺项）也必须退出编辑态；
       // 有 errors / missing 时保持编辑态，方便用户继续补齐，避免丢失未提交内容。
-      if (res.errors.length === 0 && res.missing.length === 0) setEditing(false);
+      if (res.errors.length === 0 && res.missing.length === 0) setEditingSection(null);
     } catch {
       setMsg({ text: t('common:member.saveFailed', { defaultValue: '保存失败，请稍后重试' }), ok: false });
     } finally {
@@ -816,7 +909,8 @@ export default function Account() {
         </div>
       )}
 
-      {/* Hero（附件 1/2）：头像点击上传 + 名称 / 角色 / 会员态 + 右侧唯一编辑入口 */}
+      {/* Hero（账号板块）：头像点击上传 + 昵称 / 用户等级 / 认证状态 + ID；
+          🔴 用户等级系统自动计算、用户无权修改；手机号 / 注册时间已移出本板块 */}
       <Panel>
         <div className="flex flex-wrap items-center gap-4 px-5 py-[18px]">
           <button
@@ -845,49 +939,32 @@ export default function Account() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="text-[18px] font-semibold text-[#2a2118]">{name}</span>
-              <StatusBadge tone="accent">{roleLabel}</StatusBadge>
-              <StatusBadge tone={isPreActive ? 'warn' : 'ok'}>
-                {t(`common:member.${isPreActive ? 'preActive' : 'active'}`, {
-                  defaultValue: isPreActive ? '预备会员' : '正式会员',
-                })}
-              </StatusBadge>
+              {/* 🔴 用户等级（系统按等级规则自动计算，用户无权修改）集成到账号板块 */}
+              <span data-testid="hero-vip-level">
+                <StatusBadge tone={(prof.vipLevel ?? 0) >= 1 ? 'accent' : 'warn'}>{vipTier}</StatusBadge>
+                {!!starCount && (
+                  <span style={{ color: '#EAB308', fontSize: 14, letterSpacing: 1 }} aria-label={`${starCount}星`}>
+                    {'★'.repeat(starCount)}
+                  </span>
+                )}
+              </span>
+              <span data-testid="hero-member-state">
+                <StatusBadge tone={isPreActive ? 'warn' : 'ok'}>
+                  {t(`common:member.${isPreActive ? 'preActive' : 'active'}`, {
+                    defaultValue: isPreActive ? '预备会员' : '正式会员',
+                  })}
+                </StatusBadge>
+              </span>
               {ownTier && <ContribTierBadge role={ownTier.role} tier={ownTier.tier} score={ownTier.score} showScore />}
             </div>
-            <div className="mt-1 text-[12.5px] text-[#6e5f4a]">
-              ID {fullId} · {t('common:userCenter.account.phone')} {phoneText} · {regionName} · 注册 {prof.createdAt ? new Date(prof.createdAt).toLocaleDateString('zh-CN') : '—'}
+            {/* 🔴 账号板块仅保留 ID */}
+            <div className="mt-1 text-[12.5px] text-[#6e5f4a]" data-testid="hero-id">
+              ID {fullId}
             </div>
           </div>
-          <div className="ms-auto flex shrink-0 gap-2">
-            {editing ? (
-              <>
-                <button
-                  type="button"
-                  data-testid="account-save"
-                  disabled={saving}
-                  onClick={save}
-                  className="rounded-lg bg-[#D24830] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-                >
-                  {saving ? t('common:userCenter.loading') : t('common:userCenter.account.save')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { identityLinkage.clear(); setEditing(false); setMsg(null); }}
-                  className="rounded-lg border border-[rgba(74,60,42,0.16)] px-3 py-1.5 text-sm text-[#4c4236]"
-                >
-                  {t('common:button.cancel')}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                data-testid="account-edit"
-                onClick={startEdit}
-                className="rounded-lg border border-[#D24830] px-3 py-1.5 text-sm font-medium text-[#D24830]"
-              >
-                {t('common:userCenter.account.edit')}
-              </button>
-            )}
-          </div>
+          {/* 🔴 账号信息板块不设「编辑」按钮（2026-11-26）：资料编辑统一由下方「基础数据」
+              板块右上角的 SectionAction 进入；保存/取消同在该板块，无功能损失。 */}
+          <div className="ms-auto shrink-0" style={{ width: 8 }} />
         </div>
         {msg && (
           <div data-testid="account-message" className={`border-t border-[rgba(74,60,42,0.08)] px-5 py-2 text-xs ${msg.ok ? 'text-emerald-600' : 'text-[#8f1d24]'}`}>
@@ -896,44 +973,35 @@ export default function Account() {
         )}
       </Panel>
 
-      {/* 附件 3：基础数据 —— 用户 ID | 昵称 / 手机号 | 用户等级 / 电子邮箱 | 认证状态 / 个人简介 */}
-      <Panel title={t('common:userCenter.account.basisData')} hint={t('common:userCenter.account.basisHint', { defaultValue: '账号与身份标识信息' })}>
+      {/* 基础数据（8 格 4 行，与 admin 四视角一致）：
+          用户 ID | 昵称 · 手机号 | 注册时间 · 电子邮箱 | 最后登录 · 个人简介 | 写操作权限
+          🔴 用户等级 / 认证状态已集成到上方账号板块；原「账户状态」板块的注册时间 / 最后登录 /
+          写操作权限并入本板块，账户状态标签并入「写操作权限」格。 */}
+      <Panel title={t('common:userCenter.account.basisData')} hint={t('common:userCenter.account.basisHint', { defaultValue: '账号与身份标识信息' })} action={sectionAction('basis')}>
         <div className="grid grid-cols-2" data-testid="panel-basis">
           <Field label={t('common:userCenter.account.id')} value={fullId} num />
           <Cell label={t('common:userCenter.account.nickname')}>
-            {editing
+            {basisEditing
               ? <EditInput value={form.nickname} onChange={set('nickname')} testId="account-nickname" />
               : <ValueOrPending value={prof.nickname} />}
           </Cell>
           <Cell label={t('common:userCenter.account.phone')}>
             {phoneText}
-            {editing && (
+            {basisEditing && (
               <button type="button" onClick={() => setPhoneOpen(true)} className="text-[13px] text-[#D24830] hover:underline">
                 {t('common:userCenter.account.changePhone')}
               </button>
             )}
           </Cell>
-          <Cell label={t('common:userCenter.account.userLevel', { defaultValue: '用户等级' })}>
-            <StatusBadge tone={(prof.vipLevel ?? 0) >= 1 ? 'accent' : 'warn'}>{vipTier}</StatusBadge>
-            <span style={{ color: '#EAB308', fontSize: 14, letterSpacing: 1 }} aria-label={`${starCount}星`}>
-              {'★'.repeat(starCount)}
-            </span>
-          </Cell>
+          <Field label={t('common:userCenter.account.registeredAt')} value={prof.createdAt ? new Date(prof.createdAt).toLocaleDateString('zh-CN') : '—'} />
           <Cell label={t('common:userCenter.account.email')}>
-            {editing
+            {basisEditing
               ? <EditInput value={form.email} onChange={set('email')} placeholder={t('common:userCenter.account.email')} error={emailInvalid ? t('common:userCenter.account.invalidEmail') : undefined} testId="account-email" />
               : <ValueOrPending value={prof.email ?? user?.email} />}
           </Cell>
-          {/* 认证状态 → 仅展示「预备会员 / 正式会员」两种会员态（其余页面文案不变） */}
-          <Cell label={t('common:userCenter.account.certStatus')}>
-            <StatusBadge tone={isPreActive ? 'warn' : 'ok'}>
-              {t(`common:member.${isPreActive ? 'preActive' : 'active'}`, {
-                defaultValue: isPreActive ? '预备会员' : '正式会员',
-              })}
-            </StatusBadge>
-          </Cell>
+          <Field label={t('common:userCenter.account.lastLogin')} value={p.lastLoginAt ? new Date(p.lastLoginAt).toLocaleString('zh-CN', { hour12: false }) : '—'} />
           <Cell label={t('common:userCenter.account.bio', { defaultValue: '个人简介' })}>
-            {editing
+            {basisEditing
               ? <LongTextInput
                   value={form.bio ?? ''}
                   onChange={set('bio')}
@@ -945,7 +1013,15 @@ export default function Account() {
                 />
               : (prof.bio || '—')}
           </Cell>
-          <div className="border-b border-[rgba(74,60,42,0.10)] px-4 py-[11px]" />
+          {/* 写操作权限：本人资料可写；账户状态标签并入本格（原独立「账户状态」板块已合并） */}
+          <Cell label={t('common:userCenter.account.writePerm')}>
+            <StatusBadge tone="ok">{t('common:userCenter.account.selfWritable', { defaultValue: '本人可写' })}</StatusBadge>
+            <span data-testid="basis-account-status">
+              <StatusBadge tone={abnormal ? 'bad' : 'ok'}>
+                {abnormal ? t('common:userCenter.account.statusDisabled') : t('common:userCenter.account.statusActive')}
+              </StatusBadge>
+            </span>
+          </Cell>
         </div>
       </Panel>
 
@@ -956,10 +1032,11 @@ export default function Account() {
           linkage={identityLinkage}
           form={identityForm}
           view={identityView}
-          editing={editing}
+          editing={identityEditing}
           onPlainEdit={onIdentityPlainEdit}
           renderField={renderIdentityField}
           Panel={Panel}
+          panelAction={sectionAction('identity')}
           panelTitle={t('common:userCenter.account.identityGroup')}
           panelHint={t('common:userCenter.account.identityHint')}
           labels={identityLabels}
@@ -989,7 +1066,8 @@ export default function Account() {
         />
       </div>
 
-      {/* 附件 5：账号安全 —— 登录密码 | 微信 / 支付宝 | QQ */}
+      {/* 附件 5：账号安全 —— 登录密码 | 微信 / 支付宝 | QQ（独立弹窗，无内联字段，编辑入口给只读提示） */}
+      {/* 🔴 账号安全为只读板块（2026-11-26）：不设板块级「编辑」按钮；密码 / 第三方绑定走各自独立弹窗 */}
       <Panel title={t('common:userCenter.account.securityGroup')} hint={t('common:userCenter.account.securityHint', { defaultValue: '登录密码 / 第三方账号' })}>
         <div className="grid grid-cols-2" data-testid="panel-security">
           <Cell label={t('common:userCenter.account.password')}>
@@ -1017,39 +1095,28 @@ export default function Account() {
 
       {/* 附件 6：归属与作用域 —— 系统角色 | 所在省 / 市 / 区域 / 数据作用域 | 登录层级。
           标签用新的 `regionCascade` 键，原 `region`（所在城市）文案在其它页面保持不变。 */}
-      <Panel title={t('common:userCenter.account.scopeGroup')} hint={t('common:userCenter.account.scopeHint')}>
+      <Panel title={t('common:userCenter.account.scopeGroup')} hint={t('common:userCenter.account.scopeHint')} action={sectionAction('scope')}>
         <div className="grid grid-cols-2" data-testid="panel-scope">
-          <Field label={t('common:userCenter.account.systemRole')} value={t('common:userCenter.account.customerUser', { defaultValue: '客户' })} />
+          <Field label={t('common:userCenter.account.systemRole', { defaultValue: '角色类型' })} value={t('common:userCenter.account.customerUser', { defaultValue: '客户' })} />
           <Cell label={t('common:userCenter.account.regionCascade', { defaultValue: '所在省/市/区域' })}>
-            {editing
-              ? <RegionCascadeSelect variant="account" value={form.regionId} onChange={set('regionId')} fallbackName={prof.regionName} />
+            {scopeEditing
+              ? <RegionCascadeSelect variant="account" value={form.regionId} onChange={set('regionId')} fallbackName={regionName} />
               : regionName}
           </Cell>
           <Field label={t('common:userCenter.account.scope')} value={t('common:userCenter.account.selfScope', { defaultValue: '自身' })} />
-          <Field label={t('common:userCenter.account.loginLevel')} value={t('common:userCenter.account.userView')} />
+          <Field label={t('common:userCenter.account.loginLevel', { defaultValue: '所属主管部门' })} value={superiorText} />
           {/* 「经营 / 通讯地址」在正常态与编辑态均可见（取消原查看态隐藏逻辑） */}
           <Cell label={tr('contactAddress', '经营 / 通讯地址')} full>
-            {editing
+            {scopeEditing
               ? <EditInput value={form.contactAddress} onChange={set('contactAddress')} testId="account-contactAddress" />
               : <ValueOrPending value={prof.contactAddress} />}
           </Cell>
         </div>
       </Panel>
 
-      {/* 账户状态（保持原样） */}
-      <Panel title={t('common:userCenter.account.statusGroup')} hint={t('common:userCenter.account.statusHint')}>
-        <div className="grid grid-cols-2">
-          <Field
-            label={t('common:userCenter.account.accountStatus')}
-            value={<StatusBadge tone={abnormal ? 'bad' : 'ok'}>{abnormal ? t('common:userCenter.account.statusDisabled') : t('common:userCenter.account.statusActive')}</StatusBadge>}
-          />
-          <Field label={t('common:userCenter.account.registeredAt')} value={prof.createdAt ? new Date(prof.createdAt).toLocaleDateString('zh-CN') : '—'} />
-          <Field label={t('common:userCenter.account.lastLogin')} value={p.lastLoginAt ? new Date(p.lastLoginAt).toLocaleString('zh-CN', { hour12: false }) : '—'} />
-          <Field label={t('common:userCenter.account.writePerm')} value={<StatusBadge tone="mut">{t('common:userCenter.account.readonly')}</StatusBadge>} />
-        </div>
-      </Panel>
+      {/* 🔴 原「账户状态」板块已合并进「基础数据」板块（注册时间 / 最后登录 / 写操作权限含账户状态标签） */}
 
-      {/* 会员与资产（保持原样） */}
+      {/* 会员与资产（系统统计，只读） */}
       <Panel title={t('common:userCenter.account.vipGroup')} hint={t('common:userCenter.account.vipHint')}>
         <div className="grid grid-cols-2">
           <Field label={t('common:userCenter.account.vipLevel')} value={<StatusBadge tone={(prof.vipLevel ?? 0) >= 1 ? 'accent' : 'mut'}>{vipTier}</StatusBadge>} />

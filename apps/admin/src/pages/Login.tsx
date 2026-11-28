@@ -144,7 +144,7 @@ export function Login() {
           >
             <Input.Password size="large" placeholder={t('pages.field.password')} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block size="large" loading={isLoading}>
+          <Button type="primary" htmlType="submit" loading={isLoading} style={{ minWidth: 128, height: 38, borderRadius: 999, display: 'block', margin: '0 auto' }}>
             {t('pages.login.submit', '登录')}
           </Button>
         </Form>

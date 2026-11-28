@@ -14,21 +14,17 @@
  * （ADMIN 因 originalRole 恒通过，与总台「员工角色」admin/roles 同源）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCan, useGo } from '@refinedev/core';
-import { Button, Modal, Select, Input, message } from 'antd';
-import { LongTextArea } from '../components/ui/LongTextArea';
+import { Button, Select, Input, message } from 'antd';
 import { PageHead } from '../components/ui/PageHead';
 import { Panel } from '../components/ui/Panel';
 import { DataTable } from '../components/ui/DataTable';
 import { T } from '../config/theme';
 import { t } from '../i18n/t';
 import { dataProvider } from '../providers/dataProvider';
-import { getSubject } from '../providers/scopeStore';
-import { getStoredUser } from '../utility';
 import { type LayerKey } from '../config/permGroups';
 import type { OrgType } from '../config/staffRoles';
-import { roleOptionsOf } from './staffTeamPages';
 
 /** 总台视角固定为 CONSOLE，资源走 admin/team */
 function useLayerContext(): { org: OrgType; layer: LayerKey; resource: string } {
@@ -70,15 +66,6 @@ const orgTypeText = (v?: string) => (v === 'AGENT' ? '代理商' : v === 'CONSOL
 const fmtTime = (v?: string | Date | null) =>
   v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—';
 
-/**
- * 总台视角恒为 ADMIN，无视察 subject（与 SP/AGENT 不同：后者在 ADMIN 视察窗口下需覆盖 subject）。
- * 此处 getSubject() 在纯总台视角恒为空，故返回 ''，列表/写操作均不带 subject 参数。
- */
-function flowSubjectOf(): string {
-  if (getStoredUser<{ role?: string }>()?.role !== 'ADMIN' || !getSubject()) return '';
-  return '';
-}
-
 /** 跨组织全量队列（带 orgType / status / q 过滤） */
 function useJoinQueueAll(resource: string, orgType: string, status: string, q: string) {
   const [rows, setRows] = useState<any[]>([]);
@@ -109,124 +96,32 @@ function useJoinQueueAll(resource: string, orgType: string, status: string, q: s
   return { rows, loading, reload };
 }
 
-/** 查看：回放用户提交的申请单（含目标组织） */
-function JoinViewModal({ open, record, onClose }: { open: boolean; record: any; onClose: () => void }) {
-  if (!record) return null;
-  const fields: { label: string; value: any }[] = [
-    { label: '申请编号', value: record.code ?? record.id },
-    { label: '申请类型', value: '加入（身份仍为普通用户）' },
-    { label: '申请层次', value: orgTypeText(record.orgType) },
-    {
-      label: '目标组织',
-      value:
-        record.orgType === 'CONSOLE'
-          ? record.orgName ?? '管理总台'
-          : `${orgTypeText(record.orgType)} · ${record.orgName ?? record.orgId ?? '—'}`,
-    },
-    { label: '申请人', value: record.user?.realName || record.user?.nickname || '—' },
-    { label: '手机号', value: record.user?.phone ?? '—' },
-    { label: '所属区域', value: record.regionLabel ?? '—' },
-    { label: '提交时间', value: fmtTime(record.createdAt) },
-    { label: '状态', value: statusPill(record.status) },
-    { label: '申请说明', value: record.reason ?? '—' },
-  ];
-  return (
-    <Modal open={open} title="加入申请详情" onCancel={onClose} footer={null} width={580}>
-      <dl style={{ display: 'grid', gridTemplateColumns: '92px 1fr', rowGap: 10, columnGap: 12, fontSize: 13 }}>
-        {fields.map((f, i) => (
-          <div key={i} style={{ display: 'contents' }}>
-            <dt style={{ color: T.ink3, margin: 0 }}>{f.label}</dt>
-            <dd style={{ margin: 0, color: T.ink1, fontWeight: 600, wordBreak: 'break-all' }}>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div style={{ marginTop: 18, textAlign: 'right' }}>
-        <Button onClick={onClose}>{t('button.close', '关闭')}</Button>
-      </div>
-    </Modal>
-  );
-}
-
-/** 拒绝：必填拒绝详情，内容投递到申请人「业务消息」 */
-function RejectModal({
-  open,
-  loading,
-  onCancel,
-  onSubmit,
-}: {
-  open: boolean;
-  loading: boolean;
-  onCancel: () => void;
-  onSubmit: (note: string) => void;
-}) {
-  const [note, setNote] = useState('');
-  useEffect(() => {
-    if (open) setNote('');
-  }, [open]);
-  const submit = () => {
-    const v = note.trim();
-    if (!v) {
-      message.warning(t('team.rejectNoteRequired', '请填写拒绝详情'));
-      return;
-    }
-    onSubmit(v);
-  };
-  return (
-    <Modal
-      open={open}
-      title="拒绝详情"
-      onCancel={onCancel}
-      onOk={submit}
-      confirmLoading={loading}
-      okText="确认拒绝并反馈"
-      cancelText={t('button.cancel', '取消')}
-      okButtonProps={{ danger: true }}
-    >
-      <div style={{ fontSize: 12.5, color: T.ink3, marginBottom: 8 }}>
-        填写的内容会作为业务消息投递给申请人，请写清拒绝原因。
-      </div>
-      <LongTextArea
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        rows={4}
-        maxLength={300}
-        placeholder="例如：当前排期已满，暂不接受新成员…"
-        style={{ width: '100%', borderRadius: 8, border: '1px solid rgba(74,60,42,0.16)', padding: 10, fontSize: 13 }}
-        aiScene="review_opinion"
-      />
-    </Modal>
-  );
-}
-
 export const AdminTeamManagePage = () => {
   const go = useGo();
-  const { org, layer, resource } = useLayerContext();
+  const navigate = useNavigate();
+  const { resource } = useLayerContext();
 
-  /* ── 流转中心深链定位（与 SP/AGENT 同构）──
-   * 总台视角恒为 ADMIN，不走 subject 覆盖；按 ?code=JA-* / ?bizId= 精确命中并自动打开详情。 */
+  /* ── 流转中心深链定位（2026-11-18 改造）──
+   * 总台视角恒为 ADMIN，不走 subject 覆盖；按 ?code=JA-* / ?bizId= 精确命中后直接进入
+   * 与服务商 / 代理商同一份「申请详情」页，不再弹 Modal。 */
   const [params] = useSearchParams();
   const fromFlow = params.get('from') === 'flow';
   const focusCode = params.get('code') ?? '';
+  const focusTicket = params.get('ticket') ?? '';
   const focusBizId = params.get('bizId') ?? '';
-  const sub = flowSubjectOf();
   const focusApplied = useRef(false);
 
   const [orgType, setOrgType] = useState<string>('CONSOLE');
   const [status, setStatus] = useState<string>('ALL');
   const [q, setQ] = useState<string>('');
 
-  const { rows, loading, reload } = useJoinQueueAll(resource, orgType, status, q);
+  const { rows, loading } = useJoinQueueAll(resource, orgType, status, q);
 
-  // 写操作门控：复用 accessControlProvider 对 `admin/team` 的判定（ADMIN 恒可写）
+  // 写操作门控：只读提示沿用既有判定（详情页再判一次）
   const { data: canWrite } = useCan({ resource, action: 'create' });
   const writable = !!canWrite?.can;
 
-  const [viewRec, setViewRec] = useState<any>(null);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejectId, setRejectId] = useState<string | null>(null);
-  const [acting, setActing] = useState(false);
-  const [staffRole, setStaffRole] = useState<string | undefined>(undefined);
-  const [acceptRec, setAcceptRec] = useState<any>(null);
+  const detailUrl = (row: any) => `/admin/team/join/${encodeURIComponent(row.id)}`;
 
   const focusHit = useMemo(
     () =>
@@ -235,57 +130,14 @@ export const AdminTeamManagePage = () => {
   );
 
   useEffect(() => {
-    if (!fromFlow || loading || focusApplied.current) return;
+    if (!fromFlow || loading || focusApplied.current || !focusHit) return;
     focusApplied.current = true;
-    if (focusHit) setViewRec(focusHit);
-  }, [fromFlow, loading, focusHit]);
-
-  // 接收时岗位下拉：按【目标组织】的岗位池（申请归属服务商/代理商，而非总台）
-  const acceptRoleOpts = useMemo(
-    () => (acceptRec ? roleOptionsOf(acceptRec.orgType as OrgType, undefined).map((r) => ({ value: r, label: r })) : []),
-    [acceptRec],
-  );
+    const qs = new URLSearchParams({ from: 'flow', ticket: focusTicket, code: focusCode || focusHit.code });
+    if (focusBizId) qs.set('bizId', focusBizId);
+    navigate(`${detailUrl(focusHit)}?${qs.toString()}`, { replace: true });
+  }, [fromFlow, loading, focusHit, focusTicket, focusCode, focusBizId, navigate]);
 
   const pendingCount = rows.filter((r) => r.status === 'PENDING').length;
-
-  const accept = async (id: string, idRole?: string) => {
-    setActing(true);
-    try {
-      await dataProvider.custom!({
-        url: `${resource}/join-applications/${id}/accept${sub ? `?${sub}` : ''}`,
-        method: 'post',
-        payload: idRole ? { staffRole: idRole } : {},
-      });
-      message.success(t('team.accepted', '已接收，成员已加入对应组织「员工角色」列表'));
-      setAcceptRec(null);
-      await reload();
-    } catch (e: any) {
-      message.error(e?.message || t('team.acceptFailed', '接收失败'));
-    } finally {
-      setActing(false);
-      setStaffRole(undefined);
-    }
-  };
-
-  const reject = async (note: string) => {
-    if (!rejectId) return;
-    setActing(true);
-    try {
-      await dataProvider.custom!({
-        url: `${resource}/join-applications/${rejectId}/reject${sub ? `?${sub}` : ''}`,
-        method: 'post',
-        payload: { reviewNote: note },
-      });
-      message.success(t('team.rejected', '已拒绝，拒绝详情已发送给申请人'));
-      setRejectOpen(false);
-      setRejectId(null);
-      await reload();
-    } catch (e: any) {
-      message.error(e?.message || t('team.rejectFailed', '拒绝失败'));
-    } finally {
-      setActing(false);
-    }
-  };
 
   const columns: any[] = [
     { title: t('team.colCode', '申请编号'), dataIndex: 'code', width: 150, render: (v: string) => <span style={{ fontFamily: 'monospace' }}>{v}</span> },
@@ -316,50 +168,15 @@ export const AdminTeamManagePage = () => {
     {
       title: t('col.action', '操作'),
       key: 'op',
-      width: 190,
+      width: 110,
       render: (_: any, r: any) => (
-        <div style={{ display: 'flex', gap: 12 }}>
-          <span onClick={() => setViewRec(r)} style={{ color: T.ink2, cursor: 'pointer', fontSize: 13, whiteSpace: 'nowrap' }}>
-            {t('action.view', '查看')}
-          </span>
-          {writable && r.status === 'PENDING' && (
-            <>
-              <span
-                onClick={() => Modal.confirm({
-                  title: t('team.confirmAccept', '确认接收该申请？'),
-                  content: (
-                    <div style={{ marginTop: 8 }}>
-                      <div style={{ fontSize: 12.5, color: T.ink3, marginBottom: 6 }}>
-                        {t('team.acceptNoteConsole', '接收后将代表目标组织把该用户加入其团队（默认最小权限岗位，可在该组织「员工角色」页调整）。')}
-                      </div>
-                      <Select
-                        style={{ width: '100%' }}
-                        placeholder={t('team.defaultRole', '默认岗位')}
-                        options={roleOptionsOf(r.orgType as OrgType, undefined).map((x) => ({ value: x, label: x }))}
-                        onChange={(v) => setStaffRole(v)}
-                      />
-                    </div>
-                  ),
-                  okText: t('team.accept', '接收'),
-                  cancelText: t('button.cancel', '取消'),
-                  onOk: () => accept(r.id, staffRole),
-                })}
-                style={{ color: T.accent, cursor: 'pointer', fontSize: 13, whiteSpace: 'nowrap' }}
-              >
-                {t('team.accept', '接收')}
-              </span>
-              <span
-                onClick={() => {
-                  setRejectId(r.id);
-                  setRejectOpen(true);
-                }}
-                style={{ color: '#c0392b', cursor: 'pointer', fontSize: 13, whiteSpace: 'nowrap' }}
-              >
-                {t('team.reject', '拒绝')}
-              </span>
-            </>
-          )}
-        </div>
+        <span
+          data-testid={`join-review-${r.code || r.id}`}
+          onClick={() => navigate(detailUrl(r))}
+          style={{ color: T.accent, cursor: 'pointer', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}
+        >
+          {t('team.goReview', '去处理')}
+        </span>
       ),
     },
   ];
@@ -487,9 +304,6 @@ export const AdminTeamManagePage = () => {
       >
         <DataTable<any> rowKey="id" dataSource={rows} loading={loading} scroll={{ x: 1200 }} columns={columns} />
       </Panel>
-
-      <JoinViewModal open={!!viewRec} record={viewRec} onClose={() => setViewRec(null)} />
-      <RejectModal open={rejectOpen} loading={acting} onCancel={() => setRejectOpen(false)} onSubmit={reject} />
     </>
   );
 };

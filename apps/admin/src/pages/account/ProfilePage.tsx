@@ -84,6 +84,15 @@ export interface AccountProfile {
   regionId?: string | null;
   agentId?: string | null;
   regionPath?: string | null;
+  /** 完整区域名称路径（省 / 市 / 区），服务端按 regionPath 派生（2026-11-26） */
+  regionNamePath?: string | null;
+  /** 所属主管部门（按 region 自动匹配：辖区用户→服务商；城市服务商→代理商） */
+  superiorOrg?: {
+    name: string;
+    phone: string | null;
+    role: 'SERVICE_PROVIDER' | 'AGENT' | null;
+    regionNamePath: string | null;
+  } | null;
   status?: 'ACTIVE' | 'DISABLED';
   providerWallet?: { balance: number; frozen: number; totalIncome: number; withdrawn: number } | null;
   region?: { id: string; code: string; name: string; regionPath: string } | null;
@@ -145,11 +154,21 @@ const EDITABLE = [
   // 2026-11-12：证件有效期与表单「主体资质材料」同源；「长期有效」是 boolean，
   // 不进 form（string 映射），由独立 longTerm state 承载并按变化提交。
   'idCardExpire',
-  // 超级管理员代管可写：会员等级（0..3）与归属区域（服务端派生 regionPath）
-  'vipLevel',
+  // 🔴 用户等级不进通用表单：系统按等级规则自动计算，仅超级管理员可在账号板块（Hero）单独修改
+  //    （走 saveVipLevel → ADMIN 端点 + 审计理由），避免通用保存回写覆盖刚调整的等级。
   'regionId',
 ] as const;
 type EditableKey = (typeof EDITABLE)[number];
+
+/** 板块级编辑的板块标识：账号板块之外，五个可编辑板块各自独立进入/退出编辑态 */
+type EditSection = 'basis' | 'identity' | 'scope' | 'role' | 'security';
+/** 每个板块右上角独立的编辑操作回调集合 */
+type SectionEditProps = {
+  section: EditSection;
+  editing: boolean;
+  save: () => void;
+  cancel: () => void;
+};
 
 /* ───────── 字段校验（与服务端 AuthService 同口径，前端只做即时提示，服务端仍二次校验） ───────── */
 
@@ -265,7 +284,7 @@ export const profileCssVars = {
  */
 export const AccountDetailSections = ({ profile }: { profile: AccountProfile }) => (
   <div className="profile-sections" style={profileCssVars}>
-    <RoleSections profile={profile} editing={false} form={{}} setForm={() => {}} readOnly />
+    <RoleSections profile={profile} editingSection={null} form={{}} setForm={() => {}} readOnly />
   </div>
 );
 
@@ -291,7 +310,8 @@ export const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
   // 视察模式：非总台视角 + 已选定被视察对象 → 只读展示该对象档案，禁止代编辑
   const [inspecting, setInspecting] = useState(false);
-  const [editing, setEditing] = useState(false);
+  /** 板块级编辑：一次只有一个板块进入编辑态，各板块编辑互不干涉（参考图：每板块右上角独立「编辑」按钮） */
+  const [editingSection, setEditingSection] = useState<EditSection | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Partial<Record<EditableKey, string | null>>>({});
   /** 「长期有效」为 boolean，独立于 form（string 映射），避免类型失真 */
@@ -304,7 +324,7 @@ export const ProfilePage = () => {
 
   const load = async () => {
     setLoading(true);
-    setEditing(false);
+    setEditingSection(null);
     setForm({});
     // 自身视角（ADMIN 总台自查 + 真实 SERVICE_PROVIDER/AGENT/USER 自有工作台）：
     // 展示当前登录账号自身，可编辑。注意：isOwnView 才是正确判据，不能只看 view==='console'，
@@ -324,7 +344,7 @@ export const ProfilePage = () => {
       setProfile(res.ok ? data : null);
     }
     setLoading(false);
-    if (params.get('mode') === 'edit' && !isOwnView) setEditing(true);
+    if (params.get('mode') === 'edit' && !isOwnView) setEditingSection('basis');
   };
 
   useEffect(() => {
@@ -335,13 +355,14 @@ export const ProfilePage = () => {
   // 若以 ?mode=edit 进入（外部直达同路由），组件已挂载、mount 效应不会重跑，
   // 故这里监听 query 变化，进入页面即进入编辑态（仅自身账号允许）。
   useEffect(() => {
-    if (profile && params.get('mode') === 'edit' && !editing && !inspecting) {
-      startEdit();
+    if (profile && params.get('mode') === 'edit' && !editingSection && !inspecting) {
+      startEdit('basis');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, profile]);
 
-  const startEdit = () => {
+  /** 仅进入指定板块的编辑态：初始化整份表单，但只有该板块字段可见可改，其它板块保持查看态 */
+  const startEdit = (section: EditSection = 'basis') => {
     if (!profile || !canEdit) return;
     setForm({
       nickname: profile.nickname ?? '',
@@ -358,12 +379,10 @@ export const ProfilePage = () => {
       idCardBirthDate: profile.idCardBirthDate ?? '',
       idCardAddress: profile.idCardAddress ?? '',
       idCardExpire: profile.idCardExpire ?? '',
-      // 会员等级以字符串进表单（Select 值统一为 string），提交前再转 number
-      vipLevel: String(profile.vipLevel ?? 0),
       regionId: profile.regionId ?? '',
     });
     setLongTerm(!!profile.idCardLongTerm);
-    setEditing(true);
+    setEditingSection(section);
   };
 
   /** 子区块（手机号 / 密码 / 证件影像）单独保存后回填最新档案，避免整页刷新丢失编辑态 */
@@ -382,7 +401,7 @@ export const ProfilePage = () => {
 
   const cancel = () => {
     setForm({});
-    setEditing(false);
+    setEditingSection(null);
     setParams({});
   };
 
@@ -456,10 +475,8 @@ export const ProfilePage = () => {
       const v = form[k];
       if (v === undefined) return;
       const prev = (profile as any)[k];
-      // vipLevel 表单里是字符串、实体是 number，比较前先归一，避免「未改动也提交」
-      const same = k === 'vipLevel' ? String(prev ?? 0) === String(v) : (v ?? '') === (prev ?? '');
-      if (same) return;
-      payload[k] = k === 'vipLevel' ? Number(v) : (v as string);
+      if ((v ?? '') === (prev ?? '')) return;
+      payload[k] = v as string;
     });
     // 「长期有效」是 boolean：仅在相对原值变化时提交，避免每次保存都触发
     // 服务端「证件材料变更 → 撤销 identityMaterialVerified」的无谓复核。
@@ -487,6 +504,27 @@ export const ProfilePage = () => {
       return;
     }
     await submitProfile(payload);
+  };
+
+  /**
+   * 用户等级变更：系统按等级规则自动计算，默认只读；仅超级管理员可改。
+   * 自身 PATCH /auth/me 的 DTO 不含 vipLevel（服务端天然拒绝自助改等级），
+   * 故统一走 ADMIN 代管端点（带审计理由），非 ADMIN 点击由服务端 RolesGuard 拒绝。
+   */
+  const saveVipLevel = async (level: number) => {
+    if (!profile) return;
+    const res = await fetch(`${API_URL}/admin/users/${encodeURIComponent(profile.id)}/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ vipLevel: level, reason: '超级管理员调整用户等级' }),
+    });
+    const updated = await res.json().catch(() => null);
+    if (!res.ok) {
+      message.error(updated?.message || '用户等级修改失败');
+      return;
+    }
+    onUpdated(updated as Profile);
+    message.success('用户等级已更新（审计已留痕）');
   };
 
   /**
@@ -529,7 +567,7 @@ export const ProfilePage = () => {
       localStorage.setItem(USER_KEY, JSON.stringify({ ...getStoredUser(), ...safeUpdated }));
     }
     setForm({});
-    setEditing(false);
+    setEditingSection(null);
     setPendingPayload(null);
     message.success(own ? '资料已保存' : '已代管保存（审计已留痕）');
   };
@@ -564,24 +602,23 @@ export const ProfilePage = () => {
       />
       <Hero
         profile={profile}
-        editing={editing}
+        editing={!!editingSection}
         saving={saving}
         inspecting={inspecting}
         canEdit={canEdit}
         isSuperAdmin={isSuperAdmin}
-        revealPii={revealPii}
-        onToggleReveal={() => setRevealPii((v) => !v)}
-        onEdit={startEdit}
+        onEdit={() => startEdit('basis')}
         onSave={save}
         onCancel={cancel}
         onAvatarClick={canEdit ? openAvatarPicker : undefined}
         avatarBusy={avatarBusy}
+        onVipLevelChange={saveVipLevel}
       />
       {/* 原型 .profile-hero 的 margin-bottom: 14px */}
       <div className="profile-sections" style={{ marginTop: 14 }}>
         <RoleSections
           profile={profile}
-          editing={editing}
+          editingSection={editingSection}
           form={form}
           setForm={setForm}
           longTerm={longTerm}
@@ -590,6 +627,11 @@ export const ProfilePage = () => {
           revealPii={revealPii}
           selfView={isOwnView}
           onUpdated={onUpdated}
+          onStartEdit={startEdit}
+          onSaveEdit={save}
+          onCancelEdit={cancel}
+          saving={saving}
+          canEdit={canEdit}
         />
       </div>
       {/* 头像：选择图片 → 裁切所选区域 → 上传（仅非视察态可操作） */}
@@ -659,13 +701,12 @@ const Hero = ({
   inspecting,
   canEdit,
   isSuperAdmin,
-  revealPii,
-  onToggleReveal,
   onEdit,
   onSave,
   onCancel,
   onAvatarClick,
   avatarBusy,
+  onVipLevelChange,
 }: {
   profile: Profile;
   editing: boolean;
@@ -674,21 +715,21 @@ const Hero = ({
   /** 当前登录者是否有权编辑该档案（自身工作台 或 超级管理员代管） */
   canEdit: boolean;
   isSuperAdmin: boolean;
-  revealPii: boolean;
-  onToggleReveal: () => void;
   onEdit: () => void;
   onSave: () => void;
   onCancel: () => void;
   onAvatarClick?: () => void;
   /** 头像上传中：头像区置灰并禁止重复点击 */
   avatarBusy?: boolean;
+  /** 用户等级变更（仅超级管理员可触发） */
+  onVipLevelChange?: (level: number) => void;
 }) => {
   const displayName = profile.realName || profile.nickname || profile.phone || '未命名';
-  const roleLabel = roleText(profile.role);
   const id = cleanCode(profile.id);
-  const regionName = profile.region?.name || profile.regionPath || '总部';
-  const dateLabel = profile.role === 'USER' ? '注册' : '入驻';
-  const dateValue = formatDate(profile.createdAt);
+  const vipColor = (profile.vipLevel ?? 0) >= 1 ? 'ac' : 'warn';
+  const memberOk = !isPreActive(profile);
+  const [vipOpen, setVipOpen] = useState(false);
+  const vipEditable = isSuperAdmin && canEdit && !vipOpen;
 
   return (
     <div
@@ -727,44 +768,53 @@ const Hero = ({
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <b style={{ fontSize: 18, color: T.ink1 }}>{displayName}</b>
-          <StatusTag type="ac">{roleLabel}</StatusTag>
+          {/* 🔴 用户等级（系统按等级规则自动计算；仅超级管理员可修改）与认证状态集成到账号板块 */}
+          {vipOpen ? (
+            <Select
+              size="small"
+              autoFocus
+              data-testid="edit-vip-level"
+              value={String(profile.vipLevel ?? 0)}
+              style={{ width: 132 }}
+              options={VIP_TIERS.map((name, i) => ({
+                value: String(i),
+                label: `${name} ${'★'.repeat(i)}`.trim(),
+              }))}
+              onChange={(v) => {
+                setVipOpen(false);
+                onVipLevelChange?.(Number(v));
+              }}
+              onBlur={() => setVipOpen(false)}
+            />
+          ) : (
+            <span
+              data-testid="hero-vip-level"
+              title={isSuperAdmin && canEdit ? '点击调整用户等级（仅超级管理员）' : undefined}
+              onClick={() => { if (isSuperAdmin && canEdit) setVipOpen(true); }}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4,
+                cursor: isSuperAdmin && canEdit ? 'pointer' : 'default',
+              }}
+            >
+              <StatusTag type={vipColor}>{vipTierName(profile.vipLevel)}</StatusTag>
+              {!!profile.vipLevel && (
+                <span style={{ color: '#EAB308', fontSize: 14, letterSpacing: 1 }}>{starStr(profile.vipLevel)}</span>
+              )}
+            </span>
+          )}
+          <span data-testid="hero-member-state">
+            <StatusTag type={memberOk ? 'ok' : 'warn'}>{memberStateText(profile)}</StatusTag>
+          </span>
           {inspecting && canEdit && <StatusTag type="warn">总台 · 代管编辑</StatusTag>}
         </div>
-        <div style={{ fontSize: 12.5, color: T.ink3, marginTop: 4 }}>
-          ID {id} · 手机 {revealPii || editing ? profile.phone || '—' : maskPhone(profile.phone)} · {regionName} ·{' '}
-          {dateLabel} {dateValue}
-          {/* 脱敏项（手机号 / 身份证号）在查看态可由超级管理员切换为明文，便于核对后再代管修改 */}
-          {isSuperAdmin && (
-            <Button
-              size="small"
-              type="link"
-              style={{ padding: '0 4px', height: 18, fontSize: 12.5 }}
-              data-testid="toggle-reveal-pii"
-              onClick={onToggleReveal}
-            >
-              {revealPii ? '隐藏敏感信息' : '显示完整信息'}
-            </Button>
-          )}
+        {/* 🔴 账号板块仅保留 ID：手机号 / 注册时间 / 区域已移出（手机号在基础数据板块） */}
+        <div style={{ fontSize: 12.5, color: T.ink3, marginTop: 4 }} data-testid="hero-id">
+          ID {id}
         </div>
       </div>
-      <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flex: 'none' }}>
-        {!canEdit ? (
-          <StatusTag type="mut">只读</StatusTag>
-        ) : editing ? (
-          <>
-            <Button icon={<SaveOutlined />} type="primary" loading={saving} onClick={onSave}>
-              保存
-            </Button>
-            <Button icon={<CloseOutlined />} onClick={onCancel}>
-              取消
-            </Button>
-          </>
-        ) : (
-          <Button icon={<EditOutlined />} type="primary" onClick={onEdit}>
-            {inspecting ? '代管编辑' : '编辑'}
-          </Button>
-        )}
-      </div>
+      {/* 🔴 账号信息板块不设「编辑」按钮（2026-11-26）：资料编辑统一由下方「基础数据」板块
+          右上角的 SectionAction 进入；此处保留占位以维持头像/昵称的右对齐留白。 */}
+      <div style={{ marginLeft: 'auto', flex: 'none', width: 8 }} />
     </div>
   );
 };
@@ -773,7 +823,8 @@ const Hero = ({
 /** 四层角色分区的公共入参：身份/安全区块需要的「只读标记 + 保存回填」额外透传 */
 type SectionProps = {
   profile: Profile;
-  editing: boolean;
+  /** 当前进入编辑态的板块：各板块独立判断，互不干涉 */
+  editingSection: EditSection | null;
   form: Partial<Record<EditableKey, string | null>>;
   setForm: React.Dispatch<React.SetStateAction<Partial<Record<EditableKey, string | null>>>>;
   /** 只读（视察他人 / 抽屉复用）：隐藏编辑与上传入口，手机号等敏感字段脱敏 */
@@ -791,11 +842,18 @@ type SectionProps = {
   /** 「长期有效」boolean 独立于 form（string 映射）；只读占位可不传 */
   longTerm?: boolean;
   setLongTerm?: (v: boolean) => void;
+  /** 板块编辑操作（各板块右上角的编辑 / 保存 / 取消）；只读版复用时不传 */
+  onStartEdit?: (s: EditSection) => void;
+  onSaveEdit?: () => void;
+  onCancelEdit?: () => void;
+  saving?: boolean;
+  /** 是否允许展示编辑按钮（自身视角或超管代管） */
+  canEdit?: boolean;
 };
 
 const RoleSections = ({
   profile,
-  editing,
+  editingSection,
   form,
   setForm,
   readOnly,
@@ -804,9 +862,17 @@ const RoleSections = ({
   onUpdated,
   longTerm,
   setLongTerm,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  saving,
+  canEdit,
 }: SectionProps) => {
   const role = profile.role;
-  const p = { profile, editing, form, setForm, readOnly, revealPii, selfView, onUpdated, longTerm, setLongTerm };
+  const p = {
+    profile, editingSection, form, setForm, readOnly, revealPii, selfView, onUpdated,
+    longTerm, setLongTerm, onStartEdit, onSaveEdit, onCancelEdit, saving, canEdit,
+  };
   if (role === 'ADMIN') return <AdminSections {...p} />;
   if (role === 'AGENT') return <AgentSections {...p} />;
   if (role === 'SERVICE_PROVIDER') return <ProviderSections {...p} />;
@@ -821,7 +887,7 @@ const RoleSections = ({
  */
 const CommonSections = ({
   profile,
-  editing,
+  editingSection,
   form,
   setForm,
   readOnly,
@@ -835,6 +901,11 @@ const CommonSections = ({
   scopeText,
   loginLevel,
   writePerm,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  saving = false,
+  canEdit = false,
 }: SectionProps & {
   idLabel: string;
   systemRole: string;
@@ -842,22 +913,51 @@ const CommonSections = ({
   loginLevel: string;
   writePerm: React.ReactNode;
 }) => {
-  const regionName = profile.region?.name || profile.regionPath || '未设置';
-  const vipColor = (profile.vipLevel ?? 0) >= 1 ? 'ac' : 'warn';
+  // 🔴 完整区域路径优先（2026-11-26）：服务端下发 regionNamePath（省 / 市 / 区），
+  //    不再只显示辖区名（profile.region.name）；逐级回退保证老数据/抽屉复用不空。
+  const regionName = profile.regionNamePath || profile.region?.name || profile.regionPath || '未设置';
+  // 「所属主管部门」按 region 自动匹配（辖区用户→服务商 / 城市服务商→代理商）；
+  // 2026-11-26：代理商的平台主管部门统一为「庆柬云文化传媒有限公司」（不再显示「管理总台」）；
+  // 管理员本身即最高层 → 管理总台；未匹配到的普通账号显示「—」。
+  const superiorText = profile.superiorOrg?.name
+    ? `${profile.superiorOrg.name}（${profile.superiorOrg.role === 'SERVICE_PROVIDER' ? '服务商' : '代理商'}）`
+    : profile.role === 'AGENT'
+      ? '庆柬云文化传媒有限公司'
+      : profile.role === 'ADMIN'
+        ? '管理总台'
+        : '—';
   const [phoneOpen, setPhoneOpen] = useState(false);
-  // 手机号明文条件：编辑态（需核对后再改）或超管已开启「显示完整信息」
-  const fullPhone = !readOnly && (editing || !!revealPii);
+  // 每板块独立编辑态：只有当前板块进入编辑时其字段可改，其它板块保持查看态
+  const basisEditing = editingSection === 'basis';
+  const scopeEditing = editingSection === 'scope';
+  const fullPhone = !readOnly && (basisEditing || !!revealPii);
+  const action = (section: EditSection) => (
+    <SectionAction
+      section={section}
+      editing={editingSection === section}
+      canEdit={canEdit && !readOnly}
+      saving={saving}
+      onEdit={onStartEdit ?? (() => {})}
+      onSave={onSaveEdit ?? (() => {})}
+      onCancel={onCancelEdit ?? (() => {})}
+    />
+  );
 
   return (
     <>
-      {/* 基础数据 —— 用户 ID | 昵称 / 手机号 / 用户等级 / 电子邮箱 | 认证状态 / 个人简介（与 web 一致） */}
-      <Panel title="基础数据" hint="账号与身份标识信息">
+      {/*
+        基础数据（参考图最终布局，8 格 4 行）：
+          用户 ID | 昵称  ·  手机号 | 注册时间  ·  电子邮箱 | 最后登录  ·  个人简介 | 写操作权限
+        🔴 用户等级 / 认证状态已集成到上方「账号」板块；「账户状态」板块内容（注册时间 / 最后登录 /
+        写操作权限）合并到本板块；账户状态标签与代管停用/恢复按钮并入「写操作权限」格。
+      */}
+      <Panel title="基础数据" hint="账号与身份标识信息" action={action('basis')}>
         <Field label={idLabel} value={cleanCode(profile.id)} />
         <EditableField
           label="昵称"
           fieldKey="nickname"
           profile={profile}
-          editing={editing}
+          editing={basisEditing}
           form={form}
           setForm={setForm}
           placeholder="未填写"
@@ -866,116 +966,43 @@ const CommonSections = ({
           <span className="pf-label">手机号</span>
           <span className="pf-val">
             {fullPhone ? profile.phone || '—' : maskPhone(profile.phone)}
-            {/* 与 web 一致：修改入口仅在编辑态出现；超管代管时走管理通道（带审计理由） */}
-            {editing && !readOnly && (
+            {basisEditing && !readOnly && (
               <Button size="small" type="link" data-testid="edit-phone" onClick={() => setPhoneOpen(true)}>
                 修改
               </Button>
             )}
           </span>
         </div>
-        {/* 用户等级：编辑态可调档（超管代管场景常见于客服补偿），查看态仍为「等级名 + ★」 */}
-        {editing && !readOnly ? (
-          <div className="pfield">
-            <span className="pf-label">用户等级</span>
-            <Select
-              size="small"
-              style={{ width: '100%' }}
-              data-testid="edit-vip-level"
-              value={String(form.vipLevel ?? profile.vipLevel ?? 0)}
-              onChange={(v) => setForm((f) => ({ ...f, vipLevel: v }))}
-              options={VIP_TIERS.map((name, i) => ({
-                value: String(i),
-                label: `${name} ${'★'.repeat(i)}`.trim(),
-              }))}
-            />
-          </div>
-        ) : (
-          <Field
-            label="用户等级"
-            value={
-              <>
-                <StatusTag type={vipColor}>{vipTierName(profile.vipLevel)}</StatusTag>
-                <span style={{ color: '#EAB308', fontSize: 14, letterSpacing: 1, marginLeft: 6 }}>
-                  {starStr(profile.vipLevel)}
-                </span>
-              </>
-            }
-          />
-        )}
+        <Field label="注册时间" value={formatDate(profile.createdAt)} />
         <EditableField
           label="电子邮箱"
           fieldKey="email"
           profile={profile}
-          editing={editing}
+          editing={basisEditing}
           form={form}
           setForm={setForm}
           placeholder="未绑定"
         />
-        <Field
-          label="认证状态"
-          value={<StatusTag type={isPreActive(profile) ? 'warn' : 'ok'}>{memberStateText(profile)}</StatusTag>}
-        />
+        <Field label="最后登录" value={formatDateTime(profile.lastLoginAt)} />
         <EditableField
           label="个人简介"
           fieldKey="bio"
           profile={profile}
-          editing={editing}
+          editing={basisEditing}
           form={form}
           setForm={setForm}
           placeholder="未填写"
           empty="—"
         />
-      </Panel>
-
-      <IdentityPanel
-        profile={profile}
-        editing={editing}
-        form={form}
-        setForm={setForm}
-        longTerm={longTerm}
-        setLongTerm={setLongTerm}
-        readOnly={readOnly}
-        revealPii={revealPii}
-      />
-      <SecurityPanel
-        profile={profile}
-        readOnly={readOnly}
-        editing={editing}
-        selfView={selfView}
-        onUpdated={onUpdated}
-      />
-
-      {/* 归属与作用域（与 web 一致：系统角色 | 所在省/市/区域 | 数据作用域 | 登录层级） */}
-      <Panel title="归属与作用域" hint="角色层级与数据可见范围">
-        <Field label="系统角色" value={systemRole} />
-        {/* 区域是档案字段（可写，服务端派生 regionPath）；系统角色 / 数据作用域 / 登录层级为派生结果，只读 */}
-        {editing && !readOnly ? (
-          <div className="pfield">
-            <span className="pf-label">所在省/市/区域</span>
-            <RegionCascader
-              value={form.regionId ?? ''}
-              onChange={(v) => setForm((f) => ({ ...f, regionId: v }))}
-              placeholder="选择省 / 市 / 区"
-            />
-          </div>
-        ) : (
-          <Field label="所在省/市/区域" value={regionName} />
-        )}
-        <Field label="数据作用域" value={scopeText} />
-        <Field label="登录层级" value={loginLevel} />
-      </Panel>
-
-      {/* 账户状态（与 web 一致：账户状态 | 注册时间 | 最后登录 | 写操作权限） */}
-      <Panel title="账户状态" hint="状态与时间信息">
         <Field
-          label="账户状态"
+          label="写操作权限"
           value={
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {writePerm}
+              {/* 账户状态（原「账户状态」板块）：超管代管可停用 / 恢复，二次确认防误停 */}
               <StatusTag type={profile.status === 'ACTIVE' ? 'ok' : 'bad'}>
                 {t(profile.status === 'ACTIVE' ? 'status.ACTIVE' : 'status.DISABLED')}
               </StatusTag>
-              {/* 超级管理员代管：账户状态属可写内容项（走既有 users/:id/status，二次确认防误停） */}
               {!selfView && !readOnly && (
                 <Button
                   size="small"
@@ -1017,9 +1044,45 @@ const CommonSections = ({
             </span>
           }
         />
-        <Field label="注册时间" value={formatDate(profile.createdAt)} />
-        <Field label="最后登录" value={formatDateTime(profile.lastLoginAt)} />
-        <Field label="写操作权限" value={writePerm} />
+      </Panel>
+
+      <IdentityPanel
+        profile={profile}
+        editing={editingSection === 'identity'}
+        form={form}
+        setForm={setForm}
+        longTerm={longTerm}
+        setLongTerm={setLongTerm}
+        readOnly={readOnly}
+        revealPii={revealPii}
+        action={action('identity')}
+      />
+      {/* 🔴 账号安全为只读板块（2026-11-26）：不设板块级「编辑」按钮；密码 / 第三方绑定走各自独立入口 */}
+      <SecurityPanel
+        profile={profile}
+        readOnly={readOnly}
+        selfView={selfView}
+        onUpdated={onUpdated}
+      />
+
+      {/* 归属与作用域（与 web 一致：角色类型 | 所在省/市/区域 | 数据作用域 | 所属主管部门） */}
+      <Panel title="归属与作用域" hint="角色层级与数据可见范围" action={action('scope')}>
+        <Field label="角色类型" value={systemRole} />
+        {/* 区域是档案字段（可写，服务端派生 regionPath）；角色类型 / 数据作用域 / 所属主管部门为派生结果，只读 */}
+        {scopeEditing && !readOnly ? (
+          <div className="pfield">
+            <span className="pf-label">所在省/市/区域</span>
+            <RegionCascader
+              value={form.regionId ?? ''}
+              onChange={(v) => setForm((f) => ({ ...f, regionId: v }))}
+              placeholder="选择省 / 市 / 区"
+            />
+          </div>
+        ) : (
+          <Field label="所在省/市/区域" value={regionName} />
+        )}
+        <Field label="数据作用域" value={scopeText} />
+        <Field label="所属主管部门" value={superiorText} />
       </Panel>
 
       <PhoneModal
@@ -1190,7 +1253,8 @@ const IdentityPanelShell = (p: {
   title: string;
   hint: string;
   children?: React.ReactNode;
-}) => <Panel title={p.title} hint={p.hint} raw>{p.children}</Panel>;
+  action?: React.ReactNode;
+}) => <Panel title={p.title} hint={p.hint} raw action={p.action}>{p.children}</Panel>;
 
 /**
  * 证件影像单元格（2026-11-12）：与「业务申请表单 · 主体资质材料」共用共享 `CertPhotoBox`。
@@ -1254,6 +1318,7 @@ const IdentityPanel = ({
   setLongTerm,
   readOnly,
   revealPii,
+  action,
 }: {
   profile: Profile;
   editing: boolean;
@@ -1265,6 +1330,8 @@ const IdentityPanel = ({
   readOnly?: boolean;
   /** 超管「显示完整信息」：查看态身份证号由掩码切明文（编辑态本就明文） */
   revealPii?: boolean;
+  /** 板块右上角独立编辑按钮 */
+  action?: React.ReactNode;
 }) => {
   const asStr = (v: unknown) => (v == null ? '' : String(v));
   const pick = (k: string, fromView: boolean) =>
@@ -1487,6 +1554,7 @@ const IdentityPanel = ({
       onPlainEdit={onPlainEdit}
       renderField={renderField}
       Panel={IdentityPanelShell}
+      panelAction={action}
       renderGrid={(children) => (
         <div className="profile-grid" data-testid="panel-identity-material">
           {children}
@@ -1766,16 +1834,17 @@ const ResetPasswordModal = ({
 const SecurityPanel = ({
   profile,
   readOnly,
-  editing,
   selfView,
   onUpdated,
+  action,
 }: {
   profile: Profile;
   readOnly?: boolean;
-  editing?: boolean;
   /** true=登录者本人（改密需原密码）；false/undefined=超级管理员代管（重置密码） */
   selfView?: boolean;
   onUpdated?: (profile: Profile) => void;
+  /** 板块右上角独立编辑按钮 */
+  action?: React.ReactNode;
 }) => {
   const [pwdOpen, setPwdOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -1788,7 +1857,7 @@ const SecurityPanel = ({
   const adminMode = selfView === false;
 
   return (
-    <Panel title="账号安全" hint="登录密码 / 第三方账号">
+    <Panel title="账号安全" hint="登录密码 / 第三方账号" action={action}>
       <ActionField
         label="登录密码"
         value={
@@ -1847,6 +1916,7 @@ const Panel = ({
   footer,
   children,
   raw = false,
+  action,
 }: {
   title: string;
   hint: string;
@@ -1857,6 +1927,8 @@ const Panel = ({
    * 故允许跳过自动 `.profile-grid` 包裹，由调用方自行提供网格外壳。
    */
   raw?: boolean;
+  /** 板块右上角独立操作（编辑 / 保存 / 取消），各板块互不干涉 */
+  action?: React.ReactNode;
 }) => (
   <div className="profile-panel" style={S.panel}>
     <div className="panel-head" style={S.panelHead}>
@@ -1864,11 +1936,64 @@ const Panel = ({
       <span className="panel-hint" style={S.hint}>
         {hint}
       </span>
+      {action}
     </div>
     {raw ? children : <div className="profile-grid">{children}</div>}
     {footer}
   </div>
 );
+
+/** 只读统计板块的编辑按钮：点击给出明确提示，保持「每板块右上角都有编辑入口」的一致性 */
+const readOnlySectionAction = (canEdit?: boolean) =>
+  canEdit ? (
+    <Button
+      size="small"
+      type="primary"
+      icon={<EditOutlined />}
+      onClick={() => message.info('该板块为系统统计数据，暂不支持手动编辑')}
+    >
+      编辑
+    </Button>
+  ) : null;
+
+/** 板块右上角「编辑 / 保存 / 取消」按钮组（与参考图一致： hint 右侧朱砂按钮） */
+const SectionAction = ({
+  section,
+  editing,
+  canEdit,
+  saving,
+  onEdit,
+  onSave,
+  onCancel,
+}: {
+  section: EditSection;
+  editing: boolean;
+  canEdit: boolean;
+  saving: boolean;
+  onEdit: (s: EditSection) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) => {
+  if (!canEdit) return null;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }} data-testid={`section-action-${section}`}>
+      {editing ? (
+        <>
+          <Button size="small" type="primary" loading={saving} icon={<SaveOutlined />} onClick={onSave}>
+            保存
+          </Button>
+          <Button size="small" icon={<CloseOutlined />} onClick={onCancel}>
+            取消
+          </Button>
+        </>
+      ) : (
+        <Button size="small" type="primary" icon={<EditOutlined />} onClick={() => onEdit(section)}>
+          编辑
+        </Button>
+      )}
+    </span>
+  );
+};
 
 const Field = ({
   label, value, fieldKey, fieldIndex,

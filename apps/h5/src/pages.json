@@ -1,0 +1,47 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "庆柬云",
+        "navigationBarBackgroundColor": "#d24830",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/login/index",
+      "style": { "navigationBarTitleText": "登录" }
+    },
+    {
+      "path": "pages/templates/index",
+      "style": { "navigationBarTitleText": "请柬模板", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/template-detail/index",
+      "style": { "navigationBarTitleText": "模板详情" }
+    },
+    {
+      "path": "pages/edit/index",
+      "style": { "navigationBarTitleText": "编辑请柬" }
+    },
+    {
+      "path": "pages/result/index",
+      "style": { "navigationBarTitleText": "制作完成" }
+    },
+    {
+      "path": "pages/works/index",
+      "style": { "navigationBarTitleText": "我的作品", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/preview/index",
+      "style": { "navigationBarTitleText": "请柬预览" }
+    }
+  ],
+  "globalStyle": {
+    "backgroundColor": "#f5f2ec",
+    "navigationBarBackgroundColor": "#d24830",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "庆柬云",
+    "enablePullDownRefresh": false
+  }
+}

@@ -43,6 +43,7 @@ import {
   CustomerServiceOutlined, // 我的客户（客户关系）
   ThunderboltOutlined, // AI 接入（平台设置 · AI 润色接入）
   TagsOutlined, // 用户画像标签字典（平台设置 · 画像口径唯一真源）
+  BookOutlined, // 字典管理（平台设置 · 部门/角色/岗位/键值对统一入口）
   SafetyCertificateOutlined, // 代理商·资格申请（自身域，区别于辖区资质审核的 SafetyOutlined）
 } from '@ant-design/icons';
 import type { LayerKey } from './permGroups';
@@ -75,20 +76,22 @@ import type { LayerKey } from './permGroups';
  * 故此处只声明语义，具体数值由 GET /api/console/badges 按角色作用域下发。
  *
  * 关键契约：每个数字都是对应业务的【新增的待处理（pending）子集】，绝不统计全表记录数。
- * 例如提现审核只数待打款、模板审核只数待审、评价与反馈只数未关闭工单、消息中心只数待审公告。
+ * 例如提现审核只数待打款、模板审核只数待审、服务评价/业务反馈只数各自未关闭工单、通知公告只数待审公告。
  */
 export type BadgeKey =
   | 'providerReview' // 服务商入驻审核：资质待审(PENDING)的服务商数（待处理子集）
   | 'withdrawals' // 提现审核：待打款(pending)的提现申请数（待处理子集）
   | 'templates' // 模板审核：待审(PENDING)的模板数（待处理子集）
-  | 'feedback' // 评价与反馈中心：未关闭(待处理)的工单数（待处理子集，非全表）
-  | 'messages' // 消息中心：待审核(PENDING)的公告数（待处理子集）
+  | 'feedback' // 服务商/代理商/用户视角·评价反馈：未关闭(待处理)的工单数（待处理子集，非全表）
+  | 'serviceReviews' // 总台·服务评价：未关闭的「好评感谢/投诉」工单数（PRAISE+COMPLAINT，待处理子集）
+  | 'businessFeedback' // 总台·业务反馈：未关闭的「建议/咨询/申诉/售后/其他」工单数（待处理子集）
+  | 'messages' // 总台·通知公告：待审核(PENDING)的公告数（待处理子集）
   | 'orders' // 订单处理：已支付待履约(paid)的订单数（服务商待处理子集）
   | 'noticeUnread' // 用户视角·通知公告：本人可见、已发布、未读(无回执)的公告数
   | 'messagePending' // 用户视角·业务消息：本人可见、已发布、未读(无回执)的业务消息数（待处理子集）
   | 'feedbackPending' // 用户视角·我的反馈：本人发起、未关闭的工单数（待回复子集）
-  | 'joinPending' // 服务商/代理商·团队管理：本组织收到的「加入团队」在途(PENDING)申请数
-  | 'joinPendingAll' // 总台·团队管理：全平台跨组织「加入团队」在途(PENDING)申请总数（治理监察台角标）
+  | 'joinPending' // 服务商/代理商·入团管理：本组织收到的「加入团队」在途(PENDING)申请数
+  | 'joinPendingAll' // 总台·入团管理：全平台跨组织「加入团队」在途(PENDING)申请总数（治理监察台角标）
   // ── 代理商视角新增角标语义键（v2 红线闸口 + 辖区治理）──
   | 'onboarding' // 代理商·入驻审批：辖区待初审/复审的入驻申请数
   | 'qualification' // 代理商·资质审核：辖区资质待审数
@@ -106,7 +109,8 @@ export type BadgeKey =
 /**
  * 侧栏分组键。
  * 2026-09-01 调整：
- *  - 「评价与反馈」「消息中心」两个模块合并为一个「评价与反馈」分组；
+ *  - 总台「消息中心」分组（message）统一承载 通知公告 / 服务评价 / 业务反馈 三菜单；
+ *    （历史：曾名为「评价与反馈」分组，2026-11-23 更名并对齐全平台命名规范）
  *  - 「系统」分组更名为「系统设置」；
  *  - 「区域管理」由「总览与治理」移入「系统设置」。
  * 2026-09-09 调整（用户视角原型还原）：
@@ -166,7 +170,7 @@ export const GROUP_ORDER: MenuGroupKey[] = [
   'invitation',
   'qualification',
   'finance',
-  // ── 总台治理专属：合同中枢（财务中心之后、评价与反馈之前）──
+  // ── 总台治理专属：合同中枢（财务中心之后、消息中心之前）──
   'contract',
   'feedback',
   'message',
@@ -303,16 +307,23 @@ export const resources: ResourceProps[] = [
     list: '/admin/withdrawals',
     meta: META('提现审核', 'console', { group: 'finance', icon: <TransactionOutlined />, badgeKey: 'withdrawals' }),
   },
-  // 评价与反馈分组：原「评价与反馈」「消息中心」两个模块合并（二级菜单：消息中心 / 评价与反馈中心）
+  // 消息中心分组（全平台统一命名）：总台三菜单 = 通知公告 / 服务评价 / 业务反馈。
+  // 2026-11-23：原「评价与反馈」分组更名并复用 message 分组键（其余视角 feedback 分组保持不变）；
+  // 原「评价与反馈中心」按工单类型拆为「服务评价」(PRAISE/COMPLAINT) 与「业务反馈」(其余类型)。
   {
     name: 'admin/messages',
     list: '/admin/messages',
-    meta: META('消息中心', 'console', { group: 'feedback', icon: <NotificationOutlined />, badgeKey: 'messages' }),
+    meta: META('通知公告', 'console', { group: 'message', icon: <NotificationOutlined />, badgeKey: 'messages' }),
   },
   {
-    name: 'admin/feedback',
-    list: '/admin/feedback',
-    meta: META('评价与反馈中心', 'console', { group: 'feedback', icon: <CommentOutlined />, badgeKey: 'feedback' }),
+    name: 'admin/service-evaluations',
+    list: '/admin/service-evaluations',
+    meta: META('服务评价', 'console', { group: 'message', icon: <StarOutlined />, badgeKey: 'serviceReviews' }),
+  },
+  {
+    name: 'admin/business-feedback',
+    list: '/admin/business-feedback',
+    meta: META('业务反馈', 'console', { group: 'message', icon: <CommentOutlined />, badgeKey: 'businessFeedback' }),
   },
   // 入驻审批台（总台 ADMIN）：用户「入驻」资格升级隧道的两阶段审核（IA-6：group 由 ops → recruit，归入「招商拓展」首位）
   {
@@ -333,18 +344,18 @@ export const resources: ResourceProps[] = [
     list: '/regions',
     meta: META('区域管理', 'console', { group: 'system', icon: <EnvironmentOutlined /> }),
   },
-  // ── 团队管理（总台治理视角）：跨组织全量「加入团队」申请监察台 ──
+  // ── 入团管理（总台治理视角）：跨组织全量「加入团队」申请监察台 ──
   // 原置于「工作台设置」独立分组；该分组仅承载此一项、对总台已无意义，
   // 本轮迁移至「平台设置」分组、置于「角色与权限」之上（与 SP/AGENT 视角的 teamsetting 分组解耦）。
   {
     name: 'admin/team',
     list: '/admin/team',
-    meta: META('团队管理', 'console', { group: 'system', icon: <TeamOutlined />, badgeKey: 'joinPendingAll' }),
+    meta: META('入团管理', 'console', { group: 'system', icon: <TeamOutlined />, badgeKey: 'joinPendingAll' }),
   },
   {
     name: 'admin/roles',
     list: '/admin/roles',
-    meta: META('角色与权限', 'console', { group: 'system', icon: <SafetyOutlined /> }),
+    meta: META('员工管理', 'console', { group: 'system', icon: <SafetyOutlined /> }),
   },
   {
     name: 'account/profile',
@@ -362,6 +373,28 @@ export const resources: ResourceProps[] = [
     name: 'admin/profile-tags',
     list: '/admin/profile-tags',
     meta: META('用户画像标签字典', 'console', { group: 'system', icon: <TagsOutlined /> }),
+  },
+  // ── 字典管理（平台设置组）：部门名称 / 角色名称 / 岗位名称 / 键值对，同一入口多 Tab，ADMIN 维护。──
+  {
+    name: 'admin/platform-dicts',
+    list: '/admin/platform-dicts',
+    meta: META('字典管理', 'console', { group: 'system', icon: <BookOutlined /> }),
+  },
+  // ── 组织与权限治理（阶段二~四）：岗位字典 / 角色模板 / 组织部门 ──
+  {
+    name: 'admin/org-posts',
+    list: '/admin/org-posts',
+    meta: META('岗位管理', 'console', { group: 'system', icon: <TagsOutlined /> }),
+  },
+  {
+    name: 'admin/role-templates',
+    list: '/admin/role-templates',
+    meta: META('角色管理', 'console', { group: 'system', icon: <SafetyCertificateOutlined /> }),
+  },
+  {
+    name: 'admin/org-depts',
+    list: '/admin/org-depts',
+    meta: META('部门管理', 'console', { group: 'system', icon: <ApartmentOutlined /> }),
   },
   {
     name: 'admin/ai-providers',
@@ -571,16 +604,38 @@ export const resources: ResourceProps[] = [
     list: '/agent/messages',
     meta: META('业务消息', 'agent', { group: 'message', icon: <BellOutlined />, badgeKey: 'agentMessages' }),
   },
-  // ── 工作台设置（2026-09-23：与服务商侧完全对齐，拆为「团队管理」+「员工角色」）──
+  // ── 工作台设置（2026-09-23：与服务商侧完全对齐，拆为「入团管理」+「员工角色」）──
   {
     name: 'agent/team',
     list: '/agent/team',
-    meta: META('团队管理', 'agent', { group: 'teamsetting', icon: <TeamOutlined />, badgeKey: 'joinPending' }),
+    meta: META('入团管理', 'agent', { group: 'teamsetting', icon: <TeamOutlined />, badgeKey: 'joinPending' }),
   },
   {
     name: 'agent/roles',
     list: '/agent/roles',
-    meta: META('员工角色', 'agent', { group: 'teamsetting', icon: <SafetyOutlined /> }),
+    meta: META('员工管理', 'agent', { group: 'teamsetting', icon: <SafetyOutlined /> }),
+  },
+  // ── 组织与权限治理（v1.2 分层嵌入）：岗位字典(只读) / 角色模板 / 组织部门 / 操作日志(只读) ──
+  //    组织级治理属拥有者能力：不在 MEMBER_MENU_PERMS 登记 → 成员侧 fail-closed 不可见。
+  {
+    name: 'agent/org-posts',
+    list: '/agent/org-posts',
+    meta: META('岗位管理', 'agent', { group: 'teamsetting', icon: <TagsOutlined /> }),
+  },
+  {
+    name: 'agent/role-templates',
+    list: '/agent/role-templates',
+    meta: META('角色管理', 'agent', { group: 'teamsetting', icon: <SafetyCertificateOutlined /> }),
+  },
+  {
+    name: 'agent/org-depts',
+    list: '/agent/org-depts',
+    meta: META('部门管理', 'agent', { group: 'teamsetting', icon: <ApartmentOutlined /> }),
+  },
+  {
+    name: 'agent/org-audit',
+    list: '/agent/org-audit',
+    meta: META('操作日志', 'agent', { group: 'teamsetting', icon: <HistoryOutlined /> }),
   },
   {
     name: 'account/profile-agent',
@@ -743,18 +798,39 @@ export const resources: ResourceProps[] = [
     list: '/sp/messages',
     meta: META('业务消息', 'provider', { group: 'message', icon: <BellOutlined />, badgeKey: 'messagePending' }),
   },
-  // ── 工作台设置（2026-09-23 拆分：「团队与角色」→「团队管理」+「员工角色」）──
-  // 团队管理：引入按钮（web 端「入驻申请」加入隧道）→ 接收 / 拒绝
+  // ── 工作台设置（2026-09-23 拆分：「团队与角色」→「入团管理」+「员工角色」）──
+  // 入团管理：引入按钮（web 端「入驻申请」加入隧道）→ 接收 / 拒绝
   {
     name: 'sp/team',
     list: '/sp/team',
-    meta: META('团队管理', 'provider', { group: 'teamsetting', icon: <TeamOutlined />, badgeKey: 'joinPending' }),
+    meta: META('入团管理', 'provider', { group: 'teamsetting', icon: <TeamOutlined />, badgeKey: 'joinPending' }),
   },
   // 员工角色：已组队成员的岗位 / 权限配置（仍走 provider/team API）
   {
     name: 'sp/roles',
     list: '/sp/roles',
-    meta: META('员工角色', 'provider', { group: 'teamsetting', icon: <SafetyOutlined /> }),
+    meta: META('员工管理', 'provider', { group: 'teamsetting', icon: <SafetyOutlined /> }),
+  },
+  // ── 组织与权限治理（v1.2 分层嵌入）：岗位字典(只读) / 角色模板 / 组织部门 / 操作日志(只读) ──
+  {
+    name: 'sp/org-posts',
+    list: '/sp/org-posts',
+    meta: META('岗位管理', 'provider', { group: 'teamsetting', icon: <TagsOutlined /> }),
+  },
+  {
+    name: 'sp/role-templates',
+    list: '/sp/role-templates',
+    meta: META('角色管理', 'provider', { group: 'teamsetting', icon: <SafetyCertificateOutlined /> }),
+  },
+  {
+    name: 'sp/org-depts',
+    list: '/sp/org-depts',
+    meta: META('部门管理', 'provider', { group: 'teamsetting', icon: <ApartmentOutlined /> }),
+  },
+  {
+    name: 'sp/org-audit',
+    list: '/sp/org-audit',
+    meta: META('操作日志', 'provider', { group: 'teamsetting', icon: <HistoryOutlined /> }),
   },
   {
     name: 'account/profile-provider',

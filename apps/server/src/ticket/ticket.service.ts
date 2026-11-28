@@ -15,6 +15,14 @@ const ticketInclude = {
   assignee: { select: { id: true, nickname: true, phone: true, role: true } },
 } as const;
 
+/**
+ * 总台「服务评价 / 业务反馈」分类口径（2026-11-23 原「评价与反馈中心」拆分）。
+ * 服务评价 = 对服务的直接评价与投诉；业务反馈 = 建议 / 咨询 / 申诉 / 售后 / 其他。
+ * 两组合计覆盖 TicketType 全集，无遗漏、无交叉（角标与列表共用同一真源）。
+ */
+export const SERVICE_REVIEW_TYPES = ['PRAISE', 'COMPLAINT'] as const;
+export const BUSINESS_FEEDBACK_TYPES = ['SUGGESTION', 'CONSULT', 'APPEAL', 'AFTERSALE', 'OTHER'] as const;
+
 @Injectable()
 export class TicketService {
   constructor(private readonly prisma: PrismaService) {}
@@ -81,10 +89,17 @@ export class TicketService {
 
   async list(
     user: JwtUser,
-    params: { type?: string; status?: string; escalated?: boolean },
+    params: { type?: string; types?: string; status?: string; escalated?: boolean },
   ) {
     const where: Prisma.TicketWhereInput = this.scopeWhere(user);
-    if (params.type) where.type = params.type as Prisma.TicketWhereInput['type'];
+    // types=PRAISE,COMPLAINT → 多类型分类过滤（总台服务评价 / 业务反馈拆分页使用）；
+    // 保留单 type 入参兼容既有调用方，types 优先。非法/空值忽略，避免拼出空 in:[] 误伤。
+    const types = (params.types ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+    if (types.length) {
+      where.type = { in: types } as Prisma.TicketWhereInput['type'];
+    } else if (params.type) {
+      where.type = params.type as Prisma.TicketWhereInput['type'];
+    }
     // 「待处理」= 未关闭（与侧栏角标 feedback 同口径）；其余为单一状态精确匹配
     if (params.status === 'not_closed') where.status = { not: 'CLOSED' };
     else if (params.status) where.status = params.status as Prisma.TicketWhereInput['status'];

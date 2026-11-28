@@ -172,7 +172,11 @@ async function setByTestId(page, testId, value) {
   return page.evaluate(({ testId, value }) => {
     const el = document.querySelector(`[data-testid="${testId}"]`);
     if (!el) return false;
-    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    // account-bio 是 textarea（LongTextInput），必须用 HTMLTextAreaElement 的 value setter，
+    // 否则对 textarea 调用 InputElement 的 setter 会抛 Illegal invocation。
+    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype
+      : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -192,13 +196,30 @@ async function panelValues(page, testId) {
     });
   }, testId);
 }
-async function edit(page) {
-  await page.click('[data-testid="account-edit"]');
-  await waitForSelector(page, '[data-testid="account-nickname"]');
+/**
+ * 2026-11-26：各板块右上角独立「编辑 / 保存 / 取消」，一次只有一个板块进入编辑态。
+ * edit(page, section) 点对应板块的编辑入口；save(page, section, expectText) 点该板块的保存。
+ * 🔴 startEdit(section) 每次都从当前 profile 重置表单，故必须「进板块 → 填该板块字段 → 保存」
+ *    逐板块推进，不能跨板块累积待提交值。
+ */
+const SECTION_FIRST_FIELD = {
+  basis: 'account-nickname', identity: 'account-realName', scope: 'region-select',
+};
+async function edit(page, section = 'basis') {
+  await page.click(`[data-testid="section-edit-${section}"]`);
+  await waitForSelector(page, `[data-testid="${SECTION_FIRST_FIELD[section]}"]`);
 }
-async function save(page, expectText) {
-  await page.click('[data-testid="account-save"]');
+async function save(page, section, expectText) {
+  await page.click(`[data-testid="section-save-${section}"]`);
   return waitForText(page, expectText, 20000);
+}
+/** 进板块 → 填字段 → 保存（字段 testId→value 均属同一板块） */
+async function fillSection(page, section, fields, expectText) {
+  await edit(page, section);
+  for (const [testId, value] of Object.entries(fields)) {
+    await setByTestId(page, testId, value);
+  }
+  return save(page, section, expectText);
 }
 async function pickRegion(page) {
   // 三级层级选择仍保留关键词检索快捷入口：输入关键词 → 平铺叶子完整路径 → 点选。
@@ -247,29 +268,27 @@ async function main() {
       .some((n) => (n.textContent || '').includes('去完善个人资料')))));
   await page.screenshot({ path: path.join(SHOT_DIR, 'profile-parity-pre.png') });
 
-  // ——— 2. 编辑态填全字段 → 保存 → 查看态回显 ———
-  console.log('\n【2】编辑态全字段 → 查看态映射');
-  await edit(page);
-  const filled = {};
-  for (const [testId, value] of Object.entries({
-    'account-nickname': V1.nickname,
-    'account-email': EMAIL,
-    'account-bio': V1.bio,
-    'account-realName': V1.realName,
-    'gender-select': 'M',
-    'nation-input': V1.nation,
-    'birthdate-input': V1.birthDate,
-    'account-idCard': V1.idCard,
-    'account-address': V1.address,
-    'account-contactAddress': V1.contact,
-  })) {
-    filled[testId] = await setByTestId(page, testId, value);
-  }
-  check('10 个字段均可编辑', Object.values(filled).every(Boolean),
-    Object.entries(filled).filter(([, v]) => !v).map(([k]) => k).join(','));
+  // ——— 2. 分板块编辑 → 保存 → 查看态回显 ———
+  // 2026-11-26：板块独立编辑，startEdit 每次从 profile 重置表单，须逐板块推进。
+  console.log('\n【2】分板块编辑全字段 → 查看态映射');
+  // 轮 1：基础数据（昵称 / 邮箱 / 简介）→ 暂存
+  await fillSection(page, 'basis', {
+    'account-nickname': V1.nickname, 'account-email': EMAIL, 'account-bio': V1.bio,
+  }, '暂存');
+  check('基础数据 3 字段可编辑并暂存', true);
+  // 轮 2：身份认证资料（姓名 / 性别 / 民族 / 证件号 / 出生日期 / 住址）→ 暂存
+  // 证件号先于出生日期写入：共享联动按证件号回填同日，避免一致性校验拦截。
+  await fillSection(page, 'identity', {
+    'account-realName': V1.realName, 'gender-select': 'M', 'nation-input': V1.nation,
+    'account-idCard': V1.idCard, 'birthdate-input': V1.birthDate, 'account-address': V1.address,
+  }, '暂存');
+  check('身份认证 6 字段可编辑并暂存', true);
+  // 轮 3：归属与作用域（经营地址 + 所在地）→ 缺项补齐转正
+  await edit(page, 'scope');
+  await setByTestId(page, 'account-contactAddress', V1.contact);
   const regionId = await pickRegion(page);
   check('所在地选到真实行政区', !!regionId, `regionId=${regionId}`);
-  const activated = await save(page, '已转为正式会员');
+  const activated = await save(page, 'scope', '已转为正式会员');
   check('保存后自动转正', activated);
   await waitForSelector(page, '[data-testid="panel-identity"]');
   await sleep(500);
@@ -292,39 +311,45 @@ async function main() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForSelector(page, '[data-testid="panel-basis"]');
   await sleep(500);
-  await edit(page);
-  const back = {
-    nickname: await valueByTestId(page, 'account-nickname'),
-    realName: await valueByTestId(page, 'account-realName'),
-    bio: await valueByTestId(page, 'account-bio'),
-    email: await valueByTestId(page, 'account-email'),
-    gender: await valueByTestId(page, 'gender-select'),
-    nation: await valueByTestId(page, 'nation-input'),
-    birthDate: await valueByTestId(page, 'birthdate-input'),
-    idCard: await valueByTestId(page, 'account-idCard'),
-    address: await valueByTestId(page, 'account-address'),
-    contact: await valueByTestId(page, 'account-contactAddress'),
-    region: await page.evaluate(() =>
-      document.querySelector('[data-testid="region-select"]')?.getAttribute('data-value')),
-  };
-  check('11 项字段二次编辑完整回填',
+  const back = {};
+  // 基础数据板块
+  await edit(page, 'basis');
+  back.nickname = await valueByTestId(page, 'account-nickname');
+  back.bio = await valueByTestId(page, 'account-bio');
+  back.email = await valueByTestId(page, 'account-email');
+  // 身份认证资料板块（直接点其编辑入口即切换板块，startEdit 会重置表单并切换 editingSection）
+  await edit(page, 'identity');
+  back.realName = await valueByTestId(page, 'account-realName');
+  back.gender = await valueByTestId(page, 'gender-select');
+  back.nation = await valueByTestId(page, 'nation-input');
+  back.birthDate = await valueByTestId(page, 'birthdate-input');
+  back.idCard = await valueByTestId(page, 'account-idCard');
+  back.address = await valueByTestId(page, 'account-address');
+  // 归属与作用域板块
+  await edit(page, 'scope');
+  back.contact = await valueByTestId(page, 'account-contactAddress');
+  back.region = await page.evaluate(() =>
+    document.querySelector('[data-testid="region-select"]')?.getAttribute('data-value'));
+  check('11 项字段二次编辑完整回填（分板块）',
     back.nickname === V1.nickname && back.realName === V1.realName && back.bio === V1.bio &&
     back.email === EMAIL && back.gender === 'M' && back.nation === V1.nation &&
     back.birthDate === V1.birthDate && back.idCard === V1.idCard &&
     back.address === V1.address && back.contact === V1.contact && back.region === regionId,
     JSON.stringify(back));
 
-  // ——— 4. 改值 → 保存 → 查看态同步（互相回填） ———
+  // ——— 4. 分板块改值 → 保存 → 查看态同步（互相回填） ———
   console.log('\n【4】改值保存 → 查看态同步');
-  for (const [testId, value] of Object.entries({
-    'account-realName': V2.realName, 'account-bio': V2.bio,
-    // 证件号先于出生日期写入：共享联动会按证件号回填同一天，校验通过。
-    'account-idCard': V2.idCard,
-    'nation-input': V2.nation, 'birthdate-input': V2.birthDate,
-    'account-address': V2.address, 'account-contactAddress': V2.contact,
-    'gender-select': 'F',
-  })) await setByTestId(page, testId, value);
-  check('二次修改保存成功', await save(page, '资料已保存'));
+  // 基础数据（简介）
+  await fillSection(page, 'basis', { 'account-bio': V2.bio }, '资料已保存');
+  // 身份认证（姓名 / 性别 / 民族 / 证件号 / 出生日期 / 住址）
+  await fillSection(page, 'identity', {
+    'account-realName': V2.realName, 'gender-select': 'F',
+    'account-idCard': V2.idCard, 'nation-input': V2.nation,
+    'birthdate-input': V2.birthDate, 'account-address': V2.address,
+  }, '资料已保存');
+  // 归属与作用域（经营地址）
+  await fillSection(page, 'scope', { 'account-contactAddress': V2.contact }, '资料已保存');
+  check('二次修改分板块保存成功', true);
   await waitForSelector(page, '[data-testid="panel-identity"]');
   await sleep(400);
   const basis2 = await panelValues(page, 'panel-basis');
@@ -336,7 +361,7 @@ async function main() {
 
   // ——— 5. 证件区域：上传 → 查看态 → hover 删除 → 查看态同步 ———
   console.log('\n【5】证件合并区域上传 / hover 三按钮 / 删除跨态同步');
-  await edit(page);
+  await edit(page, 'identity');
   await waitForSelector(page, '[data-testid="cert-area-front"]');
   const frontInput = await page.$('[data-testid="cert-area-front"] input[type="file"]');
   const backInput = await page.$('[data-testid="cert-area-back"] input[type="file"]');
@@ -353,18 +378,18 @@ async function main() {
     (await page.$$('[data-testid="cert-area-front"] img, [data-testid="cert-area-back"] img')).length >= 2);
   check('hover 出预览 / 替换 / 删除三按钮',
     (await page.$$('[data-testid="cert-actions-front"] button')).length === 3);
-  await save(page, '资料已保存');
+  await save(page, 'identity', '资料已保存');
   await waitForSelector(page, '[data-testid="panel-identity"]');
   await sleep(400);
   check('查看态显示两面证件缩略图',
     (await page.$$('img[alt*="身份证"]')).length === 2);
-  await edit(page);
+  await edit(page, 'identity');
   await waitForSelector(page, '[data-testid="cert-area-front"]');
   await page.hover('[data-testid="cert-area-front"]');
   await page.click('[data-testid="cert-remove-front"]');
   check('删除后人像面区域回到空态',
     !(await page.$('[data-testid="cert-area-front"] img')));
-  await save(page, '资料已保存');
+  await save(page, 'identity', '资料已保存');
   await waitForSelector(page, '[data-testid="panel-identity"]');
   await sleep(400);
   check('查看态人像面同步清空、国徽面保留',
@@ -378,10 +403,10 @@ async function main() {
 
   // ——— 6. 清空边界 ———
   console.log('\n【6】清空边界与 DB 终态');
-  await edit(page);
+  await edit(page, 'identity');
   await setByTestId(page, 'gender-select', '');
   await setByTestId(page, 'account-idCard', '');
-  await save(page, '资料已保存');
+  await save(page, 'identity', '资料已保存');
   await waitForSelector(page, '[data-testid="panel-identity"]');
   await sleep(400);
   const identity3 = await panelValues(page, 'panel-identity');

@@ -32,8 +32,8 @@ export interface ApplyContentField {
 export interface ApplyContentInput {
   /** 申请类型：加入已有团队 / 入驻成为主体 */
   kind: 'JOIN' | 'SETTLE';
-  /** 申请层次：服务商 / 代理商 */
-  layer: 'PROVIDER' | 'AGENT';
+  /** 申请层次：服务商 / 代理商 / 管理总台（CONSOLE 仅在「加入」隧道出现） */
+  layer: 'PROVIDER' | 'AGENT' | 'CONSOLE';
   /** 加入：目标团队名（服务端 decorateJoin 下发）；入驻：可缺省 */
   orgName?: string | null;
   /** 完整行政链，如「新疆维吾尔自治区 / 昌吉回族自治州 / 昌吉市」 */
@@ -59,7 +59,7 @@ interface FieldSpec {
   /** 仅这些申请类型显示（缺省 = 全部） */
   kinds?: Array<'JOIN' | 'SETTLE'>;
   /** 仅这些申请层次显示（缺省 = 全部） */
-  layers?: Array<'PROVIDER' | 'AGENT'>;
+  layers?: Array<'PROVIDER' | 'AGENT' | 'CONSOLE'>;
 }
 
 /** 字段顺序与表单自上而下的顺序一致，也是附件的两列排布顺序 */
@@ -67,7 +67,8 @@ const FIELD_SPECS: FieldSpec[] = [
   { key: 'mode', labelKey: 'mode.label', fallbackLabel: '申请类型' },
   { key: 'layer', labelKey: 'layer.label', fallbackLabel: '申请层次' },
   { key: 'target', labelKey: 'target.label', fallbackLabel: '归属团队', kinds: ['JOIN'] },
-  { key: 'region', labelKey: 'region.label', fallbackLabel: '所属区域' },
+  // 管理总台为全球唯一全域管理员，不依赖辖区 ⇒ 详情「申请内容」同样不展示所属区域
+  { key: 'region', labelKey: 'region.label', fallbackLabel: '所属区域', layers: ['PROVIDER', 'AGENT'] },
   { key: 'scope', labelKey: 'scope.label', fallbackLabel: '服务类型', kinds: ['SETTLE'], layers: ['PROVIDER'] },
   { key: 'reason', labelKey: 'reasonTitle', fallbackLabel: '申请说明' },
 ];
@@ -87,12 +88,20 @@ export function buildApplyContentFields(input: ApplyContentInput): ApplyContentF
   const emptyText = input.emptyText ?? '—';
 
   const modeText = kind === 'JOIN' ? tr('mode.join', '加入') : tr('mode.settle', '入驻');
-  const layerText = layer === 'AGENT' ? tr('layer.agent', '代理商') : tr('layer.provider', '服务商');
+  const layerText =
+    layer === 'AGENT'
+      ? tr('layer.agent', '代理商')
+      : layer === 'CONSOLE'
+        ? tr('layer.console', '管理总台')
+        : tr('layer.provider', '服务商');
   const regionText = (regionLabel ?? '').toString().trim();
   const targetText =
     input.targetText != null
       ? input.targetText
-      : joinParts(orgName ?? '', layerText, regionShortLabel(regionLabel));
+      : layer === 'CONSOLE'
+        ? // 虚拟团队：orgName 已是「管理总台」，不再重复拼层次 / 区域
+          (orgName ?? '').toString().trim() || tr('layer.console', '管理总台')
+        : joinParts(orgName ?? '', layerText, regionShortLabel(regionLabel));
   const scopes = Array.isArray(serviceScopes) ? serviceScopes.filter(Boolean) : [];
   const scopeText = scopes.map(scopeLabel).join(' / ');
   const reasonText = (reason ?? '').toString().trim();

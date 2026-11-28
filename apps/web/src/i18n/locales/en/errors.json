@@ -5,7 +5,10 @@
     "password": "Password",
     "submit": "Log in",
     "noAccount": "No account?",
-    "register": "Sign up"
+    "register": "Sign up",
+    "identityLabel": "Login as",
+    "roleUser": "Regular user",
+    "roleAdmin": "Administrator"
   },
   "register": {
     "title": "Sign up",
@@ -113,7 +116,8 @@
     "tooManyRequests": "Too many attempts, please try again later",
     "loginServerError": "Login failed, please try again later",
     "resetTokenInvalid": "Reset code invalid or expired",
-    "accountDisabled": "Account disabled, please contact support or an administrator to restore it"
+    "accountDisabled": "Account disabled, please contact support or an administrator to restore it",
+    "adminNoMembership": "Your account is not a member of any team, so you cannot sign in to the console as an administrator. Please sign in as a regular user, or contact an administrator to join a team."
   },
   "forgot": {
     "title": "Forgot password",

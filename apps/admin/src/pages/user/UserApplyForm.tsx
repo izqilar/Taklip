@@ -39,7 +39,7 @@
  *      · from=sp —— 提交 / 取消后回跳 /sp/qualification-apply，而非错跳 /user/apply。
  *    from 缺省时行为与第九轮完全一致（回 /user/apply），web 端零改动。
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, Checkbox, message } from 'antd';
 import { LongTextArea } from '../../components/ui/LongTextArea';
@@ -61,8 +61,18 @@ import {
   type IdentityMaterialFields,
 } from '@h5design/qualification';
 import { CertPhotoBox } from '@h5design/qualification-ui';
+import {
+  clearApplyDraft,
+  formatDraftTime,
+  readApplyDraft,
+  writeApplyDraft,
+  type ApplyDraftForm,
+} from '@h5design/qualification-ui';
 
 type ApplyMode = ApplyKind;
+
+/** 申请层次合法枚举（草稿恢复时做形状校验；与 web `ApplyForm.tsx` 同一组值） */
+const ORG_LAYERS: OrgLayer[] = ['PROVIDER', 'AGENT', 'CONSOLE'];
 
 interface RegionNode {
   id: string;
@@ -175,8 +185,20 @@ export const UserApplyForm = () => {
   const [targetFallback, setTargetFallback] = useState<JoinTarget | null>(null);
   const [editLoading, setEditLoading] = useState(!!editId);
   const [loadError, setLoadError] = useState('');
+  /* ── 本地暂存（草稿）：端 + 视察对象 + 原单 id 隔离，与 web 端同一存储契约 ── */
+  const draftScope = `admin:${uid || 'self'}:${editId || 'new'}`;
+  /** 已恢复的暂存快照（提示条显示时间 + 清除入口） */
+  const [draftRestored, setDraftRestored] = useState<{ savedAt: number } | null>(null);
+  /** 「暂存」内联回执（与 web 端同款：明确「申请仍未提交」） */
+  const [draftToast, setDraftToast] = useState('');
+  /** 每个 scope 只自动恢复一次；重提详情载入完成后才执行，避免被原单回填覆盖 */
+  const draftRestoredRef = useRef(false);
+  /** 用户手动改过的身份字段（含草稿恢复值）：dashboard profile 异步到达时不得回灌覆盖 */
+  const touchedRef = useRef<Set<keyof IdentityMaterialFields>>(new Set());
 
   const isJoin = mode === 'JOIN';
+  /** 加入管理总台：虚拟团队（orgId='console'），无辖区、无归属团队、无主体资质材料 */
+  const isConsoleJoin = isJoin && layer === 'CONSOLE';
   /** 「主体资质材料」显示范围：入驻全层次 + 加入 × 服务商 / 代理商（与 web 端同口径）。
    *  🔴 2026-11-12：与 web 表单共用同一段板块 JSX，不在运营端另建第二份实现。 */
   const showMaterialPanel = !isAgentNewApply && (!isJoin || layer === 'PROVIDER' || layer === 'AGENT');
@@ -209,7 +231,8 @@ export const UserApplyForm = () => {
   const targets = useCustom<JoinTarget[]>({
     url: `user/join-targets?orgType=${layer}&regionId=${selectedRegion?.id ?? ''}&keyword=${encodeURIComponent(keyword)}`,
     method: 'get',
-    queryOptions: { retry: false, enabled: isJoin },
+    // 管理总台为虚拟团队，没有可检索的归属团队候选
+    queryOptions: { retry: false, enabled: isJoin && !isConsoleJoin },
   }).data?.data;
   /** 重提时把原团队并入候选：否则原团队已下线 / 改名时下拉里选不到，提交会被「请选择团队」拦死 */
   const targetOptions = useMemo(() => {
@@ -223,7 +246,16 @@ export const UserApplyForm = () => {
    * 逐字段合并而非整体覆盖：dashboard.profile 恒为完整 User 表投影，可补齐登录态缺的 8 个字段；
    * 同时不覆盖用户已输入 / 修改的值（运营端代管他人时 profile 会异步刷新）。 */
   useEffect(() => {
-    if (profile) setIdentity((prev) => mergeIdentityMaterial(prev, readIdentityMaterial(profile)));
+    if (!profile) return;
+    setIdentity((prev) => {
+      const merged = mergeIdentityMaterial(prev, readIdentityMaterial(profile));
+      if (touchedRef.current.size === 0) return merged;
+      const out: IdentityMaterialFields = { ...merged };
+      touchedRef.current.forEach((k) => {
+        (out as unknown as Record<string, unknown>)[k] = prev[k];
+      });
+      return out;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileKey]);
 
@@ -255,24 +287,30 @@ export const UserApplyForm = () => {
         setEditOriginStatus(q.status === 'WITHDRAWN' ? 'WITHDRAWN' : 'REJECTED');
         setEditOriginCode(q.code ?? '');
         setReason(q.reason ?? '');
-        setFallbackRegion({ regionPath: q.regionPath ?? null, label: q.regionLabel ?? null });
-        setEditRegionPath(q.regionPath ?? null);
+        // 管理总台是全球唯一全域管理员，不依赖辖区：重提时不回填 / 不提示区域，也不做区域反查
+        const isConsoleOrigin = q.orgType === 'CONSOLE';
+        setFallbackRegion(
+          isConsoleOrigin ? null : { regionPath: q.regionPath ?? null, label: q.regionLabel ?? null },
+        );
+        setEditRegionPath(isConsoleOrigin ? null : q.regionPath ?? null);
         if (q.orgType || editKindParam === 'JOIN') {
           // JOIN 隧道：TeamJoinApplication 有 orgType；资格申请为 kind
           setEditKind('JOIN');
           setMode('JOIN');
-          setLayer(q.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER');
-          setTargetId(q.orgId ?? '');
+          // 🔴 CONSOLE 不得回落成 PROVIDER：否则重提会把 orgType 改错并带上虚拟 orgId='console'
+          //    去查真实 User，后端必然 404「目标团队不存在」
+          setLayer(isConsoleOrigin ? 'CONSOLE' : q.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER');
+          setTargetId(isConsoleOrigin ? '' : q.orgId ?? '');
           setTargetFallback(
-            q.orgId
-              ? {
+            isConsoleOrigin || !q.orgId
+              ? null
+              : {
                   id: q.orgId,
                   name: q.orgName ?? A('originalTeam', '原团队'),
                   phone: null,
                   regionLabel: q.regionLabel ?? null,
                   regionPath: q.regionPath ?? null,
-                }
-              : null,
+                },
           );
         } else {
           setEditKind('SETTLE');
@@ -334,9 +372,43 @@ export const UserApplyForm = () => {
     if (!targetOptions.some((x) => x.id === targetId)) setTargetId('');
   }, [targetOptions, targetId, editLoading]);
 
+  /* ── 暂存恢复：重提详情载入完成后一次性把「已修改但尚未提交」的内容灌回表单 ──
+   * 与 web `ApplyForm.tsx` 同契约：晚于原单回填（editLoading=false）、短路区域反查、
+   * 身份字段登记 touched 防止 dashboard profile 异步回灌；代理商新建收敛为 JOIN × CONSOLE。 */
+  useEffect(() => {
+    if (editLoading || draftRestoredRef.current) return;
+    draftRestoredRef.current = true;
+    const d = readApplyDraft(draftScope);
+    if (!d) return;
+    const restoredMode: ApplyMode = isAgentNewApply ? 'JOIN' : d.mode === 'SETTLE' ? 'SETTLE' : 'JOIN';
+    const restoredLayer = isAgentNewApply
+      ? ('CONSOLE' as OrgLayer)
+      : ORG_LAYERS.includes(d.layer as OrgLayer)
+        ? (d.layer as OrgLayer)
+        : ('PROVIDER' as OrgLayer);
+    setMode(restoredMode);
+    setLayer(restoredMode === 'SETTLE' && restoredLayer === 'CONSOLE' ? 'PROVIDER' : restoredLayer);
+    setProvinceId(d.provinceId);
+    setCityId(d.cityId);
+    setDistrictId(d.districtId);
+    setKeyword(d.keyword);
+    setTargetId(d.targetId);
+    setTargetFallback((d.targetFallback as unknown as JoinTarget | null) ?? null);
+    setScopes(d.scopes);
+    setIdentity({ ...EMPTY_IDENTITY_MATERIAL, ...d.identity } as IdentityMaterialFields);
+    Object.keys(d.identity).forEach((k) => touchedRef.current.add(k as keyof IdentityMaterialFields));
+    setAttachments(d.attachments);
+    setReason(d.reason);
+    setEditRegionPath(null);
+    setDraftRestored({ savedAt: d.savedAt });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editLoading, draftScope]);
+
   /** 写入单个身份资料字段（User 表字段，与 web 业务申请表单同契约） */
-  const setId = <K extends keyof IdentityMaterialFields>(key: K, value: IdentityMaterialFields[K]) =>
+  const setId = <K extends keyof IdentityMaterialFields>(key: K, value: IdentityMaterialFields[K]) => {
+    touchedRef.current.add(key);
     setIdentity((prev) => ({ ...prev, [key]: value }));
+  };
 
   /** 证件影像 / 资质附件上传：复用 POST /assets/upload（运营端带鉴权头） */
   async function uploadFiles(files: File[]): Promise<string[]> {
@@ -380,7 +452,9 @@ export const UserApplyForm = () => {
     // 隧道判定：重提以原单所属隧道为准（编辑期申请类型已锁定，此处为纵深防御）
     // 代理商新建强制 JOIN × CONSOLE（管理总台虚拟团队）
     const tunnelJoin = isAgentNewApply ? true : editingId ? editKind === 'JOIN' : isJoin;
-    if (tunnelJoin && !isAgentNewApply && !targetId) return void message.warning(A('needTarget', '请选择要加入的团队'));
+    // 管理总台为虚拟团队（orgId='console'）：既不需要归属团队，也不依赖辖区
+    if (tunnelJoin && !isAgentNewApply && !isConsoleJoin && !targetId)
+      return void message.warning(A('needTarget', '请选择要加入的团队'));
     // 重提时若未重新选择区域，沿用原单区域（新建时 fallbackRegion 恒为 null，契约不变）
     const region = selectedRegion ?? fallbackRegion;
     if (!tunnelJoin && layer === 'AGENT' && !region) return void message.warning(A('needRegion', '代理商入驻须选择完整辖区（省 / 市 / 区县）'));
@@ -403,14 +477,15 @@ export const UserApplyForm = () => {
       const base = tunnelJoin ? 'user/join-applications' : 'user/qualifications';
       // 🔴 编辑重提：走原单 /resubmit（沿用单号与审批流，不新建申请）；新建仍走集合端点
       const path = editingId ? `${base}/${editingId}/resubmit` : base;
+      // 加入管理总台（用户视角单选项 / 代理商新建）都走同一个 CONSOLE 虚拟团队契约
+      const consoleJoin = isAgentNewApply || isConsoleJoin;
       const body = tunnelJoin
         ? {
             userId: uid,
-            // 代理商新建 = 加入管理总台（虚拟团队 orgId='console'），无需归属团队 / 辖区
-            orgType: isAgentNewApply ? 'CONSOLE' : layer,
-            orgId: isAgentNewApply ? undefined : targetId,
-            regionPath: isAgentNewApply ? null : region?.regionPath ?? null,
-            regionLabel: isAgentNewApply ? null : region?.label ?? null,
+            orgType: consoleJoin ? 'CONSOLE' : layer,
+            orgId: consoleJoin ? undefined : targetId,
+            regionPath: consoleJoin ? null : region?.regionPath ?? null,
+            regionLabel: consoleJoin ? null : region?.label ?? null,
             reason: reasonText,
           }
         : {
@@ -442,6 +517,7 @@ export const UserApplyForm = () => {
       const toast = editingId
         ? A('resubmitted', '已重新提交，等待审核')
         : A('submitted', '申请已提交，请等待审批');
+      clearApplyDraft(draftScope); // 已提交：本地草稿失去意义
       navigate(returnTo, { replace: true, state: { toast } });
     } catch (e: any) {
       message.error(e?.message || A('submitFailed', '提交失败，请稍后重试'));
@@ -459,6 +535,32 @@ export const UserApplyForm = () => {
   /** 取消编辑：放弃就地重提，回到「我的申请」列表（与 web `resubmitCancel` 同款） */
   function cancelEdit() {
     navigate(returnTo, { replace: true });
+  }
+
+  /** 暂存：只把「已修改但尚未提交」的表单内容写入本地草稿，不校验必填、不调用提交端点、
+   *  不跳转、不改变申请单状态（与 web `ApplyForm.tsx.saveDraft` 同契约）。 */
+  function saveDraft() {
+    const form: ApplyDraftForm = {
+      mode,
+      layer,
+      provinceId,
+      cityId,
+      districtId,
+      keyword,
+      targetId,
+      targetFallback: (targetFallback as unknown as Record<string, unknown> | null) ?? null,
+      scopes,
+      identity: { ...identity } as unknown as Record<string, unknown>,
+      attachments,
+      reason,
+    };
+    const saved = writeApplyDraft(draftScope, form);
+    setLoadError('');
+    setDraftToast(
+      saved
+        ? A('draftSaved', '已暂存：修改内容已保存，申请仍为未提交状态')
+        : A('draftSaveFailed', '暂存失败：浏览器存储不可用，请检查隐私模式或存储权限'),
+    );
   }
 
   /** 与 web `ApplyForm.tsx` 的 Radio 同款：单选圆圈 + 朱砂描边/浅朱砂底 + 标题/说明两行
@@ -627,6 +729,50 @@ export const UserApplyForm = () => {
           </div>
         )}
 
+        {/* 暂存恢复提示条：与 web 端同文案 / 同位置（申请类型板块顶部） */}
+        {draftRestored && (
+          <div
+            data-testid="apply-draft-notice"
+            style={{
+              margin: '12px 16px 0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+              borderRadius: 10,
+              border: '1px solid rgba(20,103,107,.35)',
+              background: 'rgba(20,103,107,.06)',
+              padding: '8px 12px',
+              fontSize: 12.5,
+              color: '#14676b',
+            }}
+          >
+            <span data-testid="apply-draft-notice-text">
+              {A('draftRestored', '已恢复上次暂存的内容')}（{formatDraftTime(draftRestored.savedAt)}），{A('draftNotSubmitted', '申请仍未提交')}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                clearApplyDraft(draftScope);
+                setDraftRestored(null);
+              }}
+              style={{
+                border: '1px solid rgba(20,103,107,.35)',
+                background: 'transparent',
+                color: '#14676b',
+                borderRadius: 6,
+                padding: '4px 10px',
+                fontSize: 12.5,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {A('draftDiscard', '清除暂存')}
+            </button>
+          </div>
+        )}
+
         {isAgentNewApply ? (
           /* ── 代理商新建：代理商只能加入管理总台团队，收敛为唯一单选项 + 专属操作提示 ── */
           <div style={{ padding: '14px 16px', display: 'grid', gap: 16, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
@@ -670,12 +816,32 @@ export const UserApplyForm = () => {
             <div style={{ minWidth: 0 }}>
               {fieldLabel(A('mode.label', '申请类型'))}
               {radioCard(isJoin, A('mode.join', '加入'), A('mode.joinDesc', '加入已有的服务商 / 代理商团队，身份仍为普通用户'), () => setMode('JOIN'), 'apply-radio-JOIN', !!editingId)}
-              {radioCard(!isJoin, A('mode.settle', '入驻'), A('mode.settleDesc', '资格升级成为服务商 / 代理商主体，由总台审批'), () => setMode('SETTLE'), 'apply-radio-SETTLE', !!editingId)}
+              {radioCard(!isJoin, A('mode.settle', '入驻'), A('mode.settleDesc', '资格升级成为服务商 / 代理商主体，由总台审批'), () => {
+                // 管理总台层次仅属于「加入」隧道；切到入驻时回落服务商，避免非法组合（与 web 同款）
+                if (layer === 'CONSOLE') setLayer('PROVIDER');
+                setMode('SETTLE');
+              }, 'apply-radio-SETTLE', !!editingId)}
             </div>
             <div style={{ minWidth: 0 }}>
               {fieldLabel(A('layer.label', '申请层次'))}
               {radioCard(layer === 'PROVIDER', A('layer.provider', '服务商'), A('layer.providerDesc', '提供婚礼服务，管理作品与模板'), () => setLayer('PROVIDER'), 'apply-radio-PROVIDER')}
               {radioCard(layer === 'AGENT', A('layer.agent', '代理商'), A('layer.agentDesc', '管辖指定辖区（省 / 市 / 区县）'), () => setLayer('AGENT'), 'apply-radio-AGENT')}
+              {/* 管理总台：与 web `apply-radio-CONSOLE` 同枚举 / 同文案 / 同位置，仅「加入」隧道可选 */}
+              {isJoin &&
+                radioCard(
+                  layer === 'CONSOLE',
+                  A('layer.console', '管理总台'),
+                  A('layer.consoleDesc', '加入平台管理总台员工团队，由平台管理员审核'),
+                  () => {
+                    setLayer('CONSOLE');
+                    // 全域管理员不依赖辖区 / 归属团队：清掉可能残留的选择
+                    setProvinceId('');
+                    setCityId('');
+                    setDistrictId('');
+                    setTargetId('');
+                  },
+                  'apply-radio-CONSOLE',
+                )}
             </div>
             {/* 操作提示：与 web 端同款蓝色说明卡，位于「申请层次」右侧 */}
             <div
@@ -700,7 +866,8 @@ export const UserApplyForm = () => {
           </div>
         )}
 
-        {!isAgentNewApply && (
+        {/* 管理总台为全球唯一全域管理员，不依赖辖区：整段「所属区域」隐藏（与 web 同款） */}
+        {!isAgentNewApply && !isConsoleJoin && (
           <div style={{ padding: '0 16px 14px' }}>
             {/* 与 web 同口径：加入隧道「所属区域（选填）」，入驻隧道「所属区域 *」 */}
             {fieldLabel(A('region.label', '所属区域'), { required: !isJoin, optional: isJoin })}
@@ -740,7 +907,7 @@ export const UserApplyForm = () => {
         )}
 
         {/* 归属团队：仅「加入」隧道可见（「入驻」为资格升级，无需选择目标团队） */}
-        {isJoin && !isAgentNewApply && (
+        {isJoin && !isAgentNewApply && !isConsoleJoin && (
           <div style={{ padding: '0 16px 14px' }}>
             {fieldLabel(A('target.label', '归属团队'), { required: true })}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
@@ -997,18 +1164,33 @@ export const UserApplyForm = () => {
             onChange={(e) => setReason(e.target.value)}
             placeholder={A('reasonPlaceholder', '请填写你的特长或申请理由，便于团队负责人了解…')}
             aiScene="apply_reason"
+            data-testid="apply-reason-input"
           />
           <div style={{ marginTop: 6, fontSize: 12, color: T.ink3 }}>
             {A('reasonHint', '岗位由团队负责人在接收时确定，细粒度权限随后配置')}
           </div>
+          {/* 「暂存」回执：与 web 端同文案，明确「申请仍未提交」 */}
+          {draftToast && (
+            <div data-testid="apply-draft-toast" style={{ marginTop: 6, fontSize: 12.5, color: '#0f5a4e' }}>
+              {draftToast}
+            </div>
+          )}
           <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 12, alignItems: 'center' }}>
             {readonly && (
               <span style={{ fontSize: 12, color: T.ink3 }}>
                 {A('readonlyFormHint', '当前为只读观测模式，如需提交请在顶栏「权限模式」切换为超级管理员')}
               </span>
             )}
+            {/* 暂存：与 web 端同位置（取消返回左侧）/ 同文案 / 同数据链路 */}
+            <Button
+              data-testid="apply-draft-btn"
+              disabled={submitting || readonly}
+              onClick={saveDraft}
+            >
+              {A('saveDraft', '暂存')}
+            </Button>
             <Button disabled={submitting} onClick={editingId ? cancelEdit : cancelBack}>
-              {editingId ? A('resubmitCancel', '取消编辑') : A('cancelBack', '取消返回')}
+              {A('cancelBack', '取消返回')}
             </Button>
             <Button
               type="primary"
@@ -1017,7 +1199,11 @@ export const UserApplyForm = () => {
               data-testid="apply-submit-btn"
               onClick={submit}
             >
-              {editingId ? A('resubmit', '重新提交') : A('submit', '提交申请')}
+              {editingId
+                ? editOriginStatus === 'WITHDRAWN'
+                  ? A('resubmit', '重新提交')
+                  : A('submitEdit', '提交修改')
+                : A('submit', '提交申请')}
             </Button>
           </div>
         </div>

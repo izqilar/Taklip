@@ -30,13 +30,21 @@
  *    组件选型 / 字段 / 布局严格对齐运营端 `UserApplyForm.tsx` 的同名 Panel（效果图附件2）。
  *    同时申请类型 / 申请层次单选卡补 role="radio" + 稳定 testid，供双端一致性验收独立定位。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
+import { getStoredUser } from '@/api/session';
 import { Panel } from './shared';
 import { CertUpload } from './CertUpload';
 import { clearApplyPrefill, readApplyPrefill, type ApplyPrefill } from './applyPrefill';
+import {
+  clearApplyDraft,
+  formatDraftTime,
+  readApplyDraft,
+  writeApplyDraft,
+  type ApplyDraftForm,
+} from '@h5design/qualification-ui';
 import {
   EMPTY_IDENTITY_MATERIAL,
   GENDER_OPTIONS,
@@ -53,6 +61,9 @@ type ApplyMode = 'JOIN' | 'SETTLE';
 /** 申请层次：PROVIDER=服务商 / AGENT=代理商 / CONSOLE=管理总台（虚拟团队，orgId 固定 'console'）。
  *  CONSOLE 仅在「加入」隧道可选：加入管理总台员工团队，由平台管理员审核。 */
 type OrgLayer = 'PROVIDER' | 'AGENT' | 'CONSOLE';
+
+/** 申请层次的合法枚举（草稿从 localStorage 恢复时用于形状校验） */
+const ORG_LAYERS: OrgLayer[] = ['PROVIDER', 'AGENT', 'CONSOLE'];
 
 interface RegionNode {
   id: string;
@@ -173,6 +184,17 @@ export default function ApplyForm() {
   const [prefillRegionDone, setPrefillRegionDone] = useState(false);
   /** 重提模式下待反查三级联动的区域（区域树就绪后消费） */
   const [editRegionPath, setEditRegionPath] = useState<string | null>(null);
+  /* ── 本地暂存（草稿）：端 + 当前用户 + 原单 id 隔离，换账号 / 换单不串档 ── */
+  const draftScope = useMemo(() => {
+    const me = getStoredUser() as { id?: string } | null;
+    return `web:${me?.id ?? 'me'}:${editId || 'new'}`;
+  }, [editId]);
+  /** 重提详情是否已完成载入：草稿恢复必须等它结束，否则会被原单回填覆盖 */
+  const [editLoaded, setEditLoaded] = useState(!editId);
+  /** 已恢复的暂存快照（用于提示条展示时间 + 清除入口） */
+  const [draftRestored, setDraftRestored] = useState<{ savedAt: number } | null>(null);
+  /** 每个 scope 只自动恢复一次，避免后续 render / 状态变化反复灌入 */
+  const draftRestoredRef = useRef(false);
   const provinces = tree.filter((r) => r.level === 1);
   const cities = provinces.find((p) => p.id === provinceId)?.children ?? [];
   const districts = cities.find((c) => c.id === cityId)?.children ?? [];
@@ -247,6 +269,7 @@ export default function ApplyForm() {
     const nav = location.state as any;
     if (nav?.fresh) {
       clearApplyPrefill();
+      clearApplyDraft(draftScope); // 「新建业务申请」= 全新表单，丢弃上一次未提交的新建草稿
       return;
     }
     const incoming = nav?.prefill ?? readApplyPrefill();
@@ -296,8 +319,12 @@ export default function ApplyForm() {
         setEditOriginStatus(q.status === 'WITHDRAWN' ? 'WITHDRAWN' : 'REJECTED');
         setEditOriginCode(q.code ?? '');
         setReason(q.reason ?? '');
-        setFallbackRegion({ regionPath: q.regionPath ?? null, label: q.regionLabel ?? null });
-        setEditRegionPath(q.regionPath ?? null);
+        // 管理总台为全域虚拟组织，不依赖辖区：重提时不回填 / 不提示「区域」，也不做区域反查
+        const isConsoleOrigin = q.orgType === 'CONSOLE';
+        setFallbackRegion(
+          isConsoleOrigin ? null : { regionPath: q.regionPath ?? null, label: q.regionLabel ?? null },
+        );
+        setEditRegionPath(isConsoleOrigin ? null : q.regionPath ?? null);
 
         // JOIN 隧道（TeamJoinApplication 有 orgType 字段；资格申请为 kind）
         if (q.orgType) {
@@ -338,12 +365,52 @@ export default function ApplyForm() {
         }));
         setAttachments(Array.isArray(q.attachments) ? q.attachments : []);
       })
-      .catch(() => alive && setError(t('userCenter.apply.progressLoadFailed', { defaultValue: '原申请加载失败' })));
+      .catch(() => alive && setError(t('userCenter.apply.progressLoadFailed', { defaultValue: '原申请加载失败' })))
+      .finally(() => {
+        if (alive) setEditLoaded(true);
+      });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId]);
+
+  /* ── 暂存恢复：详情载入完成后一次性把「已修改但尚未提交」的内容灌回表单 ──
+   * 必须晚于重提详情回填（editLoaded）与预填（prefill），否则权威数据会反过来覆盖草稿；
+   * 同时短路区域反查（旧单 / 预填的 regionPath 会在区域树就绪时三级联动覆盖草稿选择）。
+   * 「新建业务申请」带 fresh 标记 = 用户明确要全新表单，清掉上一次新建草稿且不恢复。 */
+  useEffect(() => {
+    if (!editLoaded || draftRestoredRef.current) return;
+    draftRestoredRef.current = true;
+    const nav = location.state as any;
+    if (nav?.fresh) {
+      clearApplyDraft(draftScope);
+      return;
+    }
+    const d = readApplyDraft(draftScope);
+    if (!d) return;
+    const restoredMode: ApplyMode = d.mode === 'SETTLE' ? 'SETTLE' : 'JOIN';
+    const restoredLayer = ORG_LAYERS.includes(d.layer as OrgLayer) ? (d.layer as OrgLayer) : 'PROVIDER';
+    setMode(restoredMode);
+    // 管理总台层次只属于「加入」隧道，防止脏草稿造出「入驻 × 管理总台」的非法组合
+    setLayer(restoredMode === 'SETTLE' && restoredLayer === 'CONSOLE' ? 'PROVIDER' : restoredLayer);
+    setProvinceId(d.provinceId);
+    setCityId(d.cityId);
+    setDistrictId(d.districtId);
+    setKeyword(d.keyword);
+    setTargetId(d.targetId);
+    setTargetFallback((d.targetFallback as unknown as JoinTarget | null) ?? null);
+    setScopes(d.scopes);
+    setIdentity({ ...EMPTY_IDENTITY_MATERIAL, ...d.identity } as IdentityMaterialFields);
+    // 草稿是用户明确保存的状态：登记 touched，避免随后到达的 dashboard profile 回灌覆盖
+    Object.keys(d.identity).forEach((k) => touchedRef.current.add(k as keyof IdentityMaterialFields));
+    setAttachments(d.attachments);
+    setReason(d.reason);
+    setPrefillRegionDone(true);
+    setEditRegionPath(null);
+    setDraftRestored({ savedAt: d.savedAt });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editLoaded, draftScope]);
 
   /* ── 区域树就绪后：消费「预填 / 重提」的 regionPath 反查三级联动 ──
    * 注意：prefill 未就绪时不能置 prefillRegionDone=true，否则稍后就绪时会被短路。 */
@@ -479,28 +546,23 @@ export default function ApplyForm() {
       const region = selectedRegion ?? fallbackRegion;
       // 隧道判定：重提时以**原单所属隧道**为准（编辑期已锁定申请类型，此处为纵深防御）
       const tunnelJoin = editingId ? editKind === 'JOIN' : isJoin;
+      /** 与运营端 `UserApplyForm.submit()` 同口径：命中在途去重时后端不写库，不能伪装成提交成功 */
+      let result: any;
       if (tunnelJoin) {
-        // 管理总台 = 虚拟团队：orgType=CONSOLE，后端固定 orgId='console'，无需传归属团队
+        // 管理总台 = 虚拟团队：orgType=CONSOLE，后端固定 orgId='console'，无需传归属团队；
+        // 且为全球唯一全域管理员，不依赖区域 ⇒ 区域字段隐藏、提交显式传 null（后端同步兜底）
         const joinOrgType = isConsoleJoin ? 'CONSOLE' : layer;
-        const joinOrgId = isConsoleJoin ? undefined : targetId;
-        if (editingId) {
-          // 原单就地重提：沿用单号与团队关系，只更新可编辑内容，状态回 PENDING 重新进队列
-          await api.post(`/api/user/join-applications/${editingId}/resubmit`, {
-            orgType: joinOrgType,
-            orgId: joinOrgId,
-            regionPath: selectedRegion?.regionPath ?? null,
-            regionLabel: selectedRegion?.label ?? null,
-            reason: reason.trim(),
-          });
-        } else {
-          await api.post('/api/user/join-applications', {
-            orgType: joinOrgType,
-            orgId: joinOrgId,
-            regionPath: selectedRegion?.regionPath ?? null,
-            regionLabel: selectedRegion?.label ?? null,
-            reason: reason.trim(),
-          });
-        }
+        const joinPayload = {
+          orgType: joinOrgType,
+          orgId: isConsoleJoin ? undefined : targetId,
+          regionPath: isConsoleJoin ? null : selectedRegion?.regionPath ?? null,
+          regionLabel: isConsoleJoin ? null : selectedRegion?.label ?? null,
+          reason: reason.trim(),
+        };
+        result = editingId
+          ? // 原单就地重提：沿用单号与团队关系，只更新可编辑内容，状态回 PENDING 重新进队列
+            await api.post(`/api/user/join-applications/${editingId}/resubmit`, joinPayload)
+          : await api.post('/api/user/join-applications', joinPayload);
       } else {
         const payload = {
           kind: layer === 'AGENT' ? 'agent' : 'provider',
@@ -512,15 +574,18 @@ export default function ApplyForm() {
           identity: toIdentityMaterialInput(identity),
           attachments,
         };
-        if (editingId) {
-          await api.post(`/api/user/qualifications/${editingId}/resubmit`, payload);
-        } else {
-          await api.post('/api/user/qualifications', payload);
-        }
+        result = editingId
+          ? await api.post(`/api/user/qualifications/${editingId}/resubmit`, payload)
+          : await api.post('/api/user/qualifications', payload);
+      }
+      if (result?.duplicated) {
+        setToast(t('userCenter.apply.duplicated', { defaultValue: '你已提交过同类申请，请勿重复提交' }));
+        return;
       }
       const msg = editingId
         ? t('userCenter.apply.resubmitted', { defaultValue: '已重新提交，等待审核' })
         : t('userCenter.apply.submitted');
+      clearApplyDraft(draftScope); // 已提交：本地草稿失去意义，避免下次进入表单页重复恢复
       // 提交完成回到申请列表（业务申请流水），由列表页展示回执提示
       navigate('/user/apply', { replace: true, state: { toast: msg } });
     } catch (e: any) {
@@ -534,6 +599,36 @@ export default function ApplyForm() {
   function cancelBack() {
     if (location.key && location.key !== 'default') navigate(-1);
     else navigate('/user/apply', { replace: true });
+  }
+
+  /** 暂存：只把「已修改但尚未提交」的表单内容写入本地草稿，不校验必填、不调用任何提交端点、
+   *  不跳转、不改变申请单状态。回到列表后再次进入本页会自动恢复（见上方恢复 effect）。 */
+  function saveDraft() {
+    const form: ApplyDraftForm = {
+      mode,
+      layer,
+      provinceId,
+      cityId,
+      districtId,
+      keyword,
+      targetId,
+      targetFallback: (targetFallback as unknown as Record<string, unknown> | null) ?? null,
+      scopes,
+      identity: { ...identity } as unknown as Record<string, unknown>,
+      attachments,
+      reason,
+    };
+    const saved = writeApplyDraft(draftScope, form);
+    setError('');
+    setToast(
+      saved
+        ? t('userCenter.apply.draftSaved', {
+            defaultValue: '已暂存：修改内容已保存，申请仍为未提交状态',
+          })
+        : t('userCenter.apply.draftSaveFailed', {
+            defaultValue: '暂存失败：浏览器存储不可用，请检查隐私模式或存储权限',
+          }),
+    );
   }
 
   /* ── 小组件 ── */
@@ -695,6 +790,30 @@ export default function ApplyForm() {
             </div>
           )}
 
+          {draftRestored && (
+            <div
+              data-testid="apply-draft-notice"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#14676b]/40 bg-[rgba(20,103,107,0.06)] px-3 py-2 text-[12.5px] text-[#14676b]"
+            >
+              <span data-testid="apply-draft-notice-text">
+                {t('userCenter.apply.draftRestored', {
+                  defaultValue: '已恢复上次暂存的内容（{{time}}），申请仍未提交',
+                  time: formatDraftTime(draftRestored.savedAt),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearApplyDraft(draftScope);
+                  setDraftRestored(null);
+                }}
+                className="shrink-0 rounded-md border border-[#14676b]/40 px-2.5 py-1 transition hover:bg-[rgba(20,103,107,0.12)]"
+              >
+                {t('userCenter.apply.draftDiscard', { defaultValue: '清除暂存' })}
+              </button>
+            </div>
+          )}
+
           {prefill && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D24830]/40 bg-[rgba(210,72,48,0.06)] px-3 py-2 text-[12.5px] text-[#8f1d24]">
               <span>
@@ -769,7 +888,15 @@ export default function ApplyForm() {
                     desc={t('userCenter.apply.layer.consoleDesc', {
                       defaultValue: '加入平台管理总台员工团队，由平台管理员审核',
                     })}
-                    onClick={() => setLayer('CONSOLE')}
+                    onClick={() => {
+                      setLayer('CONSOLE');
+                      // 管理总台不依赖辖区：切到该层次时清掉之前可能选过的省 / 市 / 区县，
+                      // 避免隐藏的字段仍以隐式状态参与提交或切回时冒出旧值
+                      setProvinceId('');
+                      setCityId('');
+                      setDistrictId('');
+                      clearErr('region');
+                    }}
                   />
                 )}
               </div>
@@ -802,7 +929,10 @@ export default function ApplyForm() {
             </div>
           </div>
 
-          {/* ── 所属区域 ── */}
+          {/* ── 所属区域 ──
+              🔴 管理总台为全球唯一的全域管理员（虚拟团队），不依赖任何辖区：
+              「加入 × 管理总台」整段字段/选项隐藏，提交亦显式传 null（后端兜底）。 */}
+          {!isConsoleJoin && (
           <div>
             <Label required={!isJoin}>
               {t('userCenter.apply.region.label')}
@@ -866,6 +996,7 @@ export default function ApplyForm() {
             </div>
             {fieldErrors.region && <div className="mt-1 text-[11.5px] text-[#8f1d24]">{fieldErrors.region}</div>}
           </div>
+          )}
 
           {/* ── 服务类型（仅入驻服务商） ── */}
           {!isJoin && layer === 'PROVIDER' && (
@@ -1142,11 +1273,22 @@ export default function ApplyForm() {
             placeholder={t('userCenter.apply.reasonPlaceholder')}
             error={fieldErrors.reason}
             aiScene="apply_reason"
+            textareaProps={{ 'data-testid': 'apply-reason-input' } as TextareaHTMLAttributes<HTMLTextAreaElement>}
           />
           <div className="mt-1 text-[12px] text-[#6e5f4a]">{t('userCenter.apply.reasonHint')}</div>
           {error && <p className="mt-2 text-[13px] text-[#8f1d24]">{error}</p>}
           {toast && <p className="mt-2 text-[13px] text-[#0f5a4e]">{toast}</p>}
           <div className="mt-3 flex justify-end gap-3">
+            {/* 暂存：保存已修改内容但保持未提交状态（与运营端同位置 / 同文案 / 同链路） */}
+            <button
+              type="button"
+              data-testid="apply-draft-btn"
+              disabled={submitting}
+              onClick={saveDraft}
+              className="rounded-lg border border-[rgba(74,60,42,0.22)] bg-[#fffefb] px-5 py-2 text-sm text-[#4c4236] transition hover:border-[#14676b]/50 hover:text-[#14676b] disabled:opacity-50"
+            >
+              {t('userCenter.apply.saveDraft', { defaultValue: '暂存' })}
+            </button>
             <button
               type="button"
               disabled={submitting}

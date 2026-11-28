@@ -6,6 +6,8 @@ import { ConsoleDashboardController } from './console-dashboard.controller';
 import { FontController } from './font.controller';
 import { ProfileTagController } from './profile-tag.controller';
 import { ProfileTagService } from './profile-tag.service';
+import { PlatformDictController } from './platform-dict.controller';
+import { PlatformDictService } from './platform-dict.service';
 import { PublishModule } from '../publish/publish.module';
 import { StaffModule } from './staff.module';
 import { TemplateModule } from '../template/template.module';
@@ -34,7 +36,8 @@ import { FlowMirrorModule } from '../mirror/flow-mirror.module';
     ConsoleDashboardController,
     FontController,
     ProfileTagController,
+    PlatformDictController,
   ],
-  providers: [ProfileTagService],
+  providers: [ProfileTagService, PlatformDictService],
 })
 export class ConsoleModule {}

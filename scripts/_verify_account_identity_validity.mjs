@@ -84,8 +84,10 @@ try {
     const pn = await page.$('[data-testid="panel-identity"]');
     await pn.screenshot({ path: path.join(SHOTS, 'account-web-identity-normal.png') });
 
+    // 2026-11-26：各板块独立编辑，须精确点「身份认证资料」板块的编辑入口，
+    // 不能再取页面第一个「编辑」按钮（可能是账号 / 基础数据板块）。
     const clicked = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => (x.innerText || '').trim() === '编辑');
+      const b = document.querySelector('[data-testid="section-edit-identity"]');
       if (!b) return false;
       b.click();
       return true;
@@ -148,8 +150,10 @@ try {
     const hp = await page.evaluateHandle(PANEL_FN);
     if (hp.asElement()) await hp.asElement().screenshot({ path: path.join(SHOTS, 'account-admin-identity-normal.png') });
 
+    // 2026-11-26：各板块独立编辑，须精确点「身份认证资料」板块的编辑入口
     const clicked = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => (x.innerText || '').trim().includes('编辑'));
+      const scope = document.querySelector('[data-testid="section-action-identity"]');
+      const b = scope?.querySelector('button') || [...document.querySelectorAll('button')].find((x) => (x.innerText || '').trim() === '编辑');
       if (!b) return false;
       b.click();
       return true;

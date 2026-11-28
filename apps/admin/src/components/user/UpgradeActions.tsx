@@ -40,7 +40,7 @@ type UpRole = 'agent' | 'provider';
  * - 提交后按钮置灰，文案变「已提交 · 审核中」。
  */
 export const UpgradeActions = () => {
-  const { view, readonly, objectScope } = useLayer();
+  const { view, readonly, objectScope, isMember } = useLayer();
   const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
   const [role, setRole] = useState<UpRole | null>(null);
   const [reason, setReason] = useState('');
@@ -51,12 +51,13 @@ export const UpgradeActions = () => {
   const acts: UpRole[] =
     view === 'user' ? ['agent', 'provider'] : view === 'provider' ? ['agent'] : [];
 
-  // 已提交状态跟随监督对象切换而重置
+  // 🔴 入团成员永不显示资格升格入口：加入团队不改平台角色，成员无权从团队工作台
+  // 发起身份升级；该入口只属于拥有者视角（用户/服务商本人）。
   useEffect(() => {
     setSubmitted({});
   }, [objectScope?.id, view]);
 
-  if (!acts.length) return null;
+  if (isMember || !acts.length) return null;
 
   const close = () => {
     setRole(null);

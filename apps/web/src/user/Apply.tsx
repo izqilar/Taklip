@@ -36,7 +36,8 @@ import {
 } from './shared';
 import { CertUpload } from './CertUpload';
 
-type OrgLayer = 'PROVIDER' | 'AGENT';
+/** CONSOLE = 管理总台（虚拟团队，仅「加入」隧道）：与 web 业务申请表单 / 运营端同枚举 */
+type OrgLayer = 'PROVIDER' | 'AGENT' | 'CONSOLE';
 
 interface MyApplication {
   id: string;
@@ -199,8 +200,9 @@ const applyStatusOf = (t: any, kind: 'JOIN' | 'SETTLE', status?: string) => ({
  * 区域取完整行政链的末级短名（内核 regionShortLabel），与运营端同一口径。
  */
 const applySubjectName = (m: MyApplication, t: any): string => {
-  const layer = t(`userCenter.apply.layer.${m.layer === 'AGENT' ? 'agent' : 'provider'}`, {
-    defaultValue: m.layer === 'AGENT' ? '代理商' : '服务商',
+  const layerKey = m.layer === 'AGENT' ? 'agent' : m.layer === 'CONSOLE' ? 'console' : 'provider';
+  const layer = t(`userCenter.apply.layer.${layerKey}`, {
+    defaultValue: m.layer === 'AGENT' ? '代理商' : m.layer === 'CONSOLE' ? '管理总台' : '服务商',
   });
   const region = regionShortLabel(m.regionLabel);
   return m.kind === 'JOIN'

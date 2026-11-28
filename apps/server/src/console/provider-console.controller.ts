@@ -20,6 +20,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { OrgAccess } from '../common/decorators/org-access.decorator';
 import { OrgAccessGuard, staffOrgIdOf } from '../common/guards/org-access.guard';
+import { memberOrgScope, isRestrictedScope, NO_SCOPE_SENTINEL } from '../common/identity/member-scope';
 import { InspectSubjectGuard } from '../common/guards/inspect-subject.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../prisma/prisma-client';
@@ -73,8 +74,24 @@ const CODE = {
 };
 
 /** 视察视角：ADMIN 带 ?subject=<服务商id> 时以被视察对象作用域查询，否则取自身 */
-const subjectId = (req: ReqUser, subject?: string) =>
-  subject && req.user.role === 'ADMIN' ? subject : req.user.id;
+/**
+ * 业务数据主体（服务商 id）解析。
+ *
+ * 🔴 入团用户（文档 v2.1.0 M-06）：已授权 PROVIDER 成员的平台身份是 USER，
+ * 若继续返回 `req.user.id` 会把「组织 id」错取成个人 userId（业务全查空）。
+ * 成员一律按其 OrgStaff 上的雇主 orgId 取数；拥有者 / 视察沿用原语义。
+ */
+const subjectId = (req: ReqUser, subject?: string) => {
+  const memberScope = memberOrgScope(req.user);
+  if (memberScope?.orgType === 'PROVIDER') {
+    // M-21 档 A（R-14）+ dept 档（D2）：self/service/dept/deptAndBelow 的业务域 where
+    // 尚未逐域接真，返回查空哨兵（dept 档仅在成员台账接真，见 staff.service.list），
+    // 绝不放大到组织全域；写操作另由 OrgAccessGuard 拦截。
+    if (isRestrictedScope(memberScope.dataScope)) return NO_SCOPE_SENTINEL;
+    return memberScope.orgId;
+  }
+  return subject && req.user.role === 'ADMIN' ? subject : req.user.id;
+};
 
 /**
  * P1：解析「我的团队」接口所用组织 id。
@@ -1071,8 +1088,14 @@ export class ProviderConsoleController {
     @Req() req: ReqUser,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @Query('q') q?: string,
+    @Query('accountStatus') accountStatus?: string,
+    @Query('staffRole') staffRole?: string,
+    @Query('grantState') grantState?: string,
+    @Query('deptId') deptId?: string,
   ) {
-    return this.staff.list('PROVIDER', providerTeamOrg(req), page ? Number(page) : 1, pageSize ? Number(pageSize) : 20);
+    return this.staff.list('PROVIDER', providerTeamOrg(req), page ? Number(page) : 1, pageSize ? Number(pageSize) : 20,
+      { q, accountStatus, staffRole, grantState, deptId, actor: req.user });
   }
 
   /** 岗位池（随服务类型联动），供前端 / E2E 校验真值源一致 */
@@ -1186,6 +1209,40 @@ export class ProviderConsoleController {
   @UseGuards(OrgAccessGuard)
   async deleteTeamMember(@Req() req: ReqUser, @Param('id') id: string, @Query('subject') subject?: string) {
     return this.staff.remove(req.user, 'PROVIDER', providerTeamOrg(req, subject), id);
+  }
+
+  /** 授权候选项（Q6）：三层岗位/权限/范围/默认，来自 core 真源，前端授权抽屉统一消费 */
+  @Get('authorization/options')
+  @OrgAccess('PROVIDER', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  authorizationOptions(@Query('serviceType') serviceType?: string) {
+    return this.staff.authorizationOptions('PROVIDER', serviceType);
+  }
+
+  /** 授权：为有效成员分配岗位 / 功能权限 / 数据范围（授权态 → GRANTED） */
+  @Post('team/:id/grant')
+  @OrgAccess('PROVIDER', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  async grantTeamMember(
+    @Req() req: ReqUser,
+    @Param('id') id: string,
+    @Body() body: { staffRole?: string; funcPerms?: string[]; dataScope?: string; serviceType?: string },
+    @Query('subject') subject?: string,
+  ) {
+    return this.staff.grant(req.user, 'PROVIDER', providerTeamOrg(req, subject), id, body ?? {});
+  }
+
+  /** 撤销授权：清空功能权限并留痕（授权态 → REVOKED，立即失去工作台准入） */
+  @Post('team/:id/grant/revoke')
+  @OrgAccess('PROVIDER', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  async revokeTeamMemberGrant(
+    @Req() req: ReqUser,
+    @Param('id') id: string,
+    @Body() body: { reason?: string },
+    @Query('subject') subject?: string,
+  ) {
+    return this.staff.revokeGrant(req.user, 'PROVIDER', providerTeamOrg(req, subject), id, body?.reason);
   }
 
   /** 员工操作时间线（P3 可视化）：仅本组织成员可见，受 OrgAccess 保护 */

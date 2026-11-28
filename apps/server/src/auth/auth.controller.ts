@@ -26,6 +26,14 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  /** 小程序登录：code 换平台 JWT（小程序用户 = 平台用户） */
+  @Post('mp/login')
+  @HttpCode(200)
+  @UseGuards(new RateLimitGuard(20, 60_000, 'mp-login'))
+  mpLogin(@Body() body: { code?: string }) {
+    return this.authService.mpLogin((body.code ?? '').toString());
+  }
+
   @Post('refresh')
   @UseGuards(new RateLimitGuard(20, 60_000, 'refresh'))
   refresh(@Body('refreshToken') refreshToken: string) {

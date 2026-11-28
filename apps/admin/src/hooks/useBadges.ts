@@ -25,9 +25,13 @@ export interface MenuBadges {
   withdrawals: number;
   /** 模板审核：待审模板数 */
   templates: number;
-  /** 评价与反馈中心：尚未关闭的工单数 */
+  /** 服务商/代理商/用户视角·评价反馈：尚未关闭的工单数 */
   feedback: number;
-  /** 消息中心：待审核的公告数 */
+  /** 总台·服务评价：未关闭的好评/投诉工单数 */
+  serviceReviews: number;
+  /** 总台·业务反馈：未关闭的建议/咨询/申诉/售后/其他工单数 */
+  businessFeedback: number;
+  /** 总台·通知公告：待审核的公告数 */
   messages: number;
   /** 订单处理：进行中的订单数（仅服务商视角） */
   orders: number;
@@ -69,6 +73,8 @@ const ZERO: MenuBadges = {
   withdrawals: 0,
   templates: 0,
   feedback: 0,
+  serviceReviews: 0,
+  businessFeedback: 0,
   messages: 0,
   orders: 0,
   noticeUnread: 0,
@@ -125,6 +131,8 @@ export function useBadges(): MenuBadges {
     withdrawals: raw.withdrawals ?? 0,
     templates: raw.templates ?? 0,
     feedback: raw.feedback ?? 0,
+    serviceReviews: raw.serviceReviews ?? 0,
+    businessFeedback: raw.businessFeedback ?? 0,
     messages: raw.messages ?? 0,
     orders: raw.orders ?? 0,
     noticeUnread: raw.noticeUnread ?? 0,

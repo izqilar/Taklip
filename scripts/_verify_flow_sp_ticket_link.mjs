@@ -178,13 +178,14 @@ try {
     `url=${url}`);
   ok('U3 跳转落到 /sp/team（受理方团队审核页）', /\/sp\/team/.test(url), url);
 
-  // 目标页定位回执
-  const focusText = await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="flow-focus-text"]');
-    return el ? el.innerText : '';
-  });
-  ok('U4 目标页显示工单定位回执且绑定 JA-20261105-9DM7',
-    /JA-20261105-9DM7/.test(focusText || ''), `text=${(focusText || '').slice(0, 80)}`);
+  // 目标页已统一进入「申请详情页」：页头绑定工单与业务单，三板块齐全且无弹窗
+  const detailText = await page.evaluate(() => document.body.innerText || '');
+  ok('U4 目标页为申请详情页且绑定 JA-20261105-9DM7',
+    /JA-20261105-9DM7/.test(detailText) &&
+    !!await page.$('[data-testid="join-detail-page"]') &&
+    !!await page.$('[data-testid="join-review-content"]') &&
+    !(await page.$('.ant-modal')),
+    `url=${url}`);
 
   await page.screenshot({ path: `${ROOT}/shots/flow-sp-team-jump.png`, fullPage: true });
   ok('U5 截图 shots/flow-sp-team-jump.png 已生成', existsSync(`${ROOT}/shots/flow-sp-team-jump.png`));

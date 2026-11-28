@@ -1104,13 +1104,17 @@ model OrgStaff {
   memberNo      String   @unique @map("member_no") // MT-XXXX
   name          String
   phone         String
-  accountStatus String   @default("ACTIVE") @map("account_status") // ACTIVE | PENDING | DISABLED
+  accountStatus String   @default("ACTIVE") @map("account_status") // ACTIVE | PENDING | DISABLED | EXITED
+  exitedAt      DateTime? @map("exited_at") // 退出 / 停用时间（入团改造：软失效留痕，D-06）
   serviceType   String?  @map("service_type") // 工种，仅 PROVIDER 层使用
-  staffRole     String   @map("staff_role") // 岗位（可自填自定义岗位）
+  staffRole     String   @map("staff_role") // 岗位（标准枚举，真值源 packages/core/src/staff-roles.ts）
   duties        String[] @default([]) // 职责
   funcPerms     String[] @default([]) @map("func_perms") // 功能权限子集
   dataScope     String   @default("self") @map("data_scope") // 数据范围（按层白名单）
   personality   String? // 特长 / 画像（由岗位池 trait 带出）
+  deptId        String?  @map("dept_id") // 组织内部门（阶段四，软引用无强 FK 以便部门删除留痕）
+  templateId    String?  @map("template_id") // 最近一次授予所用角色模板（阶段三，审计留痕；兼容保留首项）
+  templateIds   String[] @default([]) @map("template_ids") // 承担角色（多选，staff_role_template.id 数组；权限单一来源）
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -1118,6 +1122,9 @@ model OrgStaff {
   @@index([userId])
   // 同一用户在同一组织内只能有一条员工档案（防「接收」被并发重复执行；userId 为空时不参与唯一）
   @@unique([orgType, orgId, userId])
+  // 🔴 单团队约束（入团改造 D-01）：同一用户全局至多一条「有效」成员关系，由手写
+  // partial unique index uq_org_staff_user_active 实现（WHERE account_status IN ACTIVE/PENDING）；
+  // 历史态 EXITED/DISABLED 不参与，故可追溯且允许重新入团。勿用 migrate dev，见迁移目录。
 }
 
 // ————————————————————————————————————————————————
@@ -2172,4 +2179,98 @@ model ProfileTagVersion {
   @@unique([tagId, version])
   @@index([tagId])
   @@map("profile_tag_version")
+}
+
+// ————————————————————————————————————————————————
+// 组织与权限治理（阶段二~四）· 岗位字典 / 角色模板 / 组织部门树
+// 关联文档：docs/组织与权限治理改造方案.md
+// 迁移铁律：手写 SQL → db execute → migrate resolve → generate，禁 migrate dev。
+// 🔴 L0 身份内核不动：本表不承载 User.role，不改 grantState 推导，成员永不推导 ADMIN。
+// ————————————————————————————————————————————————
+
+/// 岗位字典（阶段二·字典化）：代码 staff-roles.ts 为 seed + 兜底，本表供运营后台维护展示元数据。
+/// 🔴 授权校验仍走 core 代码常量（红线不破）；本表新增岗位须绑定合法权限子集方可被授予。
+model OrgPost {
+  id          String   @id @default(cuid())
+  code        String   @unique // 岗位编码（对齐 staffRole 键，全局唯一）
+  name        String // 岗位显示名
+  orgType     String   @map("org_type") // PROVIDER | AGENT | CONSOLE
+  serviceType String?  @map("service_type") // 工种联动（仅 PROVIDER）
+  sort        Int      @default(0)
+  status      String   @default("ACTIVE") // ACTIVE | DISABLED
+  builtin     Boolean  @default(false) // 内置岗位（来自代码 seed）：可停用不可删除
+  perms       String[] @default([]) // 默认功能权限子集（R-A17 校验用）
+  dataScope   String?  @default("self") @map("data_scope") // 默认数据范围
+  remark      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([orgType, serviceType, status])
+  @@map("org_post")
+}
+
+/// 角色模板（阶段三·模板化）：岗位 + 权限子集 + 数据范围打包为可命名模板。
+/// 🔴 保存必须过 authorizationPolicy.resolve() 闸门；红线权限（如 team:manage）不得落库。
+model StaffRoleTemplate {
+  id          String   @id @default(cuid())
+  orgType     String   @map("org_type")
+  orgId       String?  @map("org_id") // 组织私有模板的 orgId；null = 平台预置模板
+  name        String // 模板名
+  staffRole   String   @map("staff_role") // 关联 OrgPost.code
+  serviceType String?  @map("service_type")
+  funcPerms   String[] @default([]) @map("func_perms")
+  dataScope   String   @default("self") @map("data_scope")
+  isDefault   Boolean  @default(false) @map("is_default") // 每组织每工种至多一个默认
+  status      String   @default("ACTIVE")
+  remark      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([orgType, orgId, name])
+  @@index([orgType, orgId, status])
+  @@map("staff_role_template")
+}
+
+/// 组织内部门树（阶段四·组织化）：与行政 regionPath 语义隔离，仅用于组织内部治理与 dept 数据范围。
+model OrgDept {
+  id            String   @id @default(cuid())
+  orgType       String   @map("org_type") // PROVIDER | AGENT | CONSOLE
+  orgId         String   @map("org_id")
+  parentId      String?  @map("parent_id")
+  ancestors     String   @default("") // 祖级 id 路径（逗号分隔），用于「本部门及以下」判定
+  name          String
+  orderNum      Int      @default(0) @map("order_num")
+  leaderStaffId String?  @map("leader_staff_id") // 旧成员 ID，保留兼容；表单弃用、不再写入
+  leader        String?                          // 负责人姓名文本（员工姓名字段或手输新值）
+  phone         String?                          // 联系电话
+  email         String?                          // 部门邮箱（负责人 User.email 联动 / 手填）
+  remark        String?                          // 备注（AI 润色长文本）
+  status        String   @default("ACTIVE") // ACTIVE | DISABLED
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@unique([orgType, orgId, parentId, name])
+  @@index([orgType, orgId, ancestors])
+  @@map("org_dept")
+}
+
+/// 平台标准字典（总台 ADMIN 唯一真源）：部门名称 / 角色名称 / 岗位名称 / 键值对。
+/// 🔴 本表是「名称标准库」，与组织实例表（OrgDept / StaffRoleTemplate / OrgPost）语义隔离：
+///    字典本身不直接改写组织实例；命名/编码规则复用应用现有规范（岗位 `{层代号}::{名}`，PROVIDER→SP）。
+model PlatformDict {
+  id        String   @id @default(cuid())
+  category  String // DEPT_NAME | ROLE_NAME | POST_NAME | KEY_VALUE
+  code      String // 稳定标识（同分类内唯一，创建后不可改）
+  name      String // 显示名
+  value     String? // 键值（KEY_VALUE 类必填；其余可空）
+  orgType   String?  @map("org_type") // 适用层：CONSOLE|AGENT|PROVIDER 逗号串；NULL=通用
+  sortOrder Int      @default(0) @map("sort_order")
+  status    String   @default("ACTIVE") // ACTIVE | DISABLED
+  remark    String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([category, code])
+  @@index([category, status])
+  @@map("platform_dict")
 }

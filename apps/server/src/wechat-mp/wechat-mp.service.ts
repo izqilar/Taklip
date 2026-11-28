@@ -7,6 +7,7 @@ import {
 import { createHash } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
+import { FieldFormatService } from '../common/field-format.service';
 import { personalizeSchema, applyElementBindings, type Project, type GuestData, type ElementBindings } from '@h5design/core';
 import { validateInteractionInput, type InteractionType } from '../activity-interaction/interaction-validate';
 
@@ -33,6 +34,7 @@ export class WechatMpService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly fieldFormat: FieldFormatService,
   ) {}
 
   /**
@@ -242,7 +244,13 @@ export class WechatMpService {
     if (schemaSource) {
       const effectiveBase = elementBindings ? applyElementBindings(schemaSource, elementBindings) : schemaSource;
       try {
-        schema = personalizeSchema(effectiveBase, { id: guest.id, data: variables as GuestData }, variableMapping);
+        const fmtCtx = await this.fieldFormat.context();
+        schema = personalizeSchema(
+          effectiveBase,
+          { id: guest.id, data: variables as GuestData },
+          variableMapping,
+          { ctx: fmtCtx, locale: 'zh-CN' },
+        );
       } catch {
         schema = schemaSource; // 个性化失败则回退基础 schema（变量映射仍随响应下发）
       }

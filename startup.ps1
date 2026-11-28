@@ -1,6 +1,6 @@
 # ============================================================
 # H5 Design Platform - dev environment launcher (startup.ps1)
-# pnpm workspace monorepo: @h5design/core + web + admin + server
+# pnpm workspace monorepo: @h5design/core + web + admin + h5 + server
 # Logic is equivalent to startup.sh (bash version)
 #
 # Usage (PowerShell):
@@ -15,11 +15,13 @@
 #   $env:NO_WAIT=1;        .\startup.ps1 launch services and return immediately (no readiness poll / Enter pause)
 #   $env:SKIP_EDITOR_CSS=1;.\startup.ps1 skip rebuilding the shared editor CSS
 #   $env:SKIP_JSON_LINT=1; .\startup.ps1 skip the locale JSON pre-flight check
+#   $env:SKIP_H5=1;        .\startup.ps1 skip the uni-app H5 dev server (5175)
 #   $env:SKIP_TRANSCRIPT=1;.\startup.ps1 disable Start-Transcript (isolate the PS 5.1
 #                          console/transcript hook if native launches still misbehave)
 #
-# The web (vite / 5173), admin (vite / 5174) and server (node dist/main) are launched
-# as DETACHED processes, so closing this window / reaping the task will NOT stop them.
+# The web (vite / 5173), admin (vite / 5174), H5 (uni-app vite / 5175) and server
+# (node dist/main) are launched as DETACHED processes, so closing this window /
+# reaping the task will NOT stop them.
 # The server runs UNDER scripts/server-watchdog.js, which probes the backend every 5s
 # and restarts it on death/hang - so a crashed backend no longer breaks web/admin login.
 # To stop a service, kill the PID listening on its port (see the printed Stop-Process hints).
@@ -408,8 +410,11 @@ function Get-ListenerPid($port) {
     return $null
 }
 
+$skipH5 = ($env:SKIP_H5 -eq '1')
+$devPorts = @(3000, 5173, 5174)
+if (-not $skipH5) { $devPorts += 5175 }
 $stale = @()
-foreach ($p in @(3000, 5173, 5174)) {
+foreach ($p in $devPorts) {
     $listenerPid = Get-ListenerPid $p
     if ($listenerPid) { $stale += $listenerPid }
 }
@@ -623,16 +628,18 @@ Ok 'server compiled'
 $root = (Get-Location).Path
 $nodeBin  = (Get-Command node).Source
 
-Log 'start dev services (detached): web@5173 + admin@5174 + server@3000'
+Log 'start dev services (detached): web@5173 + admin@5174 + h5@5175 + server@3000'
 Write-Host '---------------------------------------------'
 Write-Host 'frontend : http://localhost:5173'
 Write-Host 'admin    : http://localhost:5174'
+if (-not $skipH5) { Write-Host 'h5 (uni) : http://localhost:5175' }
 Write-Host 'backend  : http://localhost:3000'
 Write-Host 'processes are DETACHED - closing this window will NOT stop them'
 Write-Host "stop server watchdog : Get-CimInstance Win32_Process -Filter `"CommandLine LIKE '%server-watchdog.js%'`" | ForEach-Object { Stop-Process -Id `$_.ProcessId -Force }"
 Write-Host "stop server (node)   : Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000).OwningProcess"
 Write-Host "stop web    : Stop-Process -Id (Get-NetTCPConnection -LocalPort 5173).OwningProcess"
 Write-Host "stop admin  : Stop-Process -Id (Get-NetTCPConnection -LocalPort 5174).OwningProcess"
+if (-not $skipH5) { Write-Host "stop h5     : Stop-Process -Id (Get-NetTCPConnection -LocalPort 5175).OwningProcess" }
 Write-Host '---------------------------------------------'
 
 # NOTE: we intentionally do NOT pass -RedirectStandardOutput / -RedirectStandardError to
@@ -642,24 +649,31 @@ Write-Host '---------------------------------------------'
 # when the host terminal has injected PATH/Path/path case-duplicates (e.g. WorkBuddy/CodeBuddy
 # terminal). We redirect the logs INSIDE the launched cmd instead, so Start-Process stays on its
 # safe (no-env-copy) code path and still detaches the services properly.
+#
+# IMPORTANT: every `start` below uses a NON-EMPTY title (e.g. `start "web" ...`), never
+# `start "" ...`. On Windows an EMPTY start title makes node's libuv hit
+#   Assertion failed: process_title, file src/win/util.c, line 412
+# and abort (exit 0xC0000409) whenever the child reads/sets process.title. uni CLI
+# (pnpm dev:h5) does exactly that, so `start ""` killed H5 while vite/server survived.
+# A non-empty title gives libuv a valid console title and avoids the assertion.
 
 # server: launch UNDER the self-healing watchdog (scripts/server-watchdog.js) which
 # probes http://127.0.0.1:3000/health every 5s and restarts node on death/hang.
 # This closes gap #105 ("backend down -> web/admin login fails"): the service now
 # recovers on its own instead of requiring a manual startup.ps1 re-run.
-# NOTE: launched via `cmd /c start "" /min cmd /c "node scripts\server-watchdog.js <root>"`
+# NOTE: launched via `cmd /c start "server-watchdog" /min cmd /c "node scripts\server-watchdog.js <root>"`
 # so the watchdog lives in its own process group, fully DETACHED and surviving launcher exit.
 # (The bare-node fallback below is used only when SKIP_WATCHDOG=1 or the watchdog file
 # is missing; it stays detached the same way but without auto-restart.)
 $srvLog = Join-Path $root 'server.log'; $srvErr = Join-Path $root 'server.err'
 $srvInner = "cd /d `"$root\apps\server`" && node dist/main > `"$srvLog`" 2> `"$srvErr`""
-$srvArgs = "/c start `"`" /min cmd /c `"$srvInner`""
+$srvArgs = "/c start `"server`" /min cmd /c `"$srvInner`""
 
 if ($SKIP_WATCHDOG -ne '1') {
     $wdog = Join-Path $root 'scripts\server-watchdog.js'
     if (Test-Path $wdog) {
         $wdogInner = "`"$nodeBin`" `"$wdog`" `"$root`""
-        $wdogArgs = "/c start `"`" /min cmd /c `"$wdogInner`""
+        $wdogArgs = "/c start `"watchdog`" /min cmd /c `"$wdogInner`""
         Start-Process -FilePath 'cmd.exe' -ArgumentList $wdogArgs -WindowStyle Hidden
         Log 'server launched under watchdog (scripts/server-watchdog.js)'
     } else {
@@ -673,29 +687,41 @@ if ($SKIP_WATCHDOG -ne '1') {
 # frontend: vite dev server (launch via cmd.exe so pnpm.cmd resolves regardless of shell)
 $webLog = Join-Path $root 'web.log'; $webErr = Join-Path $root 'web.err'
 $webInner = "cd /d `"$root\apps\web`" && pnpm dev > `"$webLog`" 2> `"$webErr`""
-$webArgs = "/c start `"`" /min cmd /c `"$webInner`""
+$webArgs = "/c start `"web`" /min cmd /c `"$webInner`""
 Start-Process -FilePath 'cmd.exe' -ArgumentList $webArgs -WindowStyle Hidden
 # admin backend: vite dev server on :5174 (Refine + antd), launched the same
 # detached way so it survives the launcher terminal and is not killed with web.
 $adminLog = Join-Path $root 'admin.log'; $adminErr = Join-Path $root 'admin.err'
 $adminInner = "cd /d `"$root\apps\admin`" && pnpm dev > `"$adminLog`" 2> `"$adminErr`""
-$adminArgs = "/c start `"`" /min cmd /c `"$adminInner`""
+$adminArgs = "/c start `"admin`" /min cmd /c `"$adminInner`""
 Start-Process -FilePath 'cmd.exe' -ArgumentList $adminArgs -WindowStyle Hidden
+# H5 (uni-app Vue3, one source -> H5 + WeChat mini program): vite dev server on :5175.
+# Launched detached the same way as web/admin, via `pnpm dev:h5` (= `uni -p h5`).
+if (-not $skipH5) {
+    $h5Log = Join-Path $root 'h5.log'; $h5Err = Join-Path $root 'h5.err'
+    $h5Inner = "cd /d `"$root\apps\h5`" && pnpm dev:h5 > `"$h5Log`" 2> `"$h5Err`""
+    $h5Args = "/c start `"h5`" /min cmd /c `"$h5Inner`""
+    Start-Process -FilePath 'cmd.exe' -ArgumentList $h5Args -WindowStyle Hidden
+    Log 'h5 (uni-app) launched on :5175'
+} else {
+    Log 'skip H5 dev server (SKIP_H5=1)'
+}
 
 Ok 'launched. waiting for readiness...'
 
 if ($env:NO_WAIT -ne '1') {
-    # Poll all three services (web 5173, admin 5174, server 3000). vite binds in <1s,
+    # Poll web (5173), admin (5174), h5 (5175) and server (3000). vite binds in <1s,
     # but the NestJS server (3000) can take 20s+ to cold-start (Prisma init + route
     # mapping + Docker PG connect). A short window caused a *false* "[ERR] one or more
     # services did not come up" even though they would come up moments later.
     $maxWait = 120; $interval = 2; $waited = 0
-    $webUp = $false; $adminUp = $false; $srvUp = $false; $srvAlive = $false
+    $webUp = $false; $adminUp = $false; $h5Up = $false; $srvUp = $false; $srvAlive = $false
     while ($waited -lt $maxWait) {
         $webUp   = (Get-ListenerPid 5173) -ne $null
         $adminUp = (Get-ListenerPid 5174) -ne $null
+        $h5Up    = $skipH5 -or (Get-ListenerPid 5175) -ne $null
         $srvUp   = (Get-ListenerPid 3000) -ne $null
-        if ($webUp -and $adminUp -and $srvUp) {
+        if ($webUp -and $adminUp -and $h5Up -and $srvUp) {
             # All ports bound. Do a best-effort HTTP liveness probe for the backend so we
             # don't report success while the app is still crashing during bootstrap.
             $srvAlive = Test-EndpointAlive 'http://127.0.0.1:3000/health'
@@ -709,23 +735,28 @@ if ($env:NO_WAIT -ne '1') {
     }
     if (-not $webUp)   { Warn "frontend (vite / 5173) not listening after ${waited}s" }
     if (-not $adminUp) { Warn "admin    (vite / 5174) not listening after ${waited}s" }
+    if (-not $h5Up)    { Warn "h5       (uni-app / 5175) not listening after ${waited}s" }
     if (-not $srvUp)   { Warn "backend  (nest / 3000) not listening after ${waited}s" }
-    if ($webUp -and $adminUp -and $srvUp) {
-        Ok 'all three services up and reachable'
+    if ($webUp -and $adminUp -and $h5Up -and $srvUp) {
+        Ok 'all services up and reachable'
         Write-Host ''
         Write-Host '=============================================' -ForegroundColor Green
         Write-Host '  Dev environment is up (services running in background)' -ForegroundColor Green
         Write-Host '  Frontend: http://localhost:5173' -ForegroundColor Cyan
         Write-Host '  Admin   : http://localhost:5174' -ForegroundColor Cyan
+        if (-not $skipH5) { Write-Host '  H5 (uni): http://localhost:5175' -ForegroundColor Cyan }
         Write-Host '  Backend : http://localhost:3000' -ForegroundColor Cyan
         if ($SKIP_WATCHDOG -ne '1') {
             Write-Host '  Backend is auto-restarted by scripts/server-watchdog.js if it crashes' -ForegroundColor DarkGray
         }
-        Write-Host '  Logs: server.log / web.log / admin.log / startup.log' -ForegroundColor DarkGray
+        $logList = 'server.log / web.log / admin.log'
+        if (-not $skipH5) { $logList += ' / h5.log' }
+        Write-Host "  Logs: $logList / startup.log" -ForegroundColor DarkGray
         Write-Host '=============================================' -ForegroundColor Green
         # Open the frontend and admin pages as a visible confirmation that they are up (non-blocking)
         try { Start-Process -FilePath 'http://localhost:5173' -ErrorAction SilentlyContinue } catch { }
         try { Start-Process -FilePath 'http://localhost:5174' -ErrorAction SilentlyContinue } catch { }
+        if (-not $skipH5) { try { Start-Process -FilePath 'http://localhost:5175' -ErrorAction SilentlyContinue } catch { } }
         Write-Host ''
         if (Test-Interactive) {
             Write-Host 'Press Enter to close this window (services keep running in background)...'
@@ -739,6 +770,7 @@ if ($env:NO_WAIT -ne '1') {
         if (-not $srvUp)   { Get-Content "$root\server.err" -Tail 20 -ErrorAction SilentlyContinue | Write-Host }
         if (-not $webUp)   { Get-Content "$root\web.err"   -Tail 20 -ErrorAction SilentlyContinue | Write-Host }
         if (-not $adminUp) { Get-Content "$root\admin.err" -Tail 20 -ErrorAction SilentlyContinue | Write-Host }
+        if (-not $h5Up)    { Get-Content "$root\h5.err"    -Tail 20 -ErrorAction SilentlyContinue | Write-Host }
         Write-Host ''
         if (Test-Interactive) {
             Write-Host 'Press Enter to close this window...'
@@ -753,8 +785,11 @@ if ($env:NO_WAIT -ne '1') {
     Write-Host '  Dev environment launched (services running in background)' -ForegroundColor Green
     Write-Host '  Frontend: http://localhost:5173' -ForegroundColor Cyan
     Write-Host '  Admin   : http://localhost:5174' -ForegroundColor Cyan
+    if (-not $skipH5) { Write-Host '  H5 (uni): http://localhost:5175' -ForegroundColor Cyan }
     Write-Host '  Backend : http://localhost:3000' -ForegroundColor Cyan
-    Write-Host '  Logs: server.log / web.log / admin.log / startup.log' -ForegroundColor DarkGray
+    $logList = 'server.log / web.log / admin.log'
+    if (-not $skipH5) { $logList += ' / h5.log' }
+    Write-Host "  Logs: $logList / startup.log" -ForegroundColor DarkGray
     Write-Host '=============================================' -ForegroundColor Green
     try { Stop-Transcript -ErrorAction SilentlyContinue } catch { }
 }

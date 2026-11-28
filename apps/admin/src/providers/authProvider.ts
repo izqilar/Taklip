@@ -1,31 +1,31 @@
 import type { AuthProvider } from '@refinedev/core';
-import { API_URL, WEB_BASE, setSession, clearSession, getToken, getStoredUser, issueBridgeTicket } from '../utility';
-import { onAuthChanged } from './accessControlProvider';
+import { memberLandingPath, WAITING_GRANT_PATH, type GrantState, type MemberOrgType } from '@h5design/core';
+import {
+  API_URL,
+  setSession,
+  clearSession,
+  getToken,
+  getStoredUser,
+  type MemberRelation,
+} from '../utility';
+import { getAccessInfo, invalidateAccessCache, onAuthChanged } from './accessControlProvider';
 import { ROLE_MISMATCH_CODE, isIdentityDrift } from './identityDrift';
 
 /**
  * 运营端准入角色（文档 §4.1 / §2.3）。
  * - ADMIN / AGENT：用户视角（/user/*）是「监督镜像」，可切换监督对象查看他人；
  * - SERVICE_PROVIDER：服务商视角；
- * - USER：终端用户**不进运营端** —— 改走 web 端（:5173）作为唯一功能性家，
- *   运营端的用户视角仅作服务商/代理商/总台的支持观测镜头（默认只读，可经「权限模式」切为超级管理员解除）。
+ * - USER：终端用户**不进运营端** —— 改走 web 端（:5173）作为唯一功能性家。
+ *
+ * 🔴 入团用户身份改造（2026-11-19，文档 §7.2）：
+ *   USER 平台身份 + 有效团队成员关系（login 响应 user.staff 含 ACTIVE 成员）=
+ *   「入团用户」，允许从运营端入口登录，按主要成员 orgType 落点进入对应工作台。
+ *   纯 USER（无成员）仍拒绝，且不桥接（按端拆分会话）。
  */
 const CONSOLE_ROLES = ['ADMIN', 'AGENT', 'SERVICE_PROVIDER'];
 
 /** 服务端下发的落点（登录响应的 home 字段，服务端 ROLE_HOME 为单一真值） */
 type LoginHome = { origin?: 'web' | 'admin'; path?: string };
-
-/**
- * 跨端一次性票据桥接：用当前（刚登录得到的）accessToken 向服务端申请一次性票据，
- * 把票据交给 web 端，由 web 端 bootstrap.ts 调 /auth/exchange 换回登录态，免二次登录。
- * URL 里不再是明文 JWT。
- */
-async function buildWebBridge(accessToken: string, path: string): Promise<string> {
-  const ticket = await issueBridgeTicket(accessToken);
-  return ticket
-    ? `${WEB_BASE}${path}?ticket=${encodeURIComponent(ticket)}`
-    : `${WEB_BASE}${path}`;
-}
 
 /**
  * 权限探测请求（accessControlProvider.can() → GET /api/auth/access）的路径特征。
@@ -58,40 +58,60 @@ export const authProvider: AuthProvider = {
       return { success: false, error: { message: body?.message || '登录失败', statusCode: 401 } };
     }
 
-    // 统一登录入口：落点由服务端 ROLE_HOME（登录响应 home）决定，本端只做分发。
+    // 🔴 入团用户身份改造 v2.1.0（文档 §3.2 / §3.4 / M-10 / M-13）：
+    //  ① 平台运营角色（ADMIN/AGENT/SP）→ 按服务端 home 落点放行；
+    //  ② 入团用户（USER + 有效成员关系）→ 放行，落点由唯一成员关系 + 逻辑授权态决定：
+    //     ACTIVE+GRANTED → 对应层成员工作台；PENDING / UNSET / REVOKED → 等待授权页（零团队数据）；
+    //  ③ 纯 USER（无任何成员关系）→ 拒绝，不带票据（按端拆分会话，用户需自行去 web 端登录）。
     const role: string | undefined = body?.user?.role;
     const home = body?.home as LoginHome | undefined;
+    const membership = (body?.user?.membership ?? null) as MemberRelation | null;
+    const grantState = (body?.user?.grantState ?? membership?.grantState ?? null) as GrantState | null;
 
-    // 运营端面向内部与合作方运营者（ADMIN / AGENT / SERVICE_PROVIDER）。
-    // 终端用户（USER）不在准入范围 —— 账号密码是对的，只是走错了门：
-    // 【不写运营端任何会话、也不提示】，直接把登录态桥接给 web 端个人中心静默送回。
-    if (!CONSOLE_ROLES.includes(role ?? '')) {
-      const isTerminalUser = role === 'USER';
-      const bridge = isTerminalUser
-        ? await buildWebBridge(body.accessToken, home?.path ?? '/user/works')
-        : null;
+    const isOwnerRole = CONSOLE_ROLES.includes(role ?? '');
+    const isMemberLogin = role === 'USER' && !!membership;
+
+    if (!isOwnerRole && !isMemberLogin) {
       return {
         success: false,
         error: {
-          // 用展开写入额外字段，避免 Refine 的 HttpError 精确类型拒绝它们。
-          // Login 页只认 bridge：有值就静默跳转（不展示 message）。
-          ...(bridge ? { bridge } : {}),
-          message: isTerminalUser
-            ? '终端用户请使用 web 端（:5173）登录，运营端仅对管理员 / 代理商 / 服务商开放'
-            : '该账号无运营端访问权限（仅限管理员 / 代理商 / 服务商）',
+          message: role === 'USER'
+            ? '该账号尚未加入任何团队，请使用 web 端（:5173）登录'
+            : '该账号无运营端访问权限（仅限管理员 / 代理商 / 服务商 / 团队成员）',
           statusCode: 403,
         },
       };
     }
 
-    // 会话里一并存下落点，供 HomeRedirect 优先使用（服务端缺失时仍按角色兜底）
-    setSession(body.accessToken, { ...(body.user ?? {}), home });
+    // 入团用户落点：成员工作台 or 等待授权页（判定表与共享包同一真源，杜绝前后端漂移）
+    const memberHome = isMemberLogin
+      ? memberLandingPath({ orgType: membership!.orgType as MemberOrgType, accountStatus: membership!.accountStatus, grantState: grantState ?? undefined }, grantState)
+      : null;
+    if (isMemberLogin && !memberHome) {
+      // 未知层级：拒绝而不是兜底 /admin/dashboard（绝不默认超管落点）
+      return {
+        success: false,
+        error: { message: '成员层级无法识别，请联系平台管理员核对团队档案', statusCode: 403 },
+      };
+    }
+
+    // 会话里一并存下落点，供 HomeRedirect 优先使用（服务端缺失时按角色兜底）。
+    // 入团用户用成员落点覆盖服务端 home（服务端 home 对 USER 恒为 web）。
+    const effectiveHome: LoginHome | undefined = isMemberLogin
+      ? { origin: 'admin', path: memberHome! }
+      : home;
+    setSession(body.accessToken, {
+      ...(body.user ?? {}),
+      membership,
+      grantState,
+      home: effectiveHome,
+    });
     onAuthChanged();
-    // origin=admin 时用服务端给的落点（/sp/studio、/agent/dashboard、/admin/dashboard）；
-    // 否则不指定 redirectTo，交由根路由 HomeRedirect 兜底。
+    invalidateAccessCache();
+    const target = effectiveHome?.path;
     return {
       success: true,
-      ...(home?.origin === 'admin' && home?.path ? { redirectTo: home.path } : {}),
+      ...(target && effectiveHome?.origin === 'admin' ? { redirectTo: target } : {}),
     };
   },
 
@@ -104,6 +124,15 @@ export const authProvider: AuthProvider = {
   check: async () => {
     const token = getToken();
     if (!token) {
+      return { authenticated: false, redirectTo: '/login' };
+    }
+    // 🔴 授权态轻量校验（文档 v2.1.0 M-18）：不只凭「token 存在」即放行。
+    // 摘要走 accessControlProvider 的进程内缓存，不会每次路由都打后端；
+    // 网络异常（info 为空）不踢人 —— 真实数据边界由服务端 403 兜底。
+    const info = await getAccessInfo();
+    if (info && info.role === 'USER' && !info.membership && !info.activeContext) {
+      // 纯 USER 会话出现在运营端（例如平台身份被改回 USER）：清会话回登录页。
+      clearSession();
       return { authenticated: false, redirectTo: '/login' };
     }
     return { authenticated: true };

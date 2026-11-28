@@ -704,12 +704,16 @@ exports.Prisma.OrgStaffScalarFieldEnum = {
   name: 'name',
   phone: 'phone',
   accountStatus: 'accountStatus',
+  exitedAt: 'exitedAt',
   serviceType: 'serviceType',
   staffRole: 'staffRole',
   duties: 'duties',
   funcPerms: 'funcPerms',
   dataScope: 'dataScope',
   personality: 'personality',
+  deptId: 'deptId',
+  templateId: 'templateId',
+  templateIds: 'templateIds',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -1347,6 +1351,70 @@ exports.Prisma.ProfileTagVersionScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.OrgPostScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  orgType: 'orgType',
+  serviceType: 'serviceType',
+  sort: 'sort',
+  status: 'status',
+  builtin: 'builtin',
+  perms: 'perms',
+  dataScope: 'dataScope',
+  remark: 'remark',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.StaffRoleTemplateScalarFieldEnum = {
+  id: 'id',
+  orgType: 'orgType',
+  orgId: 'orgId',
+  name: 'name',
+  staffRole: 'staffRole',
+  serviceType: 'serviceType',
+  funcPerms: 'funcPerms',
+  dataScope: 'dataScope',
+  isDefault: 'isDefault',
+  status: 'status',
+  remark: 'remark',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.OrgDeptScalarFieldEnum = {
+  id: 'id',
+  orgType: 'orgType',
+  orgId: 'orgId',
+  parentId: 'parentId',
+  ancestors: 'ancestors',
+  name: 'name',
+  orderNum: 'orderNum',
+  leaderStaffId: 'leaderStaffId',
+  leader: 'leader',
+  phone: 'phone',
+  email: 'email',
+  remark: 'remark',
+  status: 'status',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PlatformDictScalarFieldEnum = {
+  id: 'id',
+  category: 'category',
+  code: 'code',
+  name: 'name',
+  value: 'value',
+  orgType: 'orgType',
+  sortOrder: 'sortOrder',
+  status: 'status',
+  remark: 'remark',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1601,7 +1669,11 @@ exports.Prisma.ModelName = {
   AiProviderConfig: 'AiProviderConfig',
   AiRenderRole: 'AiRenderRole',
   ProfileTag: 'ProfileTag',
-  ProfileTagVersion: 'ProfileTagVersion'
+  ProfileTagVersion: 'ProfileTagVersion',
+  OrgPost: 'OrgPost',
+  StaffRoleTemplate: 'StaffRoleTemplate',
+  OrgDept: 'OrgDept',
+  PlatformDict: 'PlatformDict'
 };
 
 /**

@@ -99,7 +99,7 @@ export const SpQualificationApply = ({ variant = 'sp' }: { variant?: 'sp' | 'age
         code: j.code ?? cleanCode(j.id),
         kind: 'JOIN' as const,
         orgName: j.orgName ?? '—',
-        layer: (j.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER') as OrgLayer,
+        layer: (j.orgType === 'CONSOLE' ? 'CONSOLE' : j.orgType === 'AGENT' ? 'AGENT' : 'PROVIDER') as OrgLayer,
         status: j.status,
         createdAt: j.createdAt,
         reviewNote: j.reviewNote,

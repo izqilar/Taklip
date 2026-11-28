@@ -7,6 +7,8 @@ export const STATIC_URL = API_URL.replace(/\/api$/, '') || 'http://localhost:300
 
 export const TOKEN_KEY = 'h5_admin_token';
 export const USER_KEY = 'h5_admin_user';
+/** 授权刷新后通知 LayerProvider 重新读取会话身份（避免 only page 局部更新） */
+export const IDENTITY_REFRESH_EVENT = 'h5_admin_identity_refreshed';
 
 // Web 端（用户端 H5）基址：运营端「返回 Web 端首页」跨端跳转、以及发布后分享二维码
 // 都依赖它拼接 `WEB_BASE/p/<publishCode>`。
@@ -160,6 +162,12 @@ export interface AccessInfo {
   permissions: string[];
   /** P1：组织内员工成员关系（员工沿用 USER 身份，靠此进入对应层控制台） */
   staff?: StaffMembershipLite[];
+  /** 入团用户身份改造 v2.1.0：逻辑授权态（GRANTED 才可进成员工作台） */
+  grantState?: 'UNSET' | 'GRANTED' | 'REVOKED';
+  /** 唯一成员关系（含 PENDING；纯 USER 为 null） */
+  membership?: MemberRelation | null;
+  /** 活动组织上下文（仅 ACTIVE 成员；工作台呈现与数据边界的唯一判定源） */
+  activeContext?: ActiveContextLite | null;
 }
 
 /** 组织内员工成员关系（与服务端 getAccess / jwt.strategy 同源） */
@@ -171,6 +179,10 @@ export interface StaffMembershipLite {
   dataScope: string;
   funcPerms: string[];
 }
+
+/** 成员工作台上下文/关系类型直接复用共享包契约（唯一真源，避免两端手写漂移） */
+import type { ActiveContextLite, MemberRelation } from '@h5design/member-workspace';
+export type { ActiveContextLite, MemberRelation };
 
 /**
  * 向服务端申请一次性跨端票据（需已登录的 accessToken）。

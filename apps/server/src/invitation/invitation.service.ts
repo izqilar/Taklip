@@ -7,6 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { FieldFormatService } from '../common/field-format.service';
 import { ExportService } from '../export/export.service';
 import { GuestListService, type OwnerScope } from '../guest-list/guest-list.service';
 import { personalizeSchema, collectBindingKeys, collectBindings, deriveColumnsFromRecords, applyElementBindings, type GuestData, type GuestFieldDef, type ElementBindings } from '@h5design/core';
@@ -133,6 +134,7 @@ export class InvitationService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly exportService: ExportService,
     private readonly guestLists: GuestListService,
+    private readonly fieldFormat: FieldFormatService,
   ) {}
 
   /** 生命周期：服务启动后回收运行超时的僵尸任务（详情见 recoverZombieJobs，T6） */
@@ -1153,6 +1155,11 @@ export class InvitationService implements OnModuleInit {
       ? planned.mapping
       : snap?.variableMapping) ?? {}) as Record<string, string>;
 
+    // 占位符地区格式化（整批加载一次，进程内 TTL 缓存）：datetime/address 按注册表格式串渲染。
+    // 格式串本身由管理员按当前语言单语言录入，locale 仅在格式串缺失时兜底（默认 zh-CN）。
+    const fmtCtx = await this.fieldFormat.context();
+    const fmt = { ctx: fmtCtx, locale: 'zh-CN' };
+
     const dir = this.outputDir(scope, planned.projectId, planned.jobId);
     await mkdir(dir, { recursive: true });
 
@@ -1171,7 +1178,7 @@ export class InvitationService implements OnModuleInit {
         const name = (data.guest_name ?? 'guest').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40) || 'guest';
 
         try {
-          const schema = personalizeSchema(effectiveBase, { id: rid, data }, mapping);
+          const schema = personalizeSchema(effectiveBase, { id: rid, data }, mapping, fmt);
 
           // 付费闸门（§13）：付费去水印 + 2x
           // 水印决策在 batchGenerate 内按模式 + 是否付费用户统一计算后随 planned 下传，

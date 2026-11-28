@@ -76,6 +76,22 @@ export class CreateStaffDto {
   @IsString()
   @MaxLength(200)
   personality?: string;
+
+  /** 归属部门（org_dept.id，复用现有列；service 层按 orgType/orgId 校验归属） */
+  @IsOptional()
+  @IsString()
+  deptId?: string;
+
+  /** 承担角色（staff_role_template.id，兼容旧单选；service 层校验归属） */
+  @IsOptional()
+  @IsString()
+  templateId?: string;
+
+  /** 承担角色多选（staff_role_template.id[]，权限单一真源=角色管理；service 层逐项校验归属） */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  templateIds?: string[];
 }
 
 export class UpdateStaffDto {
@@ -126,4 +142,20 @@ export class UpdateStaffDto {
   @IsString()
   @MaxLength(200)
   personality?: string;
+
+  /** 归属部门（org_dept.id，复用现有列；service 层按 orgType/orgId 校验归属） */
+  @IsOptional()
+  @IsString()
+  deptId?: string;
+
+  /** 承担角色（staff_role_template.id，兼容旧单选；service 层校验归属） */
+  @IsOptional()
+  @IsString()
+  templateId?: string;
+
+  /** 承担角色多选（staff_role_template.id[]；空数组=清空；service 层逐项校验归属） */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  templateIds?: string[];
 }

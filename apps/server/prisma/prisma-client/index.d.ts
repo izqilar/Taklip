@@ -392,7 +392,7 @@ export type FlowOperationalConfig = $Result.DefaultSelection<Prisma.$FlowOperati
 /**
  * Model AiProviderConfig
  * AI 模型接入配置（「平台设置 · AI接入」详情页「模型接入」页签）。
- * 统一以 OpenAI 兼容 /v1/chat/completions 为内部标准；各厂商仅差异 baseUrl/鉴权/模型名。
+ * ��一以 OpenAI 兼容 /v1/chat/completions 为内部标准；各厂商仅差异 baseUrl/鉴权/模型名。
  * apiKey 落库加密由 service 层处理，查询一律脱敏返回。
  */
 export type AiProviderConfig = $Result.DefaultSelection<Prisma.$AiProviderConfigPayload>
@@ -414,6 +414,30 @@ export type ProfileTag = $Result.DefaultSelection<Prisma.$ProfileTagPayload>
  * 画像标签口径版本快照：口径修订即升版并留档，历史勾选绑定采集时版本解释。
  */
 export type ProfileTagVersion = $Result.DefaultSelection<Prisma.$ProfileTagVersionPayload>
+/**
+ * Model OrgPost
+ * 岗位字典（阶段二·字典化）：代码 staff-roles.ts 为 seed + 兜底，本表供运营后台维护展示元数据。
+ * 🔴 授权校验仍走 core 代码常量（红线不破）；本表新增岗位须绑定合法权限子集方可被授予。
+ */
+export type OrgPost = $Result.DefaultSelection<Prisma.$OrgPostPayload>
+/**
+ * Model StaffRoleTemplate
+ * 角色模板（阶段三·模板化）：岗位 + 权限子集 + 数据范围打包为可命名模板。
+ * 🔴 保存必须过 authorizationPolicy.resolve() 闸门；红线权限（如 team:manage）不得落库。
+ */
+export type StaffRoleTemplate = $Result.DefaultSelection<Prisma.$StaffRoleTemplatePayload>
+/**
+ * Model OrgDept
+ * 组织内部门树（阶段四·组织化）：与行政 regionPath 语义隔离，仅用于组织内部治理与 dept 数据范围。
+ */
+export type OrgDept = $Result.DefaultSelection<Prisma.$OrgDeptPayload>
+/**
+ * Model PlatformDict
+ * 平台标准字典（总台 ADMIN 唯一真源）：部门名称 / 角色名称 / 岗位名称 / 键值对。
+ * 🔴 本表是「名称标准库」，与组织实例表（OrgDept / StaffRoleTemplate / OrgPost）语义隔离：
+ * 字典本身不直接改写组织实例；命名/编码规则复用应用现有规范（岗位 `{层代号}::{名}`，PROVIDER→SP）。
+ */
+export type PlatformDict = $Result.DefaultSelection<Prisma.$PlatformDictPayload>
 
 /**
  * Enums
@@ -1570,6 +1594,46 @@ export class PrismaClient<
     * ```
     */
   get profileTagVersion(): Prisma.ProfileTagVersionDelegate<ExtArgs>;
+
+  /**
+   * `prisma.orgPost`: Exposes CRUD operations for the **OrgPost** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more OrgPosts
+    * const orgPosts = await prisma.orgPost.findMany()
+    * ```
+    */
+  get orgPost(): Prisma.OrgPostDelegate<ExtArgs>;
+
+  /**
+   * `prisma.staffRoleTemplate`: Exposes CRUD operations for the **StaffRoleTemplate** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more StaffRoleTemplates
+    * const staffRoleTemplates = await prisma.staffRoleTemplate.findMany()
+    * ```
+    */
+  get staffRoleTemplate(): Prisma.StaffRoleTemplateDelegate<ExtArgs>;
+
+  /**
+   * `prisma.orgDept`: Exposes CRUD operations for the **OrgDept** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more OrgDepts
+    * const orgDepts = await prisma.orgDept.findMany()
+    * ```
+    */
+  get orgDept(): Prisma.OrgDeptDelegate<ExtArgs>;
+
+  /**
+   * `prisma.platformDict`: Exposes CRUD operations for the **PlatformDict** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PlatformDicts
+    * const platformDicts = await prisma.platformDict.findMany()
+    * ```
+    */
+  get platformDict(): Prisma.PlatformDictDelegate<ExtArgs>;
 }
 
 export namespace Prisma {
@@ -2086,7 +2150,11 @@ export namespace Prisma {
     AiProviderConfig: 'AiProviderConfig',
     AiRenderRole: 'AiRenderRole',
     ProfileTag: 'ProfileTag',
-    ProfileTagVersion: 'ProfileTagVersion'
+    ProfileTagVersion: 'ProfileTagVersion',
+    OrgPost: 'OrgPost',
+    StaffRoleTemplate: 'StaffRoleTemplate',
+    OrgDept: 'OrgDept',
+    PlatformDict: 'PlatformDict'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2102,7 +2170,7 @@ export namespace Prisma {
 
   export type TypeMap<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, ClientOptions = {}> = {
     meta: {
-      modelProps: "region" | "user" | "agentLicense" | "businessApplication" | "businessTransition" | "userFeatureGrant" | "identityMaterialCheck" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "assetShare" | "assetShareHide" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "qualificationTransition" | "qualificationStageCheck" | "recruitLead" | "walletLog" | "agentWallet" | "agentWalletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "teamJoinTransition" | "roleDowngradeApplication" | "roleDowngradeTransition" | "roleDowngradeStageCheck" | "roleHistory" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction" | "recycleItem" | "circleShare" | "qualificationOperationalConfig" | "flowTicket" | "flowTransition" | "flowAttachment" | "flowParticipant" | "flowSignRecord" | "flowOperationalConfig" | "aiProviderConfig" | "aiRenderRole" | "profileTag" | "profileTagVersion"
+      modelProps: "region" | "user" | "agentLicense" | "businessApplication" | "businessTransition" | "userFeatureGrant" | "identityMaterialCheck" | "project" | "template" | "redlineWord" | "font" | "projectVersion" | "asset" | "assetShare" | "assetShareHide" | "workImageRef" | "templateOrder" | "providerWallet" | "withdrawal" | "templateAppeal" | "ticket" | "message" | "review" | "messageRead" | "qualificationApplication" | "qualificationTransition" | "qualificationStageCheck" | "recruitLead" | "walletLog" | "agentWallet" | "agentWalletLog" | "coupon" | "userCoupon" | "providerSchedule" | "providerContract" | "orgStaff" | "teamJoinApplication" | "teamJoinTransition" | "roleDowngradeApplication" | "roleDowngradeTransition" | "roleDowngradeStageCheck" | "roleHistory" | "providerClient" | "providerClientReach" | "auditLog" | "providerLicense" | "platformFeeConfig" | "guestList" | "guestRecord" | "batchRenderProject" | "renderSnapshot" | "guestListSelection" | "renderJob" | "guestListFieldDesign" | "guestTemplate" | "placeholderRegistry" | "marketingGroup" | "marketingGroupMember" | "socialCircle" | "circleMember" | "invitationActivity" | "activityGuest" | "activityInteraction" | "recycleItem" | "circleShare" | "qualificationOperationalConfig" | "flowTicket" | "flowTransition" | "flowAttachment" | "flowParticipant" | "flowSignRecord" | "flowOperationalConfig" | "aiProviderConfig" | "aiRenderRole" | "profileTag" | "profileTagVersion" | "orgPost" | "staffRoleTemplate" | "orgDept" | "platformDict"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -7423,6 +7491,286 @@ export namespace Prisma {
           count: {
             args: Prisma.ProfileTagVersionCountArgs<ExtArgs>
             result: $Utils.Optional<ProfileTagVersionCountAggregateOutputType> | number
+          }
+        }
+      }
+      OrgPost: {
+        payload: Prisma.$OrgPostPayload<ExtArgs>
+        fields: Prisma.OrgPostFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.OrgPostFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.OrgPostFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>
+          }
+          findFirst: {
+            args: Prisma.OrgPostFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.OrgPostFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>
+          }
+          findMany: {
+            args: Prisma.OrgPostFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>[]
+          }
+          create: {
+            args: Prisma.OrgPostCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>
+          }
+          createMany: {
+            args: Prisma.OrgPostCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.OrgPostCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>[]
+          }
+          delete: {
+            args: Prisma.OrgPostDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>
+          }
+          update: {
+            args: Prisma.OrgPostUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>
+          }
+          deleteMany: {
+            args: Prisma.OrgPostDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.OrgPostUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.OrgPostUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgPostPayload>
+          }
+          aggregate: {
+            args: Prisma.OrgPostAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateOrgPost>
+          }
+          groupBy: {
+            args: Prisma.OrgPostGroupByArgs<ExtArgs>
+            result: $Utils.Optional<OrgPostGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.OrgPostCountArgs<ExtArgs>
+            result: $Utils.Optional<OrgPostCountAggregateOutputType> | number
+          }
+        }
+      }
+      StaffRoleTemplate: {
+        payload: Prisma.$StaffRoleTemplatePayload<ExtArgs>
+        fields: Prisma.StaffRoleTemplateFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.StaffRoleTemplateFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.StaffRoleTemplateFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>
+          }
+          findFirst: {
+            args: Prisma.StaffRoleTemplateFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.StaffRoleTemplateFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>
+          }
+          findMany: {
+            args: Prisma.StaffRoleTemplateFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>[]
+          }
+          create: {
+            args: Prisma.StaffRoleTemplateCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>
+          }
+          createMany: {
+            args: Prisma.StaffRoleTemplateCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.StaffRoleTemplateCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>[]
+          }
+          delete: {
+            args: Prisma.StaffRoleTemplateDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>
+          }
+          update: {
+            args: Prisma.StaffRoleTemplateUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>
+          }
+          deleteMany: {
+            args: Prisma.StaffRoleTemplateDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.StaffRoleTemplateUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.StaffRoleTemplateUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$StaffRoleTemplatePayload>
+          }
+          aggregate: {
+            args: Prisma.StaffRoleTemplateAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateStaffRoleTemplate>
+          }
+          groupBy: {
+            args: Prisma.StaffRoleTemplateGroupByArgs<ExtArgs>
+            result: $Utils.Optional<StaffRoleTemplateGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.StaffRoleTemplateCountArgs<ExtArgs>
+            result: $Utils.Optional<StaffRoleTemplateCountAggregateOutputType> | number
+          }
+        }
+      }
+      OrgDept: {
+        payload: Prisma.$OrgDeptPayload<ExtArgs>
+        fields: Prisma.OrgDeptFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.OrgDeptFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.OrgDeptFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>
+          }
+          findFirst: {
+            args: Prisma.OrgDeptFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.OrgDeptFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>
+          }
+          findMany: {
+            args: Prisma.OrgDeptFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>[]
+          }
+          create: {
+            args: Prisma.OrgDeptCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>
+          }
+          createMany: {
+            args: Prisma.OrgDeptCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.OrgDeptCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>[]
+          }
+          delete: {
+            args: Prisma.OrgDeptDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>
+          }
+          update: {
+            args: Prisma.OrgDeptUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>
+          }
+          deleteMany: {
+            args: Prisma.OrgDeptDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.OrgDeptUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.OrgDeptUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$OrgDeptPayload>
+          }
+          aggregate: {
+            args: Prisma.OrgDeptAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateOrgDept>
+          }
+          groupBy: {
+            args: Prisma.OrgDeptGroupByArgs<ExtArgs>
+            result: $Utils.Optional<OrgDeptGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.OrgDeptCountArgs<ExtArgs>
+            result: $Utils.Optional<OrgDeptCountAggregateOutputType> | number
+          }
+        }
+      }
+      PlatformDict: {
+        payload: Prisma.$PlatformDictPayload<ExtArgs>
+        fields: Prisma.PlatformDictFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PlatformDictFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PlatformDictFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>
+          }
+          findFirst: {
+            args: Prisma.PlatformDictFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PlatformDictFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>
+          }
+          findMany: {
+            args: Prisma.PlatformDictFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>[]
+          }
+          create: {
+            args: Prisma.PlatformDictCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>
+          }
+          createMany: {
+            args: Prisma.PlatformDictCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PlatformDictCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>[]
+          }
+          delete: {
+            args: Prisma.PlatformDictDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>
+          }
+          update: {
+            args: Prisma.PlatformDictUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>
+          }
+          deleteMany: {
+            args: Prisma.PlatformDictDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PlatformDictUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.PlatformDictUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformDictPayload>
+          }
+          aggregate: {
+            args: Prisma.PlatformDictAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePlatformDict>
+          }
+          groupBy: {
+            args: Prisma.PlatformDictGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PlatformDictGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PlatformDictCountArgs<ExtArgs>
+            result: $Utils.Optional<PlatformDictCountAggregateOutputType> | number
           }
         }
       }
@@ -46365,10 +46713,13 @@ export namespace Prisma {
     name: string | null
     phone: string | null
     accountStatus: string | null
+    exitedAt: Date | null
     serviceType: string | null
     staffRole: string | null
     dataScope: string | null
     personality: string | null
+    deptId: string | null
+    templateId: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -46382,10 +46733,13 @@ export namespace Prisma {
     name: string | null
     phone: string | null
     accountStatus: string | null
+    exitedAt: Date | null
     serviceType: string | null
     staffRole: string | null
     dataScope: string | null
     personality: string | null
+    deptId: string | null
+    templateId: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -46399,12 +46753,16 @@ export namespace Prisma {
     name: number
     phone: number
     accountStatus: number
+    exitedAt: number
     serviceType: number
     staffRole: number
     duties: number
     funcPerms: number
     dataScope: number
     personality: number
+    deptId: number
+    templateId: number
+    templateIds: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -46420,10 +46778,13 @@ export namespace Prisma {
     name?: true
     phone?: true
     accountStatus?: true
+    exitedAt?: true
     serviceType?: true
     staffRole?: true
     dataScope?: true
     personality?: true
+    deptId?: true
+    templateId?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -46437,10 +46798,13 @@ export namespace Prisma {
     name?: true
     phone?: true
     accountStatus?: true
+    exitedAt?: true
     serviceType?: true
     staffRole?: true
     dataScope?: true
     personality?: true
+    deptId?: true
+    templateId?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -46454,12 +46818,16 @@ export namespace Prisma {
     name?: true
     phone?: true
     accountStatus?: true
+    exitedAt?: true
     serviceType?: true
     staffRole?: true
     duties?: true
     funcPerms?: true
     dataScope?: true
     personality?: true
+    deptId?: true
+    templateId?: true
+    templateIds?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -46546,12 +46914,16 @@ export namespace Prisma {
     name: string
     phone: string
     accountStatus: string
+    exitedAt: Date | null
     serviceType: string | null
     staffRole: string
     duties: string[]
     funcPerms: string[]
     dataScope: string
     personality: string | null
+    deptId: string | null
+    templateId: string | null
+    templateIds: string[]
     createdAt: Date
     updatedAt: Date
     _count: OrgStaffCountAggregateOutputType | null
@@ -46582,12 +46954,16 @@ export namespace Prisma {
     name?: boolean
     phone?: boolean
     accountStatus?: boolean
+    exitedAt?: boolean
     serviceType?: boolean
     staffRole?: boolean
     duties?: boolean
     funcPerms?: boolean
     dataScope?: boolean
     personality?: boolean
+    deptId?: boolean
+    templateId?: boolean
+    templateIds?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["orgStaff"]>
@@ -46601,12 +46977,16 @@ export namespace Prisma {
     name?: boolean
     phone?: boolean
     accountStatus?: boolean
+    exitedAt?: boolean
     serviceType?: boolean
     staffRole?: boolean
     duties?: boolean
     funcPerms?: boolean
     dataScope?: boolean
     personality?: boolean
+    deptId?: boolean
+    templateId?: boolean
+    templateIds?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["orgStaff"]>
@@ -46620,12 +47000,16 @@ export namespace Prisma {
     name?: boolean
     phone?: boolean
     accountStatus?: boolean
+    exitedAt?: boolean
     serviceType?: boolean
     staffRole?: boolean
     duties?: boolean
     funcPerms?: boolean
     dataScope?: boolean
     personality?: boolean
+    deptId?: boolean
+    templateId?: boolean
+    templateIds?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
@@ -46643,12 +47027,16 @@ export namespace Prisma {
       name: string
       phone: string
       accountStatus: string
+      exitedAt: Date | null
       serviceType: string | null
       staffRole: string
       duties: string[]
       funcPerms: string[]
       dataScope: string
       personality: string | null
+      deptId: string | null
+      templateId: string | null
+      templateIds: string[]
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["orgStaff"]>
@@ -47052,12 +47440,16 @@ export namespace Prisma {
     readonly name: FieldRef<"OrgStaff", 'String'>
     readonly phone: FieldRef<"OrgStaff", 'String'>
     readonly accountStatus: FieldRef<"OrgStaff", 'String'>
+    readonly exitedAt: FieldRef<"OrgStaff", 'DateTime'>
     readonly serviceType: FieldRef<"OrgStaff", 'String'>
     readonly staffRole: FieldRef<"OrgStaff", 'String'>
     readonly duties: FieldRef<"OrgStaff", 'String[]'>
     readonly funcPerms: FieldRef<"OrgStaff", 'String[]'>
     readonly dataScope: FieldRef<"OrgStaff", 'String'>
     readonly personality: FieldRef<"OrgStaff", 'String'>
+    readonly deptId: FieldRef<"OrgStaff", 'String'>
+    readonly templateId: FieldRef<"OrgStaff", 'String'>
+    readonly templateIds: FieldRef<"OrgStaff", 'String[]'>
     readonly createdAt: FieldRef<"OrgStaff", 'DateTime'>
     readonly updatedAt: FieldRef<"OrgStaff", 'DateTime'>
   }
@@ -88342,6 +88734,3996 @@ export namespace Prisma {
 
 
   /**
+   * Model OrgPost
+   */
+
+  export type AggregateOrgPost = {
+    _count: OrgPostCountAggregateOutputType | null
+    _avg: OrgPostAvgAggregateOutputType | null
+    _sum: OrgPostSumAggregateOutputType | null
+    _min: OrgPostMinAggregateOutputType | null
+    _max: OrgPostMaxAggregateOutputType | null
+  }
+
+  export type OrgPostAvgAggregateOutputType = {
+    sort: number | null
+  }
+
+  export type OrgPostSumAggregateOutputType = {
+    sort: number | null
+  }
+
+  export type OrgPostMinAggregateOutputType = {
+    id: string | null
+    code: string | null
+    name: string | null
+    orgType: string | null
+    serviceType: string | null
+    sort: number | null
+    status: string | null
+    builtin: boolean | null
+    dataScope: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type OrgPostMaxAggregateOutputType = {
+    id: string | null
+    code: string | null
+    name: string | null
+    orgType: string | null
+    serviceType: string | null
+    sort: number | null
+    status: string | null
+    builtin: boolean | null
+    dataScope: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type OrgPostCountAggregateOutputType = {
+    id: number
+    code: number
+    name: number
+    orgType: number
+    serviceType: number
+    sort: number
+    status: number
+    builtin: number
+    perms: number
+    dataScope: number
+    remark: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type OrgPostAvgAggregateInputType = {
+    sort?: true
+  }
+
+  export type OrgPostSumAggregateInputType = {
+    sort?: true
+  }
+
+  export type OrgPostMinAggregateInputType = {
+    id?: true
+    code?: true
+    name?: true
+    orgType?: true
+    serviceType?: true
+    sort?: true
+    status?: true
+    builtin?: true
+    dataScope?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type OrgPostMaxAggregateInputType = {
+    id?: true
+    code?: true
+    name?: true
+    orgType?: true
+    serviceType?: true
+    sort?: true
+    status?: true
+    builtin?: true
+    dataScope?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type OrgPostCountAggregateInputType = {
+    id?: true
+    code?: true
+    name?: true
+    orgType?: true
+    serviceType?: true
+    sort?: true
+    status?: true
+    builtin?: true
+    perms?: true
+    dataScope?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type OrgPostAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which OrgPost to aggregate.
+     */
+    where?: OrgPostWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgPosts to fetch.
+     */
+    orderBy?: OrgPostOrderByWithRelationInput | OrgPostOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: OrgPostWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgPosts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgPosts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned OrgPosts
+    **/
+    _count?: true | OrgPostCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: OrgPostAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: OrgPostSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: OrgPostMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: OrgPostMaxAggregateInputType
+  }
+
+  export type GetOrgPostAggregateType<T extends OrgPostAggregateArgs> = {
+        [P in keyof T & keyof AggregateOrgPost]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateOrgPost[P]>
+      : GetScalarType<T[P], AggregateOrgPost[P]>
+  }
+
+
+
+
+  export type OrgPostGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: OrgPostWhereInput
+    orderBy?: OrgPostOrderByWithAggregationInput | OrgPostOrderByWithAggregationInput[]
+    by: OrgPostScalarFieldEnum[] | OrgPostScalarFieldEnum
+    having?: OrgPostScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: OrgPostCountAggregateInputType | true
+    _avg?: OrgPostAvgAggregateInputType
+    _sum?: OrgPostSumAggregateInputType
+    _min?: OrgPostMinAggregateInputType
+    _max?: OrgPostMaxAggregateInputType
+  }
+
+  export type OrgPostGroupByOutputType = {
+    id: string
+    code: string
+    name: string
+    orgType: string
+    serviceType: string | null
+    sort: number
+    status: string
+    builtin: boolean
+    perms: string[]
+    dataScope: string | null
+    remark: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: OrgPostCountAggregateOutputType | null
+    _avg: OrgPostAvgAggregateOutputType | null
+    _sum: OrgPostSumAggregateOutputType | null
+    _min: OrgPostMinAggregateOutputType | null
+    _max: OrgPostMaxAggregateOutputType | null
+  }
+
+  type GetOrgPostGroupByPayload<T extends OrgPostGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<OrgPostGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof OrgPostGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], OrgPostGroupByOutputType[P]>
+            : GetScalarType<T[P], OrgPostGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type OrgPostSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    code?: boolean
+    name?: boolean
+    orgType?: boolean
+    serviceType?: boolean
+    sort?: boolean
+    status?: boolean
+    builtin?: boolean
+    perms?: boolean
+    dataScope?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["orgPost"]>
+
+  export type OrgPostSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    code?: boolean
+    name?: boolean
+    orgType?: boolean
+    serviceType?: boolean
+    sort?: boolean
+    status?: boolean
+    builtin?: boolean
+    perms?: boolean
+    dataScope?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["orgPost"]>
+
+  export type OrgPostSelectScalar = {
+    id?: boolean
+    code?: boolean
+    name?: boolean
+    orgType?: boolean
+    serviceType?: boolean
+    sort?: boolean
+    status?: boolean
+    builtin?: boolean
+    perms?: boolean
+    dataScope?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+
+  export type $OrgPostPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "OrgPost"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      code: string
+      name: string
+      orgType: string
+      serviceType: string | null
+      sort: number
+      status: string
+      builtin: boolean
+      perms: string[]
+      dataScope: string | null
+      remark: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["orgPost"]>
+    composites: {}
+  }
+
+  type OrgPostGetPayload<S extends boolean | null | undefined | OrgPostDefaultArgs> = $Result.GetResult<Prisma.$OrgPostPayload, S>
+
+  type OrgPostCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<OrgPostFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: OrgPostCountAggregateInputType | true
+    }
+
+  export interface OrgPostDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['OrgPost'], meta: { name: 'OrgPost' } }
+    /**
+     * Find zero or one OrgPost that matches the filter.
+     * @param {OrgPostFindUniqueArgs} args - Arguments to find a OrgPost
+     * @example
+     * // Get one OrgPost
+     * const orgPost = await prisma.orgPost.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends OrgPostFindUniqueArgs>(args: SelectSubset<T, OrgPostFindUniqueArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one OrgPost that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {OrgPostFindUniqueOrThrowArgs} args - Arguments to find a OrgPost
+     * @example
+     * // Get one OrgPost
+     * const orgPost = await prisma.orgPost.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends OrgPostFindUniqueOrThrowArgs>(args: SelectSubset<T, OrgPostFindUniqueOrThrowArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first OrgPost that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostFindFirstArgs} args - Arguments to find a OrgPost
+     * @example
+     * // Get one OrgPost
+     * const orgPost = await prisma.orgPost.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends OrgPostFindFirstArgs>(args?: SelectSubset<T, OrgPostFindFirstArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first OrgPost that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostFindFirstOrThrowArgs} args - Arguments to find a OrgPost
+     * @example
+     * // Get one OrgPost
+     * const orgPost = await prisma.orgPost.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends OrgPostFindFirstOrThrowArgs>(args?: SelectSubset<T, OrgPostFindFirstOrThrowArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more OrgPosts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all OrgPosts
+     * const orgPosts = await prisma.orgPost.findMany()
+     * 
+     * // Get first 10 OrgPosts
+     * const orgPosts = await prisma.orgPost.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const orgPostWithIdOnly = await prisma.orgPost.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends OrgPostFindManyArgs>(args?: SelectSubset<T, OrgPostFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a OrgPost.
+     * @param {OrgPostCreateArgs} args - Arguments to create a OrgPost.
+     * @example
+     * // Create one OrgPost
+     * const OrgPost = await prisma.orgPost.create({
+     *   data: {
+     *     // ... data to create a OrgPost
+     *   }
+     * })
+     * 
+     */
+    create<T extends OrgPostCreateArgs>(args: SelectSubset<T, OrgPostCreateArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many OrgPosts.
+     * @param {OrgPostCreateManyArgs} args - Arguments to create many OrgPosts.
+     * @example
+     * // Create many OrgPosts
+     * const orgPost = await prisma.orgPost.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends OrgPostCreateManyArgs>(args?: SelectSubset<T, OrgPostCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many OrgPosts and returns the data saved in the database.
+     * @param {OrgPostCreateManyAndReturnArgs} args - Arguments to create many OrgPosts.
+     * @example
+     * // Create many OrgPosts
+     * const orgPost = await prisma.orgPost.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many OrgPosts and only return the `id`
+     * const orgPostWithIdOnly = await prisma.orgPost.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends OrgPostCreateManyAndReturnArgs>(args?: SelectSubset<T, OrgPostCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a OrgPost.
+     * @param {OrgPostDeleteArgs} args - Arguments to delete one OrgPost.
+     * @example
+     * // Delete one OrgPost
+     * const OrgPost = await prisma.orgPost.delete({
+     *   where: {
+     *     // ... filter to delete one OrgPost
+     *   }
+     * })
+     * 
+     */
+    delete<T extends OrgPostDeleteArgs>(args: SelectSubset<T, OrgPostDeleteArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one OrgPost.
+     * @param {OrgPostUpdateArgs} args - Arguments to update one OrgPost.
+     * @example
+     * // Update one OrgPost
+     * const orgPost = await prisma.orgPost.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends OrgPostUpdateArgs>(args: SelectSubset<T, OrgPostUpdateArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more OrgPosts.
+     * @param {OrgPostDeleteManyArgs} args - Arguments to filter OrgPosts to delete.
+     * @example
+     * // Delete a few OrgPosts
+     * const { count } = await prisma.orgPost.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends OrgPostDeleteManyArgs>(args?: SelectSubset<T, OrgPostDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more OrgPosts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many OrgPosts
+     * const orgPost = await prisma.orgPost.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends OrgPostUpdateManyArgs>(args: SelectSubset<T, OrgPostUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one OrgPost.
+     * @param {OrgPostUpsertArgs} args - Arguments to update or create a OrgPost.
+     * @example
+     * // Update or create a OrgPost
+     * const orgPost = await prisma.orgPost.upsert({
+     *   create: {
+     *     // ... data to create a OrgPost
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the OrgPost we want to update
+     *   }
+     * })
+     */
+    upsert<T extends OrgPostUpsertArgs>(args: SelectSubset<T, OrgPostUpsertArgs<ExtArgs>>): Prisma__OrgPostClient<$Result.GetResult<Prisma.$OrgPostPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of OrgPosts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostCountArgs} args - Arguments to filter OrgPosts to count.
+     * @example
+     * // Count the number of OrgPosts
+     * const count = await prisma.orgPost.count({
+     *   where: {
+     *     // ... the filter for the OrgPosts we want to count
+     *   }
+     * })
+    **/
+    count<T extends OrgPostCountArgs>(
+      args?: Subset<T, OrgPostCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], OrgPostCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a OrgPost.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends OrgPostAggregateArgs>(args: Subset<T, OrgPostAggregateArgs>): Prisma.PrismaPromise<GetOrgPostAggregateType<T>>
+
+    /**
+     * Group by OrgPost.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgPostGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends OrgPostGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: OrgPostGroupByArgs['orderBy'] }
+        : { orderBy?: OrgPostGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, OrgPostGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetOrgPostGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the OrgPost model
+   */
+  readonly fields: OrgPostFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for OrgPost.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__OrgPostClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the OrgPost model
+   */ 
+  interface OrgPostFieldRefs {
+    readonly id: FieldRef<"OrgPost", 'String'>
+    readonly code: FieldRef<"OrgPost", 'String'>
+    readonly name: FieldRef<"OrgPost", 'String'>
+    readonly orgType: FieldRef<"OrgPost", 'String'>
+    readonly serviceType: FieldRef<"OrgPost", 'String'>
+    readonly sort: FieldRef<"OrgPost", 'Int'>
+    readonly status: FieldRef<"OrgPost", 'String'>
+    readonly builtin: FieldRef<"OrgPost", 'Boolean'>
+    readonly perms: FieldRef<"OrgPost", 'String[]'>
+    readonly dataScope: FieldRef<"OrgPost", 'String'>
+    readonly remark: FieldRef<"OrgPost", 'String'>
+    readonly createdAt: FieldRef<"OrgPost", 'DateTime'>
+    readonly updatedAt: FieldRef<"OrgPost", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * OrgPost findUnique
+   */
+  export type OrgPostFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgPost to fetch.
+     */
+    where: OrgPostWhereUniqueInput
+  }
+
+  /**
+   * OrgPost findUniqueOrThrow
+   */
+  export type OrgPostFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgPost to fetch.
+     */
+    where: OrgPostWhereUniqueInput
+  }
+
+  /**
+   * OrgPost findFirst
+   */
+  export type OrgPostFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgPost to fetch.
+     */
+    where?: OrgPostWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgPosts to fetch.
+     */
+    orderBy?: OrgPostOrderByWithRelationInput | OrgPostOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for OrgPosts.
+     */
+    cursor?: OrgPostWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgPosts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgPosts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of OrgPosts.
+     */
+    distinct?: OrgPostScalarFieldEnum | OrgPostScalarFieldEnum[]
+  }
+
+  /**
+   * OrgPost findFirstOrThrow
+   */
+  export type OrgPostFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgPost to fetch.
+     */
+    where?: OrgPostWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgPosts to fetch.
+     */
+    orderBy?: OrgPostOrderByWithRelationInput | OrgPostOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for OrgPosts.
+     */
+    cursor?: OrgPostWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgPosts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgPosts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of OrgPosts.
+     */
+    distinct?: OrgPostScalarFieldEnum | OrgPostScalarFieldEnum[]
+  }
+
+  /**
+   * OrgPost findMany
+   */
+  export type OrgPostFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgPosts to fetch.
+     */
+    where?: OrgPostWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgPosts to fetch.
+     */
+    orderBy?: OrgPostOrderByWithRelationInput | OrgPostOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing OrgPosts.
+     */
+    cursor?: OrgPostWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgPosts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgPosts.
+     */
+    skip?: number
+    distinct?: OrgPostScalarFieldEnum | OrgPostScalarFieldEnum[]
+  }
+
+  /**
+   * OrgPost create
+   */
+  export type OrgPostCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * The data needed to create a OrgPost.
+     */
+    data: XOR<OrgPostCreateInput, OrgPostUncheckedCreateInput>
+  }
+
+  /**
+   * OrgPost createMany
+   */
+  export type OrgPostCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many OrgPosts.
+     */
+    data: OrgPostCreateManyInput | OrgPostCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * OrgPost createManyAndReturn
+   */
+  export type OrgPostCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many OrgPosts.
+     */
+    data: OrgPostCreateManyInput | OrgPostCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * OrgPost update
+   */
+  export type OrgPostUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * The data needed to update a OrgPost.
+     */
+    data: XOR<OrgPostUpdateInput, OrgPostUncheckedUpdateInput>
+    /**
+     * Choose, which OrgPost to update.
+     */
+    where: OrgPostWhereUniqueInput
+  }
+
+  /**
+   * OrgPost updateMany
+   */
+  export type OrgPostUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update OrgPosts.
+     */
+    data: XOR<OrgPostUpdateManyMutationInput, OrgPostUncheckedUpdateManyInput>
+    /**
+     * Filter which OrgPosts to update
+     */
+    where?: OrgPostWhereInput
+  }
+
+  /**
+   * OrgPost upsert
+   */
+  export type OrgPostUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * The filter to search for the OrgPost to update in case it exists.
+     */
+    where: OrgPostWhereUniqueInput
+    /**
+     * In case the OrgPost found by the `where` argument doesn't exist, create a new OrgPost with this data.
+     */
+    create: XOR<OrgPostCreateInput, OrgPostUncheckedCreateInput>
+    /**
+     * In case the OrgPost was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<OrgPostUpdateInput, OrgPostUncheckedUpdateInput>
+  }
+
+  /**
+   * OrgPost delete
+   */
+  export type OrgPostDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+    /**
+     * Filter which OrgPost to delete.
+     */
+    where: OrgPostWhereUniqueInput
+  }
+
+  /**
+   * OrgPost deleteMany
+   */
+  export type OrgPostDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which OrgPosts to delete
+     */
+    where?: OrgPostWhereInput
+  }
+
+  /**
+   * OrgPost without action
+   */
+  export type OrgPostDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgPost
+     */
+    select?: OrgPostSelect<ExtArgs> | null
+  }
+
+
+  /**
+   * Model StaffRoleTemplate
+   */
+
+  export type AggregateStaffRoleTemplate = {
+    _count: StaffRoleTemplateCountAggregateOutputType | null
+    _min: StaffRoleTemplateMinAggregateOutputType | null
+    _max: StaffRoleTemplateMaxAggregateOutputType | null
+  }
+
+  export type StaffRoleTemplateMinAggregateOutputType = {
+    id: string | null
+    orgType: string | null
+    orgId: string | null
+    name: string | null
+    staffRole: string | null
+    serviceType: string | null
+    dataScope: string | null
+    isDefault: boolean | null
+    status: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type StaffRoleTemplateMaxAggregateOutputType = {
+    id: string | null
+    orgType: string | null
+    orgId: string | null
+    name: string | null
+    staffRole: string | null
+    serviceType: string | null
+    dataScope: string | null
+    isDefault: boolean | null
+    status: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type StaffRoleTemplateCountAggregateOutputType = {
+    id: number
+    orgType: number
+    orgId: number
+    name: number
+    staffRole: number
+    serviceType: number
+    funcPerms: number
+    dataScope: number
+    isDefault: number
+    status: number
+    remark: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type StaffRoleTemplateMinAggregateInputType = {
+    id?: true
+    orgType?: true
+    orgId?: true
+    name?: true
+    staffRole?: true
+    serviceType?: true
+    dataScope?: true
+    isDefault?: true
+    status?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type StaffRoleTemplateMaxAggregateInputType = {
+    id?: true
+    orgType?: true
+    orgId?: true
+    name?: true
+    staffRole?: true
+    serviceType?: true
+    dataScope?: true
+    isDefault?: true
+    status?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type StaffRoleTemplateCountAggregateInputType = {
+    id?: true
+    orgType?: true
+    orgId?: true
+    name?: true
+    staffRole?: true
+    serviceType?: true
+    funcPerms?: true
+    dataScope?: true
+    isDefault?: true
+    status?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type StaffRoleTemplateAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which StaffRoleTemplate to aggregate.
+     */
+    where?: StaffRoleTemplateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StaffRoleTemplates to fetch.
+     */
+    orderBy?: StaffRoleTemplateOrderByWithRelationInput | StaffRoleTemplateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: StaffRoleTemplateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StaffRoleTemplates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StaffRoleTemplates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned StaffRoleTemplates
+    **/
+    _count?: true | StaffRoleTemplateCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: StaffRoleTemplateMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: StaffRoleTemplateMaxAggregateInputType
+  }
+
+  export type GetStaffRoleTemplateAggregateType<T extends StaffRoleTemplateAggregateArgs> = {
+        [P in keyof T & keyof AggregateStaffRoleTemplate]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateStaffRoleTemplate[P]>
+      : GetScalarType<T[P], AggregateStaffRoleTemplate[P]>
+  }
+
+
+
+
+  export type StaffRoleTemplateGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: StaffRoleTemplateWhereInput
+    orderBy?: StaffRoleTemplateOrderByWithAggregationInput | StaffRoleTemplateOrderByWithAggregationInput[]
+    by: StaffRoleTemplateScalarFieldEnum[] | StaffRoleTemplateScalarFieldEnum
+    having?: StaffRoleTemplateScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: StaffRoleTemplateCountAggregateInputType | true
+    _min?: StaffRoleTemplateMinAggregateInputType
+    _max?: StaffRoleTemplateMaxAggregateInputType
+  }
+
+  export type StaffRoleTemplateGroupByOutputType = {
+    id: string
+    orgType: string
+    orgId: string | null
+    name: string
+    staffRole: string
+    serviceType: string | null
+    funcPerms: string[]
+    dataScope: string
+    isDefault: boolean
+    status: string
+    remark: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: StaffRoleTemplateCountAggregateOutputType | null
+    _min: StaffRoleTemplateMinAggregateOutputType | null
+    _max: StaffRoleTemplateMaxAggregateOutputType | null
+  }
+
+  type GetStaffRoleTemplateGroupByPayload<T extends StaffRoleTemplateGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<StaffRoleTemplateGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof StaffRoleTemplateGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], StaffRoleTemplateGroupByOutputType[P]>
+            : GetScalarType<T[P], StaffRoleTemplateGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type StaffRoleTemplateSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    orgType?: boolean
+    orgId?: boolean
+    name?: boolean
+    staffRole?: boolean
+    serviceType?: boolean
+    funcPerms?: boolean
+    dataScope?: boolean
+    isDefault?: boolean
+    status?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["staffRoleTemplate"]>
+
+  export type StaffRoleTemplateSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    orgType?: boolean
+    orgId?: boolean
+    name?: boolean
+    staffRole?: boolean
+    serviceType?: boolean
+    funcPerms?: boolean
+    dataScope?: boolean
+    isDefault?: boolean
+    status?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["staffRoleTemplate"]>
+
+  export type StaffRoleTemplateSelectScalar = {
+    id?: boolean
+    orgType?: boolean
+    orgId?: boolean
+    name?: boolean
+    staffRole?: boolean
+    serviceType?: boolean
+    funcPerms?: boolean
+    dataScope?: boolean
+    isDefault?: boolean
+    status?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+
+  export type $StaffRoleTemplatePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "StaffRoleTemplate"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      orgType: string
+      orgId: string | null
+      name: string
+      staffRole: string
+      serviceType: string | null
+      funcPerms: string[]
+      dataScope: string
+      isDefault: boolean
+      status: string
+      remark: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["staffRoleTemplate"]>
+    composites: {}
+  }
+
+  type StaffRoleTemplateGetPayload<S extends boolean | null | undefined | StaffRoleTemplateDefaultArgs> = $Result.GetResult<Prisma.$StaffRoleTemplatePayload, S>
+
+  type StaffRoleTemplateCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<StaffRoleTemplateFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: StaffRoleTemplateCountAggregateInputType | true
+    }
+
+  export interface StaffRoleTemplateDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['StaffRoleTemplate'], meta: { name: 'StaffRoleTemplate' } }
+    /**
+     * Find zero or one StaffRoleTemplate that matches the filter.
+     * @param {StaffRoleTemplateFindUniqueArgs} args - Arguments to find a StaffRoleTemplate
+     * @example
+     * // Get one StaffRoleTemplate
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends StaffRoleTemplateFindUniqueArgs>(args: SelectSubset<T, StaffRoleTemplateFindUniqueArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one StaffRoleTemplate that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {StaffRoleTemplateFindUniqueOrThrowArgs} args - Arguments to find a StaffRoleTemplate
+     * @example
+     * // Get one StaffRoleTemplate
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends StaffRoleTemplateFindUniqueOrThrowArgs>(args: SelectSubset<T, StaffRoleTemplateFindUniqueOrThrowArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first StaffRoleTemplate that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateFindFirstArgs} args - Arguments to find a StaffRoleTemplate
+     * @example
+     * // Get one StaffRoleTemplate
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends StaffRoleTemplateFindFirstArgs>(args?: SelectSubset<T, StaffRoleTemplateFindFirstArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first StaffRoleTemplate that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateFindFirstOrThrowArgs} args - Arguments to find a StaffRoleTemplate
+     * @example
+     * // Get one StaffRoleTemplate
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends StaffRoleTemplateFindFirstOrThrowArgs>(args?: SelectSubset<T, StaffRoleTemplateFindFirstOrThrowArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more StaffRoleTemplates that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all StaffRoleTemplates
+     * const staffRoleTemplates = await prisma.staffRoleTemplate.findMany()
+     * 
+     * // Get first 10 StaffRoleTemplates
+     * const staffRoleTemplates = await prisma.staffRoleTemplate.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const staffRoleTemplateWithIdOnly = await prisma.staffRoleTemplate.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends StaffRoleTemplateFindManyArgs>(args?: SelectSubset<T, StaffRoleTemplateFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a StaffRoleTemplate.
+     * @param {StaffRoleTemplateCreateArgs} args - Arguments to create a StaffRoleTemplate.
+     * @example
+     * // Create one StaffRoleTemplate
+     * const StaffRoleTemplate = await prisma.staffRoleTemplate.create({
+     *   data: {
+     *     // ... data to create a StaffRoleTemplate
+     *   }
+     * })
+     * 
+     */
+    create<T extends StaffRoleTemplateCreateArgs>(args: SelectSubset<T, StaffRoleTemplateCreateArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many StaffRoleTemplates.
+     * @param {StaffRoleTemplateCreateManyArgs} args - Arguments to create many StaffRoleTemplates.
+     * @example
+     * // Create many StaffRoleTemplates
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends StaffRoleTemplateCreateManyArgs>(args?: SelectSubset<T, StaffRoleTemplateCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many StaffRoleTemplates and returns the data saved in the database.
+     * @param {StaffRoleTemplateCreateManyAndReturnArgs} args - Arguments to create many StaffRoleTemplates.
+     * @example
+     * // Create many StaffRoleTemplates
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many StaffRoleTemplates and only return the `id`
+     * const staffRoleTemplateWithIdOnly = await prisma.staffRoleTemplate.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends StaffRoleTemplateCreateManyAndReturnArgs>(args?: SelectSubset<T, StaffRoleTemplateCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a StaffRoleTemplate.
+     * @param {StaffRoleTemplateDeleteArgs} args - Arguments to delete one StaffRoleTemplate.
+     * @example
+     * // Delete one StaffRoleTemplate
+     * const StaffRoleTemplate = await prisma.staffRoleTemplate.delete({
+     *   where: {
+     *     // ... filter to delete one StaffRoleTemplate
+     *   }
+     * })
+     * 
+     */
+    delete<T extends StaffRoleTemplateDeleteArgs>(args: SelectSubset<T, StaffRoleTemplateDeleteArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one StaffRoleTemplate.
+     * @param {StaffRoleTemplateUpdateArgs} args - Arguments to update one StaffRoleTemplate.
+     * @example
+     * // Update one StaffRoleTemplate
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends StaffRoleTemplateUpdateArgs>(args: SelectSubset<T, StaffRoleTemplateUpdateArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more StaffRoleTemplates.
+     * @param {StaffRoleTemplateDeleteManyArgs} args - Arguments to filter StaffRoleTemplates to delete.
+     * @example
+     * // Delete a few StaffRoleTemplates
+     * const { count } = await prisma.staffRoleTemplate.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends StaffRoleTemplateDeleteManyArgs>(args?: SelectSubset<T, StaffRoleTemplateDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more StaffRoleTemplates.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many StaffRoleTemplates
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends StaffRoleTemplateUpdateManyArgs>(args: SelectSubset<T, StaffRoleTemplateUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one StaffRoleTemplate.
+     * @param {StaffRoleTemplateUpsertArgs} args - Arguments to update or create a StaffRoleTemplate.
+     * @example
+     * // Update or create a StaffRoleTemplate
+     * const staffRoleTemplate = await prisma.staffRoleTemplate.upsert({
+     *   create: {
+     *     // ... data to create a StaffRoleTemplate
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the StaffRoleTemplate we want to update
+     *   }
+     * })
+     */
+    upsert<T extends StaffRoleTemplateUpsertArgs>(args: SelectSubset<T, StaffRoleTemplateUpsertArgs<ExtArgs>>): Prisma__StaffRoleTemplateClient<$Result.GetResult<Prisma.$StaffRoleTemplatePayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of StaffRoleTemplates.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateCountArgs} args - Arguments to filter StaffRoleTemplates to count.
+     * @example
+     * // Count the number of StaffRoleTemplates
+     * const count = await prisma.staffRoleTemplate.count({
+     *   where: {
+     *     // ... the filter for the StaffRoleTemplates we want to count
+     *   }
+     * })
+    **/
+    count<T extends StaffRoleTemplateCountArgs>(
+      args?: Subset<T, StaffRoleTemplateCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], StaffRoleTemplateCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a StaffRoleTemplate.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends StaffRoleTemplateAggregateArgs>(args: Subset<T, StaffRoleTemplateAggregateArgs>): Prisma.PrismaPromise<GetStaffRoleTemplateAggregateType<T>>
+
+    /**
+     * Group by StaffRoleTemplate.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {StaffRoleTemplateGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends StaffRoleTemplateGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: StaffRoleTemplateGroupByArgs['orderBy'] }
+        : { orderBy?: StaffRoleTemplateGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, StaffRoleTemplateGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetStaffRoleTemplateGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the StaffRoleTemplate model
+   */
+  readonly fields: StaffRoleTemplateFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for StaffRoleTemplate.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__StaffRoleTemplateClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the StaffRoleTemplate model
+   */ 
+  interface StaffRoleTemplateFieldRefs {
+    readonly id: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly orgType: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly orgId: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly name: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly staffRole: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly serviceType: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly funcPerms: FieldRef<"StaffRoleTemplate", 'String[]'>
+    readonly dataScope: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly isDefault: FieldRef<"StaffRoleTemplate", 'Boolean'>
+    readonly status: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly remark: FieldRef<"StaffRoleTemplate", 'String'>
+    readonly createdAt: FieldRef<"StaffRoleTemplate", 'DateTime'>
+    readonly updatedAt: FieldRef<"StaffRoleTemplate", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * StaffRoleTemplate findUnique
+   */
+  export type StaffRoleTemplateFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * Filter, which StaffRoleTemplate to fetch.
+     */
+    where: StaffRoleTemplateWhereUniqueInput
+  }
+
+  /**
+   * StaffRoleTemplate findUniqueOrThrow
+   */
+  export type StaffRoleTemplateFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * Filter, which StaffRoleTemplate to fetch.
+     */
+    where: StaffRoleTemplateWhereUniqueInput
+  }
+
+  /**
+   * StaffRoleTemplate findFirst
+   */
+  export type StaffRoleTemplateFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * Filter, which StaffRoleTemplate to fetch.
+     */
+    where?: StaffRoleTemplateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StaffRoleTemplates to fetch.
+     */
+    orderBy?: StaffRoleTemplateOrderByWithRelationInput | StaffRoleTemplateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for StaffRoleTemplates.
+     */
+    cursor?: StaffRoleTemplateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StaffRoleTemplates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StaffRoleTemplates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of StaffRoleTemplates.
+     */
+    distinct?: StaffRoleTemplateScalarFieldEnum | StaffRoleTemplateScalarFieldEnum[]
+  }
+
+  /**
+   * StaffRoleTemplate findFirstOrThrow
+   */
+  export type StaffRoleTemplateFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * Filter, which StaffRoleTemplate to fetch.
+     */
+    where?: StaffRoleTemplateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StaffRoleTemplates to fetch.
+     */
+    orderBy?: StaffRoleTemplateOrderByWithRelationInput | StaffRoleTemplateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for StaffRoleTemplates.
+     */
+    cursor?: StaffRoleTemplateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StaffRoleTemplates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StaffRoleTemplates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of StaffRoleTemplates.
+     */
+    distinct?: StaffRoleTemplateScalarFieldEnum | StaffRoleTemplateScalarFieldEnum[]
+  }
+
+  /**
+   * StaffRoleTemplate findMany
+   */
+  export type StaffRoleTemplateFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * Filter, which StaffRoleTemplates to fetch.
+     */
+    where?: StaffRoleTemplateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of StaffRoleTemplates to fetch.
+     */
+    orderBy?: StaffRoleTemplateOrderByWithRelationInput | StaffRoleTemplateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing StaffRoleTemplates.
+     */
+    cursor?: StaffRoleTemplateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` StaffRoleTemplates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` StaffRoleTemplates.
+     */
+    skip?: number
+    distinct?: StaffRoleTemplateScalarFieldEnum | StaffRoleTemplateScalarFieldEnum[]
+  }
+
+  /**
+   * StaffRoleTemplate create
+   */
+  export type StaffRoleTemplateCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * The data needed to create a StaffRoleTemplate.
+     */
+    data: XOR<StaffRoleTemplateCreateInput, StaffRoleTemplateUncheckedCreateInput>
+  }
+
+  /**
+   * StaffRoleTemplate createMany
+   */
+  export type StaffRoleTemplateCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many StaffRoleTemplates.
+     */
+    data: StaffRoleTemplateCreateManyInput | StaffRoleTemplateCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * StaffRoleTemplate createManyAndReturn
+   */
+  export type StaffRoleTemplateCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many StaffRoleTemplates.
+     */
+    data: StaffRoleTemplateCreateManyInput | StaffRoleTemplateCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * StaffRoleTemplate update
+   */
+  export type StaffRoleTemplateUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * The data needed to update a StaffRoleTemplate.
+     */
+    data: XOR<StaffRoleTemplateUpdateInput, StaffRoleTemplateUncheckedUpdateInput>
+    /**
+     * Choose, which StaffRoleTemplate to update.
+     */
+    where: StaffRoleTemplateWhereUniqueInput
+  }
+
+  /**
+   * StaffRoleTemplate updateMany
+   */
+  export type StaffRoleTemplateUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update StaffRoleTemplates.
+     */
+    data: XOR<StaffRoleTemplateUpdateManyMutationInput, StaffRoleTemplateUncheckedUpdateManyInput>
+    /**
+     * Filter which StaffRoleTemplates to update
+     */
+    where?: StaffRoleTemplateWhereInput
+  }
+
+  /**
+   * StaffRoleTemplate upsert
+   */
+  export type StaffRoleTemplateUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * The filter to search for the StaffRoleTemplate to update in case it exists.
+     */
+    where: StaffRoleTemplateWhereUniqueInput
+    /**
+     * In case the StaffRoleTemplate found by the `where` argument doesn't exist, create a new StaffRoleTemplate with this data.
+     */
+    create: XOR<StaffRoleTemplateCreateInput, StaffRoleTemplateUncheckedCreateInput>
+    /**
+     * In case the StaffRoleTemplate was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<StaffRoleTemplateUpdateInput, StaffRoleTemplateUncheckedUpdateInput>
+  }
+
+  /**
+   * StaffRoleTemplate delete
+   */
+  export type StaffRoleTemplateDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+    /**
+     * Filter which StaffRoleTemplate to delete.
+     */
+    where: StaffRoleTemplateWhereUniqueInput
+  }
+
+  /**
+   * StaffRoleTemplate deleteMany
+   */
+  export type StaffRoleTemplateDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which StaffRoleTemplates to delete
+     */
+    where?: StaffRoleTemplateWhereInput
+  }
+
+  /**
+   * StaffRoleTemplate without action
+   */
+  export type StaffRoleTemplateDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the StaffRoleTemplate
+     */
+    select?: StaffRoleTemplateSelect<ExtArgs> | null
+  }
+
+
+  /**
+   * Model OrgDept
+   */
+
+  export type AggregateOrgDept = {
+    _count: OrgDeptCountAggregateOutputType | null
+    _avg: OrgDeptAvgAggregateOutputType | null
+    _sum: OrgDeptSumAggregateOutputType | null
+    _min: OrgDeptMinAggregateOutputType | null
+    _max: OrgDeptMaxAggregateOutputType | null
+  }
+
+  export type OrgDeptAvgAggregateOutputType = {
+    orderNum: number | null
+  }
+
+  export type OrgDeptSumAggregateOutputType = {
+    orderNum: number | null
+  }
+
+  export type OrgDeptMinAggregateOutputType = {
+    id: string | null
+    orgType: string | null
+    orgId: string | null
+    parentId: string | null
+    ancestors: string | null
+    name: string | null
+    orderNum: number | null
+    leaderStaffId: string | null
+    leader: string | null
+    phone: string | null
+    email: string | null
+    remark: string | null
+    status: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type OrgDeptMaxAggregateOutputType = {
+    id: string | null
+    orgType: string | null
+    orgId: string | null
+    parentId: string | null
+    ancestors: string | null
+    name: string | null
+    orderNum: number | null
+    leaderStaffId: string | null
+    leader: string | null
+    phone: string | null
+    email: string | null
+    remark: string | null
+    status: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type OrgDeptCountAggregateOutputType = {
+    id: number
+    orgType: number
+    orgId: number
+    parentId: number
+    ancestors: number
+    name: number
+    orderNum: number
+    leaderStaffId: number
+    leader: number
+    phone: number
+    email: number
+    remark: number
+    status: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type OrgDeptAvgAggregateInputType = {
+    orderNum?: true
+  }
+
+  export type OrgDeptSumAggregateInputType = {
+    orderNum?: true
+  }
+
+  export type OrgDeptMinAggregateInputType = {
+    id?: true
+    orgType?: true
+    orgId?: true
+    parentId?: true
+    ancestors?: true
+    name?: true
+    orderNum?: true
+    leaderStaffId?: true
+    leader?: true
+    phone?: true
+    email?: true
+    remark?: true
+    status?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type OrgDeptMaxAggregateInputType = {
+    id?: true
+    orgType?: true
+    orgId?: true
+    parentId?: true
+    ancestors?: true
+    name?: true
+    orderNum?: true
+    leaderStaffId?: true
+    leader?: true
+    phone?: true
+    email?: true
+    remark?: true
+    status?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type OrgDeptCountAggregateInputType = {
+    id?: true
+    orgType?: true
+    orgId?: true
+    parentId?: true
+    ancestors?: true
+    name?: true
+    orderNum?: true
+    leaderStaffId?: true
+    leader?: true
+    phone?: true
+    email?: true
+    remark?: true
+    status?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type OrgDeptAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which OrgDept to aggregate.
+     */
+    where?: OrgDeptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgDepts to fetch.
+     */
+    orderBy?: OrgDeptOrderByWithRelationInput | OrgDeptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: OrgDeptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgDepts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgDepts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned OrgDepts
+    **/
+    _count?: true | OrgDeptCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: OrgDeptAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: OrgDeptSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: OrgDeptMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: OrgDeptMaxAggregateInputType
+  }
+
+  export type GetOrgDeptAggregateType<T extends OrgDeptAggregateArgs> = {
+        [P in keyof T & keyof AggregateOrgDept]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateOrgDept[P]>
+      : GetScalarType<T[P], AggregateOrgDept[P]>
+  }
+
+
+
+
+  export type OrgDeptGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: OrgDeptWhereInput
+    orderBy?: OrgDeptOrderByWithAggregationInput | OrgDeptOrderByWithAggregationInput[]
+    by: OrgDeptScalarFieldEnum[] | OrgDeptScalarFieldEnum
+    having?: OrgDeptScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: OrgDeptCountAggregateInputType | true
+    _avg?: OrgDeptAvgAggregateInputType
+    _sum?: OrgDeptSumAggregateInputType
+    _min?: OrgDeptMinAggregateInputType
+    _max?: OrgDeptMaxAggregateInputType
+  }
+
+  export type OrgDeptGroupByOutputType = {
+    id: string
+    orgType: string
+    orgId: string
+    parentId: string | null
+    ancestors: string
+    name: string
+    orderNum: number
+    leaderStaffId: string | null
+    leader: string | null
+    phone: string | null
+    email: string | null
+    remark: string | null
+    status: string
+    createdAt: Date
+    updatedAt: Date
+    _count: OrgDeptCountAggregateOutputType | null
+    _avg: OrgDeptAvgAggregateOutputType | null
+    _sum: OrgDeptSumAggregateOutputType | null
+    _min: OrgDeptMinAggregateOutputType | null
+    _max: OrgDeptMaxAggregateOutputType | null
+  }
+
+  type GetOrgDeptGroupByPayload<T extends OrgDeptGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<OrgDeptGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof OrgDeptGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], OrgDeptGroupByOutputType[P]>
+            : GetScalarType<T[P], OrgDeptGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type OrgDeptSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    orgType?: boolean
+    orgId?: boolean
+    parentId?: boolean
+    ancestors?: boolean
+    name?: boolean
+    orderNum?: boolean
+    leaderStaffId?: boolean
+    leader?: boolean
+    phone?: boolean
+    email?: boolean
+    remark?: boolean
+    status?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["orgDept"]>
+
+  export type OrgDeptSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    orgType?: boolean
+    orgId?: boolean
+    parentId?: boolean
+    ancestors?: boolean
+    name?: boolean
+    orderNum?: boolean
+    leaderStaffId?: boolean
+    leader?: boolean
+    phone?: boolean
+    email?: boolean
+    remark?: boolean
+    status?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["orgDept"]>
+
+  export type OrgDeptSelectScalar = {
+    id?: boolean
+    orgType?: boolean
+    orgId?: boolean
+    parentId?: boolean
+    ancestors?: boolean
+    name?: boolean
+    orderNum?: boolean
+    leaderStaffId?: boolean
+    leader?: boolean
+    phone?: boolean
+    email?: boolean
+    remark?: boolean
+    status?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+
+  export type $OrgDeptPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "OrgDept"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      orgType: string
+      orgId: string
+      parentId: string | null
+      ancestors: string
+      name: string
+      orderNum: number
+      leaderStaffId: string | null
+      leader: string | null
+      phone: string | null
+      email: string | null
+      remark: string | null
+      status: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["orgDept"]>
+    composites: {}
+  }
+
+  type OrgDeptGetPayload<S extends boolean | null | undefined | OrgDeptDefaultArgs> = $Result.GetResult<Prisma.$OrgDeptPayload, S>
+
+  type OrgDeptCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<OrgDeptFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: OrgDeptCountAggregateInputType | true
+    }
+
+  export interface OrgDeptDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['OrgDept'], meta: { name: 'OrgDept' } }
+    /**
+     * Find zero or one OrgDept that matches the filter.
+     * @param {OrgDeptFindUniqueArgs} args - Arguments to find a OrgDept
+     * @example
+     * // Get one OrgDept
+     * const orgDept = await prisma.orgDept.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends OrgDeptFindUniqueArgs>(args: SelectSubset<T, OrgDeptFindUniqueArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one OrgDept that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {OrgDeptFindUniqueOrThrowArgs} args - Arguments to find a OrgDept
+     * @example
+     * // Get one OrgDept
+     * const orgDept = await prisma.orgDept.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends OrgDeptFindUniqueOrThrowArgs>(args: SelectSubset<T, OrgDeptFindUniqueOrThrowArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first OrgDept that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptFindFirstArgs} args - Arguments to find a OrgDept
+     * @example
+     * // Get one OrgDept
+     * const orgDept = await prisma.orgDept.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends OrgDeptFindFirstArgs>(args?: SelectSubset<T, OrgDeptFindFirstArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first OrgDept that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptFindFirstOrThrowArgs} args - Arguments to find a OrgDept
+     * @example
+     * // Get one OrgDept
+     * const orgDept = await prisma.orgDept.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends OrgDeptFindFirstOrThrowArgs>(args?: SelectSubset<T, OrgDeptFindFirstOrThrowArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more OrgDepts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all OrgDepts
+     * const orgDepts = await prisma.orgDept.findMany()
+     * 
+     * // Get first 10 OrgDepts
+     * const orgDepts = await prisma.orgDept.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const orgDeptWithIdOnly = await prisma.orgDept.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends OrgDeptFindManyArgs>(args?: SelectSubset<T, OrgDeptFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a OrgDept.
+     * @param {OrgDeptCreateArgs} args - Arguments to create a OrgDept.
+     * @example
+     * // Create one OrgDept
+     * const OrgDept = await prisma.orgDept.create({
+     *   data: {
+     *     // ... data to create a OrgDept
+     *   }
+     * })
+     * 
+     */
+    create<T extends OrgDeptCreateArgs>(args: SelectSubset<T, OrgDeptCreateArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many OrgDepts.
+     * @param {OrgDeptCreateManyArgs} args - Arguments to create many OrgDepts.
+     * @example
+     * // Create many OrgDepts
+     * const orgDept = await prisma.orgDept.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends OrgDeptCreateManyArgs>(args?: SelectSubset<T, OrgDeptCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many OrgDepts and returns the data saved in the database.
+     * @param {OrgDeptCreateManyAndReturnArgs} args - Arguments to create many OrgDepts.
+     * @example
+     * // Create many OrgDepts
+     * const orgDept = await prisma.orgDept.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many OrgDepts and only return the `id`
+     * const orgDeptWithIdOnly = await prisma.orgDept.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends OrgDeptCreateManyAndReturnArgs>(args?: SelectSubset<T, OrgDeptCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a OrgDept.
+     * @param {OrgDeptDeleteArgs} args - Arguments to delete one OrgDept.
+     * @example
+     * // Delete one OrgDept
+     * const OrgDept = await prisma.orgDept.delete({
+     *   where: {
+     *     // ... filter to delete one OrgDept
+     *   }
+     * })
+     * 
+     */
+    delete<T extends OrgDeptDeleteArgs>(args: SelectSubset<T, OrgDeptDeleteArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one OrgDept.
+     * @param {OrgDeptUpdateArgs} args - Arguments to update one OrgDept.
+     * @example
+     * // Update one OrgDept
+     * const orgDept = await prisma.orgDept.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends OrgDeptUpdateArgs>(args: SelectSubset<T, OrgDeptUpdateArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more OrgDepts.
+     * @param {OrgDeptDeleteManyArgs} args - Arguments to filter OrgDepts to delete.
+     * @example
+     * // Delete a few OrgDepts
+     * const { count } = await prisma.orgDept.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends OrgDeptDeleteManyArgs>(args?: SelectSubset<T, OrgDeptDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more OrgDepts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many OrgDepts
+     * const orgDept = await prisma.orgDept.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends OrgDeptUpdateManyArgs>(args: SelectSubset<T, OrgDeptUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one OrgDept.
+     * @param {OrgDeptUpsertArgs} args - Arguments to update or create a OrgDept.
+     * @example
+     * // Update or create a OrgDept
+     * const orgDept = await prisma.orgDept.upsert({
+     *   create: {
+     *     // ... data to create a OrgDept
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the OrgDept we want to update
+     *   }
+     * })
+     */
+    upsert<T extends OrgDeptUpsertArgs>(args: SelectSubset<T, OrgDeptUpsertArgs<ExtArgs>>): Prisma__OrgDeptClient<$Result.GetResult<Prisma.$OrgDeptPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of OrgDepts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptCountArgs} args - Arguments to filter OrgDepts to count.
+     * @example
+     * // Count the number of OrgDepts
+     * const count = await prisma.orgDept.count({
+     *   where: {
+     *     // ... the filter for the OrgDepts we want to count
+     *   }
+     * })
+    **/
+    count<T extends OrgDeptCountArgs>(
+      args?: Subset<T, OrgDeptCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], OrgDeptCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a OrgDept.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends OrgDeptAggregateArgs>(args: Subset<T, OrgDeptAggregateArgs>): Prisma.PrismaPromise<GetOrgDeptAggregateType<T>>
+
+    /**
+     * Group by OrgDept.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {OrgDeptGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends OrgDeptGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: OrgDeptGroupByArgs['orderBy'] }
+        : { orderBy?: OrgDeptGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, OrgDeptGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetOrgDeptGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the OrgDept model
+   */
+  readonly fields: OrgDeptFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for OrgDept.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__OrgDeptClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the OrgDept model
+   */ 
+  interface OrgDeptFieldRefs {
+    readonly id: FieldRef<"OrgDept", 'String'>
+    readonly orgType: FieldRef<"OrgDept", 'String'>
+    readonly orgId: FieldRef<"OrgDept", 'String'>
+    readonly parentId: FieldRef<"OrgDept", 'String'>
+    readonly ancestors: FieldRef<"OrgDept", 'String'>
+    readonly name: FieldRef<"OrgDept", 'String'>
+    readonly orderNum: FieldRef<"OrgDept", 'Int'>
+    readonly leaderStaffId: FieldRef<"OrgDept", 'String'>
+    readonly leader: FieldRef<"OrgDept", 'String'>
+    readonly phone: FieldRef<"OrgDept", 'String'>
+    readonly email: FieldRef<"OrgDept", 'String'>
+    readonly remark: FieldRef<"OrgDept", 'String'>
+    readonly status: FieldRef<"OrgDept", 'String'>
+    readonly createdAt: FieldRef<"OrgDept", 'DateTime'>
+    readonly updatedAt: FieldRef<"OrgDept", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * OrgDept findUnique
+   */
+  export type OrgDeptFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgDept to fetch.
+     */
+    where: OrgDeptWhereUniqueInput
+  }
+
+  /**
+   * OrgDept findUniqueOrThrow
+   */
+  export type OrgDeptFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgDept to fetch.
+     */
+    where: OrgDeptWhereUniqueInput
+  }
+
+  /**
+   * OrgDept findFirst
+   */
+  export type OrgDeptFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgDept to fetch.
+     */
+    where?: OrgDeptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgDepts to fetch.
+     */
+    orderBy?: OrgDeptOrderByWithRelationInput | OrgDeptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for OrgDepts.
+     */
+    cursor?: OrgDeptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgDepts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgDepts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of OrgDepts.
+     */
+    distinct?: OrgDeptScalarFieldEnum | OrgDeptScalarFieldEnum[]
+  }
+
+  /**
+   * OrgDept findFirstOrThrow
+   */
+  export type OrgDeptFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgDept to fetch.
+     */
+    where?: OrgDeptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgDepts to fetch.
+     */
+    orderBy?: OrgDeptOrderByWithRelationInput | OrgDeptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for OrgDepts.
+     */
+    cursor?: OrgDeptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgDepts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgDepts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of OrgDepts.
+     */
+    distinct?: OrgDeptScalarFieldEnum | OrgDeptScalarFieldEnum[]
+  }
+
+  /**
+   * OrgDept findMany
+   */
+  export type OrgDeptFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * Filter, which OrgDepts to fetch.
+     */
+    where?: OrgDeptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of OrgDepts to fetch.
+     */
+    orderBy?: OrgDeptOrderByWithRelationInput | OrgDeptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing OrgDepts.
+     */
+    cursor?: OrgDeptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` OrgDepts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` OrgDepts.
+     */
+    skip?: number
+    distinct?: OrgDeptScalarFieldEnum | OrgDeptScalarFieldEnum[]
+  }
+
+  /**
+   * OrgDept create
+   */
+  export type OrgDeptCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * The data needed to create a OrgDept.
+     */
+    data: XOR<OrgDeptCreateInput, OrgDeptUncheckedCreateInput>
+  }
+
+  /**
+   * OrgDept createMany
+   */
+  export type OrgDeptCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many OrgDepts.
+     */
+    data: OrgDeptCreateManyInput | OrgDeptCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * OrgDept createManyAndReturn
+   */
+  export type OrgDeptCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many OrgDepts.
+     */
+    data: OrgDeptCreateManyInput | OrgDeptCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * OrgDept update
+   */
+  export type OrgDeptUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * The data needed to update a OrgDept.
+     */
+    data: XOR<OrgDeptUpdateInput, OrgDeptUncheckedUpdateInput>
+    /**
+     * Choose, which OrgDept to update.
+     */
+    where: OrgDeptWhereUniqueInput
+  }
+
+  /**
+   * OrgDept updateMany
+   */
+  export type OrgDeptUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update OrgDepts.
+     */
+    data: XOR<OrgDeptUpdateManyMutationInput, OrgDeptUncheckedUpdateManyInput>
+    /**
+     * Filter which OrgDepts to update
+     */
+    where?: OrgDeptWhereInput
+  }
+
+  /**
+   * OrgDept upsert
+   */
+  export type OrgDeptUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * The filter to search for the OrgDept to update in case it exists.
+     */
+    where: OrgDeptWhereUniqueInput
+    /**
+     * In case the OrgDept found by the `where` argument doesn't exist, create a new OrgDept with this data.
+     */
+    create: XOR<OrgDeptCreateInput, OrgDeptUncheckedCreateInput>
+    /**
+     * In case the OrgDept was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<OrgDeptUpdateInput, OrgDeptUncheckedUpdateInput>
+  }
+
+  /**
+   * OrgDept delete
+   */
+  export type OrgDeptDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+    /**
+     * Filter which OrgDept to delete.
+     */
+    where: OrgDeptWhereUniqueInput
+  }
+
+  /**
+   * OrgDept deleteMany
+   */
+  export type OrgDeptDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which OrgDepts to delete
+     */
+    where?: OrgDeptWhereInput
+  }
+
+  /**
+   * OrgDept without action
+   */
+  export type OrgDeptDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the OrgDept
+     */
+    select?: OrgDeptSelect<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PlatformDict
+   */
+
+  export type AggregatePlatformDict = {
+    _count: PlatformDictCountAggregateOutputType | null
+    _avg: PlatformDictAvgAggregateOutputType | null
+    _sum: PlatformDictSumAggregateOutputType | null
+    _min: PlatformDictMinAggregateOutputType | null
+    _max: PlatformDictMaxAggregateOutputType | null
+  }
+
+  export type PlatformDictAvgAggregateOutputType = {
+    sortOrder: number | null
+  }
+
+  export type PlatformDictSumAggregateOutputType = {
+    sortOrder: number | null
+  }
+
+  export type PlatformDictMinAggregateOutputType = {
+    id: string | null
+    category: string | null
+    code: string | null
+    name: string | null
+    value: string | null
+    orgType: string | null
+    sortOrder: number | null
+    status: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type PlatformDictMaxAggregateOutputType = {
+    id: string | null
+    category: string | null
+    code: string | null
+    name: string | null
+    value: string | null
+    orgType: string | null
+    sortOrder: number | null
+    status: string | null
+    remark: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type PlatformDictCountAggregateOutputType = {
+    id: number
+    category: number
+    code: number
+    name: number
+    value: number
+    orgType: number
+    sortOrder: number
+    status: number
+    remark: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type PlatformDictAvgAggregateInputType = {
+    sortOrder?: true
+  }
+
+  export type PlatformDictSumAggregateInputType = {
+    sortOrder?: true
+  }
+
+  export type PlatformDictMinAggregateInputType = {
+    id?: true
+    category?: true
+    code?: true
+    name?: true
+    value?: true
+    orgType?: true
+    sortOrder?: true
+    status?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type PlatformDictMaxAggregateInputType = {
+    id?: true
+    category?: true
+    code?: true
+    name?: true
+    value?: true
+    orgType?: true
+    sortOrder?: true
+    status?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type PlatformDictCountAggregateInputType = {
+    id?: true
+    category?: true
+    code?: true
+    name?: true
+    value?: true
+    orgType?: true
+    sortOrder?: true
+    status?: true
+    remark?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type PlatformDictAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PlatformDict to aggregate.
+     */
+    where?: PlatformDictWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformDicts to fetch.
+     */
+    orderBy?: PlatformDictOrderByWithRelationInput | PlatformDictOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PlatformDictWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformDicts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformDicts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PlatformDicts
+    **/
+    _count?: true | PlatformDictCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PlatformDictAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PlatformDictSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PlatformDictMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PlatformDictMaxAggregateInputType
+  }
+
+  export type GetPlatformDictAggregateType<T extends PlatformDictAggregateArgs> = {
+        [P in keyof T & keyof AggregatePlatformDict]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePlatformDict[P]>
+      : GetScalarType<T[P], AggregatePlatformDict[P]>
+  }
+
+
+
+
+  export type PlatformDictGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PlatformDictWhereInput
+    orderBy?: PlatformDictOrderByWithAggregationInput | PlatformDictOrderByWithAggregationInput[]
+    by: PlatformDictScalarFieldEnum[] | PlatformDictScalarFieldEnum
+    having?: PlatformDictScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PlatformDictCountAggregateInputType | true
+    _avg?: PlatformDictAvgAggregateInputType
+    _sum?: PlatformDictSumAggregateInputType
+    _min?: PlatformDictMinAggregateInputType
+    _max?: PlatformDictMaxAggregateInputType
+  }
+
+  export type PlatformDictGroupByOutputType = {
+    id: string
+    category: string
+    code: string
+    name: string
+    value: string | null
+    orgType: string | null
+    sortOrder: number
+    status: string
+    remark: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: PlatformDictCountAggregateOutputType | null
+    _avg: PlatformDictAvgAggregateOutputType | null
+    _sum: PlatformDictSumAggregateOutputType | null
+    _min: PlatformDictMinAggregateOutputType | null
+    _max: PlatformDictMaxAggregateOutputType | null
+  }
+
+  type GetPlatformDictGroupByPayload<T extends PlatformDictGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PlatformDictGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PlatformDictGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PlatformDictGroupByOutputType[P]>
+            : GetScalarType<T[P], PlatformDictGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PlatformDictSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    category?: boolean
+    code?: boolean
+    name?: boolean
+    value?: boolean
+    orgType?: boolean
+    sortOrder?: boolean
+    status?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["platformDict"]>
+
+  export type PlatformDictSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    category?: boolean
+    code?: boolean
+    name?: boolean
+    value?: boolean
+    orgType?: boolean
+    sortOrder?: boolean
+    status?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["platformDict"]>
+
+  export type PlatformDictSelectScalar = {
+    id?: boolean
+    category?: boolean
+    code?: boolean
+    name?: boolean
+    value?: boolean
+    orgType?: boolean
+    sortOrder?: boolean
+    status?: boolean
+    remark?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+
+  export type $PlatformDictPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PlatformDict"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      category: string
+      code: string
+      name: string
+      value: string | null
+      orgType: string | null
+      sortOrder: number
+      status: string
+      remark: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["platformDict"]>
+    composites: {}
+  }
+
+  type PlatformDictGetPayload<S extends boolean | null | undefined | PlatformDictDefaultArgs> = $Result.GetResult<Prisma.$PlatformDictPayload, S>
+
+  type PlatformDictCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<PlatformDictFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: PlatformDictCountAggregateInputType | true
+    }
+
+  export interface PlatformDictDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PlatformDict'], meta: { name: 'PlatformDict' } }
+    /**
+     * Find zero or one PlatformDict that matches the filter.
+     * @param {PlatformDictFindUniqueArgs} args - Arguments to find a PlatformDict
+     * @example
+     * // Get one PlatformDict
+     * const platformDict = await prisma.platformDict.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PlatformDictFindUniqueArgs>(args: SelectSubset<T, PlatformDictFindUniqueArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one PlatformDict that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {PlatformDictFindUniqueOrThrowArgs} args - Arguments to find a PlatformDict
+     * @example
+     * // Get one PlatformDict
+     * const platformDict = await prisma.platformDict.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PlatformDictFindUniqueOrThrowArgs>(args: SelectSubset<T, PlatformDictFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first PlatformDict that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictFindFirstArgs} args - Arguments to find a PlatformDict
+     * @example
+     * // Get one PlatformDict
+     * const platformDict = await prisma.platformDict.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PlatformDictFindFirstArgs>(args?: SelectSubset<T, PlatformDictFindFirstArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first PlatformDict that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictFindFirstOrThrowArgs} args - Arguments to find a PlatformDict
+     * @example
+     * // Get one PlatformDict
+     * const platformDict = await prisma.platformDict.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PlatformDictFindFirstOrThrowArgs>(args?: SelectSubset<T, PlatformDictFindFirstOrThrowArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more PlatformDicts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PlatformDicts
+     * const platformDicts = await prisma.platformDict.findMany()
+     * 
+     * // Get first 10 PlatformDicts
+     * const platformDicts = await prisma.platformDict.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const platformDictWithIdOnly = await prisma.platformDict.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PlatformDictFindManyArgs>(args?: SelectSubset<T, PlatformDictFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a PlatformDict.
+     * @param {PlatformDictCreateArgs} args - Arguments to create a PlatformDict.
+     * @example
+     * // Create one PlatformDict
+     * const PlatformDict = await prisma.platformDict.create({
+     *   data: {
+     *     // ... data to create a PlatformDict
+     *   }
+     * })
+     * 
+     */
+    create<T extends PlatformDictCreateArgs>(args: SelectSubset<T, PlatformDictCreateArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many PlatformDicts.
+     * @param {PlatformDictCreateManyArgs} args - Arguments to create many PlatformDicts.
+     * @example
+     * // Create many PlatformDicts
+     * const platformDict = await prisma.platformDict.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PlatformDictCreateManyArgs>(args?: SelectSubset<T, PlatformDictCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PlatformDicts and returns the data saved in the database.
+     * @param {PlatformDictCreateManyAndReturnArgs} args - Arguments to create many PlatformDicts.
+     * @example
+     * // Create many PlatformDicts
+     * const platformDict = await prisma.platformDict.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PlatformDicts and only return the `id`
+     * const platformDictWithIdOnly = await prisma.platformDict.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PlatformDictCreateManyAndReturnArgs>(args?: SelectSubset<T, PlatformDictCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a PlatformDict.
+     * @param {PlatformDictDeleteArgs} args - Arguments to delete one PlatformDict.
+     * @example
+     * // Delete one PlatformDict
+     * const PlatformDict = await prisma.platformDict.delete({
+     *   where: {
+     *     // ... filter to delete one PlatformDict
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PlatformDictDeleteArgs>(args: SelectSubset<T, PlatformDictDeleteArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one PlatformDict.
+     * @param {PlatformDictUpdateArgs} args - Arguments to update one PlatformDict.
+     * @example
+     * // Update one PlatformDict
+     * const platformDict = await prisma.platformDict.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PlatformDictUpdateArgs>(args: SelectSubset<T, PlatformDictUpdateArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more PlatformDicts.
+     * @param {PlatformDictDeleteManyArgs} args - Arguments to filter PlatformDicts to delete.
+     * @example
+     * // Delete a few PlatformDicts
+     * const { count } = await prisma.platformDict.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PlatformDictDeleteManyArgs>(args?: SelectSubset<T, PlatformDictDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PlatformDicts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PlatformDicts
+     * const platformDict = await prisma.platformDict.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PlatformDictUpdateManyArgs>(args: SelectSubset<T, PlatformDictUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one PlatformDict.
+     * @param {PlatformDictUpsertArgs} args - Arguments to update or create a PlatformDict.
+     * @example
+     * // Update or create a PlatformDict
+     * const platformDict = await prisma.platformDict.upsert({
+     *   create: {
+     *     // ... data to create a PlatformDict
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PlatformDict we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PlatformDictUpsertArgs>(args: SelectSubset<T, PlatformDictUpsertArgs<ExtArgs>>): Prisma__PlatformDictClient<$Result.GetResult<Prisma.$PlatformDictPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of PlatformDicts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictCountArgs} args - Arguments to filter PlatformDicts to count.
+     * @example
+     * // Count the number of PlatformDicts
+     * const count = await prisma.platformDict.count({
+     *   where: {
+     *     // ... the filter for the PlatformDicts we want to count
+     *   }
+     * })
+    **/
+    count<T extends PlatformDictCountArgs>(
+      args?: Subset<T, PlatformDictCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PlatformDictCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PlatformDict.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PlatformDictAggregateArgs>(args: Subset<T, PlatformDictAggregateArgs>): Prisma.PrismaPromise<GetPlatformDictAggregateType<T>>
+
+    /**
+     * Group by PlatformDict.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformDictGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PlatformDictGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PlatformDictGroupByArgs['orderBy'] }
+        : { orderBy?: PlatformDictGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PlatformDictGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPlatformDictGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PlatformDict model
+   */
+  readonly fields: PlatformDictFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PlatformDict.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PlatformDictClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PlatformDict model
+   */ 
+  interface PlatformDictFieldRefs {
+    readonly id: FieldRef<"PlatformDict", 'String'>
+    readonly category: FieldRef<"PlatformDict", 'String'>
+    readonly code: FieldRef<"PlatformDict", 'String'>
+    readonly name: FieldRef<"PlatformDict", 'String'>
+    readonly value: FieldRef<"PlatformDict", 'String'>
+    readonly orgType: FieldRef<"PlatformDict", 'String'>
+    readonly sortOrder: FieldRef<"PlatformDict", 'Int'>
+    readonly status: FieldRef<"PlatformDict", 'String'>
+    readonly remark: FieldRef<"PlatformDict", 'String'>
+    readonly createdAt: FieldRef<"PlatformDict", 'DateTime'>
+    readonly updatedAt: FieldRef<"PlatformDict", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PlatformDict findUnique
+   */
+  export type PlatformDictFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * Filter, which PlatformDict to fetch.
+     */
+    where: PlatformDictWhereUniqueInput
+  }
+
+  /**
+   * PlatformDict findUniqueOrThrow
+   */
+  export type PlatformDictFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * Filter, which PlatformDict to fetch.
+     */
+    where: PlatformDictWhereUniqueInput
+  }
+
+  /**
+   * PlatformDict findFirst
+   */
+  export type PlatformDictFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * Filter, which PlatformDict to fetch.
+     */
+    where?: PlatformDictWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformDicts to fetch.
+     */
+    orderBy?: PlatformDictOrderByWithRelationInput | PlatformDictOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PlatformDicts.
+     */
+    cursor?: PlatformDictWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformDicts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformDicts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PlatformDicts.
+     */
+    distinct?: PlatformDictScalarFieldEnum | PlatformDictScalarFieldEnum[]
+  }
+
+  /**
+   * PlatformDict findFirstOrThrow
+   */
+  export type PlatformDictFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * Filter, which PlatformDict to fetch.
+     */
+    where?: PlatformDictWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformDicts to fetch.
+     */
+    orderBy?: PlatformDictOrderByWithRelationInput | PlatformDictOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PlatformDicts.
+     */
+    cursor?: PlatformDictWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformDicts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformDicts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PlatformDicts.
+     */
+    distinct?: PlatformDictScalarFieldEnum | PlatformDictScalarFieldEnum[]
+  }
+
+  /**
+   * PlatformDict findMany
+   */
+  export type PlatformDictFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * Filter, which PlatformDicts to fetch.
+     */
+    where?: PlatformDictWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformDicts to fetch.
+     */
+    orderBy?: PlatformDictOrderByWithRelationInput | PlatformDictOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PlatformDicts.
+     */
+    cursor?: PlatformDictWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformDicts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformDicts.
+     */
+    skip?: number
+    distinct?: PlatformDictScalarFieldEnum | PlatformDictScalarFieldEnum[]
+  }
+
+  /**
+   * PlatformDict create
+   */
+  export type PlatformDictCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * The data needed to create a PlatformDict.
+     */
+    data: XOR<PlatformDictCreateInput, PlatformDictUncheckedCreateInput>
+  }
+
+  /**
+   * PlatformDict createMany
+   */
+  export type PlatformDictCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PlatformDicts.
+     */
+    data: PlatformDictCreateManyInput | PlatformDictCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PlatformDict createManyAndReturn
+   */
+  export type PlatformDictCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many PlatformDicts.
+     */
+    data: PlatformDictCreateManyInput | PlatformDictCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PlatformDict update
+   */
+  export type PlatformDictUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * The data needed to update a PlatformDict.
+     */
+    data: XOR<PlatformDictUpdateInput, PlatformDictUncheckedUpdateInput>
+    /**
+     * Choose, which PlatformDict to update.
+     */
+    where: PlatformDictWhereUniqueInput
+  }
+
+  /**
+   * PlatformDict updateMany
+   */
+  export type PlatformDictUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PlatformDicts.
+     */
+    data: XOR<PlatformDictUpdateManyMutationInput, PlatformDictUncheckedUpdateManyInput>
+    /**
+     * Filter which PlatformDicts to update
+     */
+    where?: PlatformDictWhereInput
+  }
+
+  /**
+   * PlatformDict upsert
+   */
+  export type PlatformDictUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * The filter to search for the PlatformDict to update in case it exists.
+     */
+    where: PlatformDictWhereUniqueInput
+    /**
+     * In case the PlatformDict found by the `where` argument doesn't exist, create a new PlatformDict with this data.
+     */
+    create: XOR<PlatformDictCreateInput, PlatformDictUncheckedCreateInput>
+    /**
+     * In case the PlatformDict was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PlatformDictUpdateInput, PlatformDictUncheckedUpdateInput>
+  }
+
+  /**
+   * PlatformDict delete
+   */
+  export type PlatformDictDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+    /**
+     * Filter which PlatformDict to delete.
+     */
+    where: PlatformDictWhereUniqueInput
+  }
+
+  /**
+   * PlatformDict deleteMany
+   */
+  export type PlatformDictDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PlatformDicts to delete
+     */
+    where?: PlatformDictWhereInput
+  }
+
+  /**
+   * PlatformDict without action
+   */
+  export type PlatformDictDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformDict
+     */
+    select?: PlatformDictSelect<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -89042,12 +93424,16 @@ export namespace Prisma {
     name: 'name',
     phone: 'phone',
     accountStatus: 'accountStatus',
+    exitedAt: 'exitedAt',
     serviceType: 'serviceType',
     staffRole: 'staffRole',
     duties: 'duties',
     funcPerms: 'funcPerms',
     dataScope: 'dataScope',
     personality: 'personality',
+    deptId: 'deptId',
+    templateId: 'templateId',
+    templateIds: 'templateIds',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -89806,6 +94192,82 @@ export namespace Prisma {
   };
 
   export type ProfileTagVersionScalarFieldEnum = (typeof ProfileTagVersionScalarFieldEnum)[keyof typeof ProfileTagVersionScalarFieldEnum]
+
+
+  export const OrgPostScalarFieldEnum: {
+    id: 'id',
+    code: 'code',
+    name: 'name',
+    orgType: 'orgType',
+    serviceType: 'serviceType',
+    sort: 'sort',
+    status: 'status',
+    builtin: 'builtin',
+    perms: 'perms',
+    dataScope: 'dataScope',
+    remark: 'remark',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type OrgPostScalarFieldEnum = (typeof OrgPostScalarFieldEnum)[keyof typeof OrgPostScalarFieldEnum]
+
+
+  export const StaffRoleTemplateScalarFieldEnum: {
+    id: 'id',
+    orgType: 'orgType',
+    orgId: 'orgId',
+    name: 'name',
+    staffRole: 'staffRole',
+    serviceType: 'serviceType',
+    funcPerms: 'funcPerms',
+    dataScope: 'dataScope',
+    isDefault: 'isDefault',
+    status: 'status',
+    remark: 'remark',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type StaffRoleTemplateScalarFieldEnum = (typeof StaffRoleTemplateScalarFieldEnum)[keyof typeof StaffRoleTemplateScalarFieldEnum]
+
+
+  export const OrgDeptScalarFieldEnum: {
+    id: 'id',
+    orgType: 'orgType',
+    orgId: 'orgId',
+    parentId: 'parentId',
+    ancestors: 'ancestors',
+    name: 'name',
+    orderNum: 'orderNum',
+    leaderStaffId: 'leaderStaffId',
+    leader: 'leader',
+    phone: 'phone',
+    email: 'email',
+    remark: 'remark',
+    status: 'status',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type OrgDeptScalarFieldEnum = (typeof OrgDeptScalarFieldEnum)[keyof typeof OrgDeptScalarFieldEnum]
+
+
+  export const PlatformDictScalarFieldEnum: {
+    id: 'id',
+    category: 'category',
+    code: 'code',
+    name: 'name',
+    value: 'value',
+    orgType: 'orgType',
+    sortOrder: 'sortOrder',
+    status: 'status',
+    remark: 'remark',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type PlatformDictScalarFieldEnum = (typeof PlatformDictScalarFieldEnum)[keyof typeof PlatformDictScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -93764,12 +98226,16 @@ export namespace Prisma {
     name?: StringFilter<"OrgStaff"> | string
     phone?: StringFilter<"OrgStaff"> | string
     accountStatus?: StringFilter<"OrgStaff"> | string
+    exitedAt?: DateTimeNullableFilter<"OrgStaff"> | Date | string | null
     serviceType?: StringNullableFilter<"OrgStaff"> | string | null
     staffRole?: StringFilter<"OrgStaff"> | string
     duties?: StringNullableListFilter<"OrgStaff">
     funcPerms?: StringNullableListFilter<"OrgStaff">
     dataScope?: StringFilter<"OrgStaff"> | string
     personality?: StringNullableFilter<"OrgStaff"> | string | null
+    deptId?: StringNullableFilter<"OrgStaff"> | string | null
+    templateId?: StringNullableFilter<"OrgStaff"> | string | null
+    templateIds?: StringNullableListFilter<"OrgStaff">
     createdAt?: DateTimeFilter<"OrgStaff"> | Date | string
     updatedAt?: DateTimeFilter<"OrgStaff"> | Date | string
   }
@@ -93783,12 +98249,16 @@ export namespace Prisma {
     name?: SortOrder
     phone?: SortOrder
     accountStatus?: SortOrder
+    exitedAt?: SortOrderInput | SortOrder
     serviceType?: SortOrderInput | SortOrder
     staffRole?: SortOrder
     duties?: SortOrder
     funcPerms?: SortOrder
     dataScope?: SortOrder
     personality?: SortOrderInput | SortOrder
+    deptId?: SortOrderInput | SortOrder
+    templateId?: SortOrderInput | SortOrder
+    templateIds?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -93806,12 +98276,16 @@ export namespace Prisma {
     name?: StringFilter<"OrgStaff"> | string
     phone?: StringFilter<"OrgStaff"> | string
     accountStatus?: StringFilter<"OrgStaff"> | string
+    exitedAt?: DateTimeNullableFilter<"OrgStaff"> | Date | string | null
     serviceType?: StringNullableFilter<"OrgStaff"> | string | null
     staffRole?: StringFilter<"OrgStaff"> | string
     duties?: StringNullableListFilter<"OrgStaff">
     funcPerms?: StringNullableListFilter<"OrgStaff">
     dataScope?: StringFilter<"OrgStaff"> | string
     personality?: StringNullableFilter<"OrgStaff"> | string | null
+    deptId?: StringNullableFilter<"OrgStaff"> | string | null
+    templateId?: StringNullableFilter<"OrgStaff"> | string | null
+    templateIds?: StringNullableListFilter<"OrgStaff">
     createdAt?: DateTimeFilter<"OrgStaff"> | Date | string
     updatedAt?: DateTimeFilter<"OrgStaff"> | Date | string
   }, "id" | "memberNo" | "orgType_orgId_userId">
@@ -93825,12 +98299,16 @@ export namespace Prisma {
     name?: SortOrder
     phone?: SortOrder
     accountStatus?: SortOrder
+    exitedAt?: SortOrderInput | SortOrder
     serviceType?: SortOrderInput | SortOrder
     staffRole?: SortOrder
     duties?: SortOrder
     funcPerms?: SortOrder
     dataScope?: SortOrder
     personality?: SortOrderInput | SortOrder
+    deptId?: SortOrderInput | SortOrder
+    templateId?: SortOrderInput | SortOrder
+    templateIds?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: OrgStaffCountOrderByAggregateInput
@@ -93850,12 +98328,16 @@ export namespace Prisma {
     name?: StringWithAggregatesFilter<"OrgStaff"> | string
     phone?: StringWithAggregatesFilter<"OrgStaff"> | string
     accountStatus?: StringWithAggregatesFilter<"OrgStaff"> | string
+    exitedAt?: DateTimeNullableWithAggregatesFilter<"OrgStaff"> | Date | string | null
     serviceType?: StringNullableWithAggregatesFilter<"OrgStaff"> | string | null
     staffRole?: StringWithAggregatesFilter<"OrgStaff"> | string
     duties?: StringNullableListFilter<"OrgStaff">
     funcPerms?: StringNullableListFilter<"OrgStaff">
     dataScope?: StringWithAggregatesFilter<"OrgStaff"> | string
     personality?: StringNullableWithAggregatesFilter<"OrgStaff"> | string | null
+    deptId?: StringNullableWithAggregatesFilter<"OrgStaff"> | string | null
+    templateId?: StringNullableWithAggregatesFilter<"OrgStaff"> | string | null
+    templateIds?: StringNullableListFilter<"OrgStaff">
     createdAt?: DateTimeWithAggregatesFilter<"OrgStaff"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"OrgStaff"> | Date | string
   }
@@ -97655,6 +102137,383 @@ export namespace Prisma {
     reason?: StringNullableWithAggregatesFilter<"ProfileTagVersion"> | string | null
     operatorId?: StringNullableWithAggregatesFilter<"ProfileTagVersion"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"ProfileTagVersion"> | Date | string
+  }
+
+  export type OrgPostWhereInput = {
+    AND?: OrgPostWhereInput | OrgPostWhereInput[]
+    OR?: OrgPostWhereInput[]
+    NOT?: OrgPostWhereInput | OrgPostWhereInput[]
+    id?: StringFilter<"OrgPost"> | string
+    code?: StringFilter<"OrgPost"> | string
+    name?: StringFilter<"OrgPost"> | string
+    orgType?: StringFilter<"OrgPost"> | string
+    serviceType?: StringNullableFilter<"OrgPost"> | string | null
+    sort?: IntFilter<"OrgPost"> | number
+    status?: StringFilter<"OrgPost"> | string
+    builtin?: BoolFilter<"OrgPost"> | boolean
+    perms?: StringNullableListFilter<"OrgPost">
+    dataScope?: StringNullableFilter<"OrgPost"> | string | null
+    remark?: StringNullableFilter<"OrgPost"> | string | null
+    createdAt?: DateTimeFilter<"OrgPost"> | Date | string
+    updatedAt?: DateTimeFilter<"OrgPost"> | Date | string
+  }
+
+  export type OrgPostOrderByWithRelationInput = {
+    id?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    orgType?: SortOrder
+    serviceType?: SortOrderInput | SortOrder
+    sort?: SortOrder
+    status?: SortOrder
+    builtin?: SortOrder
+    perms?: SortOrder
+    dataScope?: SortOrderInput | SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgPostWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    code?: string
+    AND?: OrgPostWhereInput | OrgPostWhereInput[]
+    OR?: OrgPostWhereInput[]
+    NOT?: OrgPostWhereInput | OrgPostWhereInput[]
+    name?: StringFilter<"OrgPost"> | string
+    orgType?: StringFilter<"OrgPost"> | string
+    serviceType?: StringNullableFilter<"OrgPost"> | string | null
+    sort?: IntFilter<"OrgPost"> | number
+    status?: StringFilter<"OrgPost"> | string
+    builtin?: BoolFilter<"OrgPost"> | boolean
+    perms?: StringNullableListFilter<"OrgPost">
+    dataScope?: StringNullableFilter<"OrgPost"> | string | null
+    remark?: StringNullableFilter<"OrgPost"> | string | null
+    createdAt?: DateTimeFilter<"OrgPost"> | Date | string
+    updatedAt?: DateTimeFilter<"OrgPost"> | Date | string
+  }, "id" | "code">
+
+  export type OrgPostOrderByWithAggregationInput = {
+    id?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    orgType?: SortOrder
+    serviceType?: SortOrderInput | SortOrder
+    sort?: SortOrder
+    status?: SortOrder
+    builtin?: SortOrder
+    perms?: SortOrder
+    dataScope?: SortOrderInput | SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: OrgPostCountOrderByAggregateInput
+    _avg?: OrgPostAvgOrderByAggregateInput
+    _max?: OrgPostMaxOrderByAggregateInput
+    _min?: OrgPostMinOrderByAggregateInput
+    _sum?: OrgPostSumOrderByAggregateInput
+  }
+
+  export type OrgPostScalarWhereWithAggregatesInput = {
+    AND?: OrgPostScalarWhereWithAggregatesInput | OrgPostScalarWhereWithAggregatesInput[]
+    OR?: OrgPostScalarWhereWithAggregatesInput[]
+    NOT?: OrgPostScalarWhereWithAggregatesInput | OrgPostScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"OrgPost"> | string
+    code?: StringWithAggregatesFilter<"OrgPost"> | string
+    name?: StringWithAggregatesFilter<"OrgPost"> | string
+    orgType?: StringWithAggregatesFilter<"OrgPost"> | string
+    serviceType?: StringNullableWithAggregatesFilter<"OrgPost"> | string | null
+    sort?: IntWithAggregatesFilter<"OrgPost"> | number
+    status?: StringWithAggregatesFilter<"OrgPost"> | string
+    builtin?: BoolWithAggregatesFilter<"OrgPost"> | boolean
+    perms?: StringNullableListFilter<"OrgPost">
+    dataScope?: StringNullableWithAggregatesFilter<"OrgPost"> | string | null
+    remark?: StringNullableWithAggregatesFilter<"OrgPost"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"OrgPost"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"OrgPost"> | Date | string
+  }
+
+  export type StaffRoleTemplateWhereInput = {
+    AND?: StaffRoleTemplateWhereInput | StaffRoleTemplateWhereInput[]
+    OR?: StaffRoleTemplateWhereInput[]
+    NOT?: StaffRoleTemplateWhereInput | StaffRoleTemplateWhereInput[]
+    id?: StringFilter<"StaffRoleTemplate"> | string
+    orgType?: StringFilter<"StaffRoleTemplate"> | string
+    orgId?: StringNullableFilter<"StaffRoleTemplate"> | string | null
+    name?: StringFilter<"StaffRoleTemplate"> | string
+    staffRole?: StringFilter<"StaffRoleTemplate"> | string
+    serviceType?: StringNullableFilter<"StaffRoleTemplate"> | string | null
+    funcPerms?: StringNullableListFilter<"StaffRoleTemplate">
+    dataScope?: StringFilter<"StaffRoleTemplate"> | string
+    isDefault?: BoolFilter<"StaffRoleTemplate"> | boolean
+    status?: StringFilter<"StaffRoleTemplate"> | string
+    remark?: StringNullableFilter<"StaffRoleTemplate"> | string | null
+    createdAt?: DateTimeFilter<"StaffRoleTemplate"> | Date | string
+    updatedAt?: DateTimeFilter<"StaffRoleTemplate"> | Date | string
+  }
+
+  export type StaffRoleTemplateOrderByWithRelationInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    name?: SortOrder
+    staffRole?: SortOrder
+    serviceType?: SortOrderInput | SortOrder
+    funcPerms?: SortOrder
+    dataScope?: SortOrder
+    isDefault?: SortOrder
+    status?: SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type StaffRoleTemplateWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    orgType_orgId_name?: StaffRoleTemplateOrgTypeOrgIdNameCompoundUniqueInput
+    AND?: StaffRoleTemplateWhereInput | StaffRoleTemplateWhereInput[]
+    OR?: StaffRoleTemplateWhereInput[]
+    NOT?: StaffRoleTemplateWhereInput | StaffRoleTemplateWhereInput[]
+    orgType?: StringFilter<"StaffRoleTemplate"> | string
+    orgId?: StringNullableFilter<"StaffRoleTemplate"> | string | null
+    name?: StringFilter<"StaffRoleTemplate"> | string
+    staffRole?: StringFilter<"StaffRoleTemplate"> | string
+    serviceType?: StringNullableFilter<"StaffRoleTemplate"> | string | null
+    funcPerms?: StringNullableListFilter<"StaffRoleTemplate">
+    dataScope?: StringFilter<"StaffRoleTemplate"> | string
+    isDefault?: BoolFilter<"StaffRoleTemplate"> | boolean
+    status?: StringFilter<"StaffRoleTemplate"> | string
+    remark?: StringNullableFilter<"StaffRoleTemplate"> | string | null
+    createdAt?: DateTimeFilter<"StaffRoleTemplate"> | Date | string
+    updatedAt?: DateTimeFilter<"StaffRoleTemplate"> | Date | string
+  }, "id" | "orgType_orgId_name">
+
+  export type StaffRoleTemplateOrderByWithAggregationInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrderInput | SortOrder
+    name?: SortOrder
+    staffRole?: SortOrder
+    serviceType?: SortOrderInput | SortOrder
+    funcPerms?: SortOrder
+    dataScope?: SortOrder
+    isDefault?: SortOrder
+    status?: SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: StaffRoleTemplateCountOrderByAggregateInput
+    _max?: StaffRoleTemplateMaxOrderByAggregateInput
+    _min?: StaffRoleTemplateMinOrderByAggregateInput
+  }
+
+  export type StaffRoleTemplateScalarWhereWithAggregatesInput = {
+    AND?: StaffRoleTemplateScalarWhereWithAggregatesInput | StaffRoleTemplateScalarWhereWithAggregatesInput[]
+    OR?: StaffRoleTemplateScalarWhereWithAggregatesInput[]
+    NOT?: StaffRoleTemplateScalarWhereWithAggregatesInput | StaffRoleTemplateScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"StaffRoleTemplate"> | string
+    orgType?: StringWithAggregatesFilter<"StaffRoleTemplate"> | string
+    orgId?: StringNullableWithAggregatesFilter<"StaffRoleTemplate"> | string | null
+    name?: StringWithAggregatesFilter<"StaffRoleTemplate"> | string
+    staffRole?: StringWithAggregatesFilter<"StaffRoleTemplate"> | string
+    serviceType?: StringNullableWithAggregatesFilter<"StaffRoleTemplate"> | string | null
+    funcPerms?: StringNullableListFilter<"StaffRoleTemplate">
+    dataScope?: StringWithAggregatesFilter<"StaffRoleTemplate"> | string
+    isDefault?: BoolWithAggregatesFilter<"StaffRoleTemplate"> | boolean
+    status?: StringWithAggregatesFilter<"StaffRoleTemplate"> | string
+    remark?: StringNullableWithAggregatesFilter<"StaffRoleTemplate"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"StaffRoleTemplate"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"StaffRoleTemplate"> | Date | string
+  }
+
+  export type OrgDeptWhereInput = {
+    AND?: OrgDeptWhereInput | OrgDeptWhereInput[]
+    OR?: OrgDeptWhereInput[]
+    NOT?: OrgDeptWhereInput | OrgDeptWhereInput[]
+    id?: StringFilter<"OrgDept"> | string
+    orgType?: StringFilter<"OrgDept"> | string
+    orgId?: StringFilter<"OrgDept"> | string
+    parentId?: StringNullableFilter<"OrgDept"> | string | null
+    ancestors?: StringFilter<"OrgDept"> | string
+    name?: StringFilter<"OrgDept"> | string
+    orderNum?: IntFilter<"OrgDept"> | number
+    leaderStaffId?: StringNullableFilter<"OrgDept"> | string | null
+    leader?: StringNullableFilter<"OrgDept"> | string | null
+    phone?: StringNullableFilter<"OrgDept"> | string | null
+    email?: StringNullableFilter<"OrgDept"> | string | null
+    remark?: StringNullableFilter<"OrgDept"> | string | null
+    status?: StringFilter<"OrgDept"> | string
+    createdAt?: DateTimeFilter<"OrgDept"> | Date | string
+    updatedAt?: DateTimeFilter<"OrgDept"> | Date | string
+  }
+
+  export type OrgDeptOrderByWithRelationInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    parentId?: SortOrderInput | SortOrder
+    ancestors?: SortOrder
+    name?: SortOrder
+    orderNum?: SortOrder
+    leaderStaffId?: SortOrderInput | SortOrder
+    leader?: SortOrderInput | SortOrder
+    phone?: SortOrderInput | SortOrder
+    email?: SortOrderInput | SortOrder
+    remark?: SortOrderInput | SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgDeptWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    orgType_orgId_parentId_name?: OrgDeptOrgTypeOrgIdParentIdNameCompoundUniqueInput
+    AND?: OrgDeptWhereInput | OrgDeptWhereInput[]
+    OR?: OrgDeptWhereInput[]
+    NOT?: OrgDeptWhereInput | OrgDeptWhereInput[]
+    orgType?: StringFilter<"OrgDept"> | string
+    orgId?: StringFilter<"OrgDept"> | string
+    parentId?: StringNullableFilter<"OrgDept"> | string | null
+    ancestors?: StringFilter<"OrgDept"> | string
+    name?: StringFilter<"OrgDept"> | string
+    orderNum?: IntFilter<"OrgDept"> | number
+    leaderStaffId?: StringNullableFilter<"OrgDept"> | string | null
+    leader?: StringNullableFilter<"OrgDept"> | string | null
+    phone?: StringNullableFilter<"OrgDept"> | string | null
+    email?: StringNullableFilter<"OrgDept"> | string | null
+    remark?: StringNullableFilter<"OrgDept"> | string | null
+    status?: StringFilter<"OrgDept"> | string
+    createdAt?: DateTimeFilter<"OrgDept"> | Date | string
+    updatedAt?: DateTimeFilter<"OrgDept"> | Date | string
+  }, "id" | "orgType_orgId_parentId_name">
+
+  export type OrgDeptOrderByWithAggregationInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    parentId?: SortOrderInput | SortOrder
+    ancestors?: SortOrder
+    name?: SortOrder
+    orderNum?: SortOrder
+    leaderStaffId?: SortOrderInput | SortOrder
+    leader?: SortOrderInput | SortOrder
+    phone?: SortOrderInput | SortOrder
+    email?: SortOrderInput | SortOrder
+    remark?: SortOrderInput | SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: OrgDeptCountOrderByAggregateInput
+    _avg?: OrgDeptAvgOrderByAggregateInput
+    _max?: OrgDeptMaxOrderByAggregateInput
+    _min?: OrgDeptMinOrderByAggregateInput
+    _sum?: OrgDeptSumOrderByAggregateInput
+  }
+
+  export type OrgDeptScalarWhereWithAggregatesInput = {
+    AND?: OrgDeptScalarWhereWithAggregatesInput | OrgDeptScalarWhereWithAggregatesInput[]
+    OR?: OrgDeptScalarWhereWithAggregatesInput[]
+    NOT?: OrgDeptScalarWhereWithAggregatesInput | OrgDeptScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"OrgDept"> | string
+    orgType?: StringWithAggregatesFilter<"OrgDept"> | string
+    orgId?: StringWithAggregatesFilter<"OrgDept"> | string
+    parentId?: StringNullableWithAggregatesFilter<"OrgDept"> | string | null
+    ancestors?: StringWithAggregatesFilter<"OrgDept"> | string
+    name?: StringWithAggregatesFilter<"OrgDept"> | string
+    orderNum?: IntWithAggregatesFilter<"OrgDept"> | number
+    leaderStaffId?: StringNullableWithAggregatesFilter<"OrgDept"> | string | null
+    leader?: StringNullableWithAggregatesFilter<"OrgDept"> | string | null
+    phone?: StringNullableWithAggregatesFilter<"OrgDept"> | string | null
+    email?: StringNullableWithAggregatesFilter<"OrgDept"> | string | null
+    remark?: StringNullableWithAggregatesFilter<"OrgDept"> | string | null
+    status?: StringWithAggregatesFilter<"OrgDept"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"OrgDept"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"OrgDept"> | Date | string
+  }
+
+  export type PlatformDictWhereInput = {
+    AND?: PlatformDictWhereInput | PlatformDictWhereInput[]
+    OR?: PlatformDictWhereInput[]
+    NOT?: PlatformDictWhereInput | PlatformDictWhereInput[]
+    id?: StringFilter<"PlatformDict"> | string
+    category?: StringFilter<"PlatformDict"> | string
+    code?: StringFilter<"PlatformDict"> | string
+    name?: StringFilter<"PlatformDict"> | string
+    value?: StringNullableFilter<"PlatformDict"> | string | null
+    orgType?: StringNullableFilter<"PlatformDict"> | string | null
+    sortOrder?: IntFilter<"PlatformDict"> | number
+    status?: StringFilter<"PlatformDict"> | string
+    remark?: StringNullableFilter<"PlatformDict"> | string | null
+    createdAt?: DateTimeFilter<"PlatformDict"> | Date | string
+    updatedAt?: DateTimeFilter<"PlatformDict"> | Date | string
+  }
+
+  export type PlatformDictOrderByWithRelationInput = {
+    id?: SortOrder
+    category?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    value?: SortOrderInput | SortOrder
+    orgType?: SortOrderInput | SortOrder
+    sortOrder?: SortOrder
+    status?: SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PlatformDictWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    category_code?: PlatformDictCategoryCodeCompoundUniqueInput
+    AND?: PlatformDictWhereInput | PlatformDictWhereInput[]
+    OR?: PlatformDictWhereInput[]
+    NOT?: PlatformDictWhereInput | PlatformDictWhereInput[]
+    category?: StringFilter<"PlatformDict"> | string
+    code?: StringFilter<"PlatformDict"> | string
+    name?: StringFilter<"PlatformDict"> | string
+    value?: StringNullableFilter<"PlatformDict"> | string | null
+    orgType?: StringNullableFilter<"PlatformDict"> | string | null
+    sortOrder?: IntFilter<"PlatformDict"> | number
+    status?: StringFilter<"PlatformDict"> | string
+    remark?: StringNullableFilter<"PlatformDict"> | string | null
+    createdAt?: DateTimeFilter<"PlatformDict"> | Date | string
+    updatedAt?: DateTimeFilter<"PlatformDict"> | Date | string
+  }, "id" | "category_code">
+
+  export type PlatformDictOrderByWithAggregationInput = {
+    id?: SortOrder
+    category?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    value?: SortOrderInput | SortOrder
+    orgType?: SortOrderInput | SortOrder
+    sortOrder?: SortOrder
+    status?: SortOrder
+    remark?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: PlatformDictCountOrderByAggregateInput
+    _avg?: PlatformDictAvgOrderByAggregateInput
+    _max?: PlatformDictMaxOrderByAggregateInput
+    _min?: PlatformDictMinOrderByAggregateInput
+    _sum?: PlatformDictSumOrderByAggregateInput
+  }
+
+  export type PlatformDictScalarWhereWithAggregatesInput = {
+    AND?: PlatformDictScalarWhereWithAggregatesInput | PlatformDictScalarWhereWithAggregatesInput[]
+    OR?: PlatformDictScalarWhereWithAggregatesInput[]
+    NOT?: PlatformDictScalarWhereWithAggregatesInput | PlatformDictScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PlatformDict"> | string
+    category?: StringWithAggregatesFilter<"PlatformDict"> | string
+    code?: StringWithAggregatesFilter<"PlatformDict"> | string
+    name?: StringWithAggregatesFilter<"PlatformDict"> | string
+    value?: StringNullableWithAggregatesFilter<"PlatformDict"> | string | null
+    orgType?: StringNullableWithAggregatesFilter<"PlatformDict"> | string | null
+    sortOrder?: IntWithAggregatesFilter<"PlatformDict"> | number
+    status?: StringWithAggregatesFilter<"PlatformDict"> | string
+    remark?: StringNullableWithAggregatesFilter<"PlatformDict"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"PlatformDict"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"PlatformDict"> | Date | string
   }
 
   export type RegionCreateInput = {
@@ -101808,12 +106667,16 @@ export namespace Prisma {
     name: string
     phone: string
     accountStatus?: string
+    exitedAt?: Date | string | null
     serviceType?: string | null
     staffRole: string
     duties?: OrgStaffCreatedutiesInput | string[]
     funcPerms?: OrgStaffCreatefuncPermsInput | string[]
     dataScope?: string
     personality?: string | null
+    deptId?: string | null
+    templateId?: string | null
+    templateIds?: OrgStaffCreatetemplateIdsInput | string[]
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -101827,12 +106690,16 @@ export namespace Prisma {
     name: string
     phone: string
     accountStatus?: string
+    exitedAt?: Date | string | null
     serviceType?: string | null
     staffRole: string
     duties?: OrgStaffCreatedutiesInput | string[]
     funcPerms?: OrgStaffCreatefuncPermsInput | string[]
     dataScope?: string
     personality?: string | null
+    deptId?: string | null
+    templateId?: string | null
+    templateIds?: OrgStaffCreatetemplateIdsInput | string[]
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -101846,12 +106713,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     phone?: StringFieldUpdateOperationsInput | string
     accountStatus?: StringFieldUpdateOperationsInput | string
+    exitedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     serviceType?: NullableStringFieldUpdateOperationsInput | string | null
     staffRole?: StringFieldUpdateOperationsInput | string
     duties?: OrgStaffUpdatedutiesInput | string[]
     funcPerms?: OrgStaffUpdatefuncPermsInput | string[]
     dataScope?: StringFieldUpdateOperationsInput | string
     personality?: NullableStringFieldUpdateOperationsInput | string | null
+    deptId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateIds?: OrgStaffUpdatetemplateIdsInput | string[]
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -101865,12 +106736,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     phone?: StringFieldUpdateOperationsInput | string
     accountStatus?: StringFieldUpdateOperationsInput | string
+    exitedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     serviceType?: NullableStringFieldUpdateOperationsInput | string | null
     staffRole?: StringFieldUpdateOperationsInput | string
     duties?: OrgStaffUpdatedutiesInput | string[]
     funcPerms?: OrgStaffUpdatefuncPermsInput | string[]
     dataScope?: StringFieldUpdateOperationsInput | string
     personality?: NullableStringFieldUpdateOperationsInput | string | null
+    deptId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateIds?: OrgStaffUpdatetemplateIdsInput | string[]
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -101884,12 +106759,16 @@ export namespace Prisma {
     name: string
     phone: string
     accountStatus?: string
+    exitedAt?: Date | string | null
     serviceType?: string | null
     staffRole: string
     duties?: OrgStaffCreatedutiesInput | string[]
     funcPerms?: OrgStaffCreatefuncPermsInput | string[]
     dataScope?: string
     personality?: string | null
+    deptId?: string | null
+    templateId?: string | null
+    templateIds?: OrgStaffCreatetemplateIdsInput | string[]
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -101903,12 +106782,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     phone?: StringFieldUpdateOperationsInput | string
     accountStatus?: StringFieldUpdateOperationsInput | string
+    exitedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     serviceType?: NullableStringFieldUpdateOperationsInput | string | null
     staffRole?: StringFieldUpdateOperationsInput | string
     duties?: OrgStaffUpdatedutiesInput | string[]
     funcPerms?: OrgStaffUpdatefuncPermsInput | string[]
     dataScope?: StringFieldUpdateOperationsInput | string
     personality?: NullableStringFieldUpdateOperationsInput | string | null
+    deptId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateIds?: OrgStaffUpdatetemplateIdsInput | string[]
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -101922,12 +106805,16 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     phone?: StringFieldUpdateOperationsInput | string
     accountStatus?: StringFieldUpdateOperationsInput | string
+    exitedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     serviceType?: NullableStringFieldUpdateOperationsInput | string | null
     staffRole?: StringFieldUpdateOperationsInput | string
     duties?: OrgStaffUpdatedutiesInput | string[]
     funcPerms?: OrgStaffUpdatefuncPermsInput | string[]
     dataScope?: StringFieldUpdateOperationsInput | string
     personality?: NullableStringFieldUpdateOperationsInput | string | null
+    deptId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateId?: NullableStringFieldUpdateOperationsInput | string | null
+    templateIds?: OrgStaffUpdatetemplateIdsInput | string[]
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -106406,6 +111293,454 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type OrgPostCreateInput = {
+    id?: string
+    code: string
+    name: string
+    orgType: string
+    serviceType?: string | null
+    sort?: number
+    status?: string
+    builtin?: boolean
+    perms?: OrgPostCreatepermsInput | string[]
+    dataScope?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrgPostUncheckedCreateInput = {
+    id?: string
+    code: string
+    name: string
+    orgType: string
+    serviceType?: string | null
+    sort?: number
+    status?: string
+    builtin?: boolean
+    perms?: OrgPostCreatepermsInput | string[]
+    dataScope?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrgPostUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    sort?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    builtin?: BoolFieldUpdateOperationsInput | boolean
+    perms?: OrgPostUpdatepermsInput | string[]
+    dataScope?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgPostUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    sort?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    builtin?: BoolFieldUpdateOperationsInput | boolean
+    perms?: OrgPostUpdatepermsInput | string[]
+    dataScope?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgPostCreateManyInput = {
+    id?: string
+    code: string
+    name: string
+    orgType: string
+    serviceType?: string | null
+    sort?: number
+    status?: string
+    builtin?: boolean
+    perms?: OrgPostCreatepermsInput | string[]
+    dataScope?: string | null
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrgPostUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    sort?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    builtin?: BoolFieldUpdateOperationsInput | boolean
+    perms?: OrgPostUpdatepermsInput | string[]
+    dataScope?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgPostUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    sort?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    builtin?: BoolFieldUpdateOperationsInput | boolean
+    perms?: OrgPostUpdatepermsInput | string[]
+    dataScope?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StaffRoleTemplateCreateInput = {
+    id?: string
+    orgType: string
+    orgId?: string | null
+    name: string
+    staffRole: string
+    serviceType?: string | null
+    funcPerms?: StaffRoleTemplateCreatefuncPermsInput | string[]
+    dataScope?: string
+    isDefault?: boolean
+    status?: string
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type StaffRoleTemplateUncheckedCreateInput = {
+    id?: string
+    orgType: string
+    orgId?: string | null
+    name: string
+    staffRole: string
+    serviceType?: string | null
+    funcPerms?: StaffRoleTemplateCreatefuncPermsInput | string[]
+    dataScope?: string
+    isDefault?: boolean
+    status?: string
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type StaffRoleTemplateUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    staffRole?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    funcPerms?: StaffRoleTemplateUpdatefuncPermsInput | string[]
+    dataScope?: StringFieldUpdateOperationsInput | string
+    isDefault?: BoolFieldUpdateOperationsInput | boolean
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StaffRoleTemplateUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    staffRole?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    funcPerms?: StaffRoleTemplateUpdatefuncPermsInput | string[]
+    dataScope?: StringFieldUpdateOperationsInput | string
+    isDefault?: BoolFieldUpdateOperationsInput | boolean
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StaffRoleTemplateCreateManyInput = {
+    id?: string
+    orgType: string
+    orgId?: string | null
+    name: string
+    staffRole: string
+    serviceType?: string | null
+    funcPerms?: StaffRoleTemplateCreatefuncPermsInput | string[]
+    dataScope?: string
+    isDefault?: boolean
+    status?: string
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type StaffRoleTemplateUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    staffRole?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    funcPerms?: StaffRoleTemplateUpdatefuncPermsInput | string[]
+    dataScope?: StringFieldUpdateOperationsInput | string
+    isDefault?: BoolFieldUpdateOperationsInput | boolean
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type StaffRoleTemplateUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    staffRole?: StringFieldUpdateOperationsInput | string
+    serviceType?: NullableStringFieldUpdateOperationsInput | string | null
+    funcPerms?: StaffRoleTemplateUpdatefuncPermsInput | string[]
+    dataScope?: StringFieldUpdateOperationsInput | string
+    isDefault?: BoolFieldUpdateOperationsInput | boolean
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgDeptCreateInput = {
+    id?: string
+    orgType: string
+    orgId: string
+    parentId?: string | null
+    ancestors?: string
+    name: string
+    orderNum?: number
+    leaderStaffId?: string | null
+    leader?: string | null
+    phone?: string | null
+    email?: string | null
+    remark?: string | null
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrgDeptUncheckedCreateInput = {
+    id?: string
+    orgType: string
+    orgId: string
+    parentId?: string | null
+    ancestors?: string
+    name: string
+    orderNum?: number
+    leaderStaffId?: string | null
+    leader?: string | null
+    phone?: string | null
+    email?: string | null
+    remark?: string | null
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrgDeptUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: StringFieldUpdateOperationsInput | string
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    ancestors?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orderNum?: IntFieldUpdateOperationsInput | number
+    leaderStaffId?: NullableStringFieldUpdateOperationsInput | string | null
+    leader?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgDeptUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: StringFieldUpdateOperationsInput | string
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    ancestors?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orderNum?: IntFieldUpdateOperationsInput | number
+    leaderStaffId?: NullableStringFieldUpdateOperationsInput | string | null
+    leader?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgDeptCreateManyInput = {
+    id?: string
+    orgType: string
+    orgId: string
+    parentId?: string | null
+    ancestors?: string
+    name: string
+    orderNum?: number
+    leaderStaffId?: string | null
+    leader?: string | null
+    phone?: string | null
+    email?: string | null
+    remark?: string | null
+    status?: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrgDeptUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: StringFieldUpdateOperationsInput | string
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    ancestors?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orderNum?: IntFieldUpdateOperationsInput | number
+    leaderStaffId?: NullableStringFieldUpdateOperationsInput | string | null
+    leader?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrgDeptUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    orgType?: StringFieldUpdateOperationsInput | string
+    orgId?: StringFieldUpdateOperationsInput | string
+    parentId?: NullableStringFieldUpdateOperationsInput | string | null
+    ancestors?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    orderNum?: IntFieldUpdateOperationsInput | number
+    leaderStaffId?: NullableStringFieldUpdateOperationsInput | string | null
+    leader?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PlatformDictCreateInput = {
+    id?: string
+    category: string
+    code: string
+    name: string
+    value?: string | null
+    orgType?: string | null
+    sortOrder?: number
+    status?: string
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PlatformDictUncheckedCreateInput = {
+    id?: string
+    category: string
+    code: string
+    name: string
+    value?: string | null
+    orgType?: string | null
+    sortOrder?: number
+    status?: string
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PlatformDictUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    value?: NullableStringFieldUpdateOperationsInput | string | null
+    orgType?: NullableStringFieldUpdateOperationsInput | string | null
+    sortOrder?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PlatformDictUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    value?: NullableStringFieldUpdateOperationsInput | string | null
+    orgType?: NullableStringFieldUpdateOperationsInput | string | null
+    sortOrder?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PlatformDictCreateManyInput = {
+    id?: string
+    category: string
+    code: string
+    name: string
+    value?: string | null
+    orgType?: string | null
+    sortOrder?: number
+    status?: string
+    remark?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PlatformDictUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    value?: NullableStringFieldUpdateOperationsInput | string | null
+    orgType?: NullableStringFieldUpdateOperationsInput | string | null
+    sortOrder?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PlatformDictUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    value?: NullableStringFieldUpdateOperationsInput | string | null
+    orgType?: NullableStringFieldUpdateOperationsInput | string | null
+    sortOrder?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    remark?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -109256,12 +114591,16 @@ export namespace Prisma {
     name?: SortOrder
     phone?: SortOrder
     accountStatus?: SortOrder
+    exitedAt?: SortOrder
     serviceType?: SortOrder
     staffRole?: SortOrder
     duties?: SortOrder
     funcPerms?: SortOrder
     dataScope?: SortOrder
     personality?: SortOrder
+    deptId?: SortOrder
+    templateId?: SortOrder
+    templateIds?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -109275,10 +114614,13 @@ export namespace Prisma {
     name?: SortOrder
     phone?: SortOrder
     accountStatus?: SortOrder
+    exitedAt?: SortOrder
     serviceType?: SortOrder
     staffRole?: SortOrder
     dataScope?: SortOrder
     personality?: SortOrder
+    deptId?: SortOrder
+    templateId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -109292,10 +114634,13 @@ export namespace Prisma {
     name?: SortOrder
     phone?: SortOrder
     accountStatus?: SortOrder
+    exitedAt?: SortOrder
     serviceType?: SortOrder
     staffRole?: SortOrder
     dataScope?: SortOrder
     personality?: SortOrder
+    deptId?: SortOrder
+    templateId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -111660,6 +117005,236 @@ export namespace Prisma {
 
   export type ProfileTagVersionSumOrderByAggregateInput = {
     version?: SortOrder
+  }
+
+  export type OrgPostCountOrderByAggregateInput = {
+    id?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    orgType?: SortOrder
+    serviceType?: SortOrder
+    sort?: SortOrder
+    status?: SortOrder
+    builtin?: SortOrder
+    perms?: SortOrder
+    dataScope?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgPostAvgOrderByAggregateInput = {
+    sort?: SortOrder
+  }
+
+  export type OrgPostMaxOrderByAggregateInput = {
+    id?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    orgType?: SortOrder
+    serviceType?: SortOrder
+    sort?: SortOrder
+    status?: SortOrder
+    builtin?: SortOrder
+    dataScope?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgPostMinOrderByAggregateInput = {
+    id?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    orgType?: SortOrder
+    serviceType?: SortOrder
+    sort?: SortOrder
+    status?: SortOrder
+    builtin?: SortOrder
+    dataScope?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgPostSumOrderByAggregateInput = {
+    sort?: SortOrder
+  }
+
+  export type StaffRoleTemplateOrgTypeOrgIdNameCompoundUniqueInput = {
+    orgType: string
+    orgId: string
+    name: string
+  }
+
+  export type StaffRoleTemplateCountOrderByAggregateInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    name?: SortOrder
+    staffRole?: SortOrder
+    serviceType?: SortOrder
+    funcPerms?: SortOrder
+    dataScope?: SortOrder
+    isDefault?: SortOrder
+    status?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type StaffRoleTemplateMaxOrderByAggregateInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    name?: SortOrder
+    staffRole?: SortOrder
+    serviceType?: SortOrder
+    dataScope?: SortOrder
+    isDefault?: SortOrder
+    status?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type StaffRoleTemplateMinOrderByAggregateInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    name?: SortOrder
+    staffRole?: SortOrder
+    serviceType?: SortOrder
+    dataScope?: SortOrder
+    isDefault?: SortOrder
+    status?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgDeptOrgTypeOrgIdParentIdNameCompoundUniqueInput = {
+    orgType: string
+    orgId: string
+    parentId: string
+    name: string
+  }
+
+  export type OrgDeptCountOrderByAggregateInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    parentId?: SortOrder
+    ancestors?: SortOrder
+    name?: SortOrder
+    orderNum?: SortOrder
+    leaderStaffId?: SortOrder
+    leader?: SortOrder
+    phone?: SortOrder
+    email?: SortOrder
+    remark?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgDeptAvgOrderByAggregateInput = {
+    orderNum?: SortOrder
+  }
+
+  export type OrgDeptMaxOrderByAggregateInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    parentId?: SortOrder
+    ancestors?: SortOrder
+    name?: SortOrder
+    orderNum?: SortOrder
+    leaderStaffId?: SortOrder
+    leader?: SortOrder
+    phone?: SortOrder
+    email?: SortOrder
+    remark?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgDeptMinOrderByAggregateInput = {
+    id?: SortOrder
+    orgType?: SortOrder
+    orgId?: SortOrder
+    parentId?: SortOrder
+    ancestors?: SortOrder
+    name?: SortOrder
+    orderNum?: SortOrder
+    leaderStaffId?: SortOrder
+    leader?: SortOrder
+    phone?: SortOrder
+    email?: SortOrder
+    remark?: SortOrder
+    status?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type OrgDeptSumOrderByAggregateInput = {
+    orderNum?: SortOrder
+  }
+
+  export type PlatformDictCategoryCodeCompoundUniqueInput = {
+    category: string
+    code: string
+  }
+
+  export type PlatformDictCountOrderByAggregateInput = {
+    id?: SortOrder
+    category?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    value?: SortOrder
+    orgType?: SortOrder
+    sortOrder?: SortOrder
+    status?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PlatformDictAvgOrderByAggregateInput = {
+    sortOrder?: SortOrder
+  }
+
+  export type PlatformDictMaxOrderByAggregateInput = {
+    id?: SortOrder
+    category?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    value?: SortOrder
+    orgType?: SortOrder
+    sortOrder?: SortOrder
+    status?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PlatformDictMinOrderByAggregateInput = {
+    id?: SortOrder
+    category?: SortOrder
+    code?: SortOrder
+    name?: SortOrder
+    value?: SortOrder
+    orgType?: SortOrder
+    sortOrder?: SortOrder
+    status?: SortOrder
+    remark?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PlatformDictSumOrderByAggregateInput = {
+    sortOrder?: SortOrder
   }
 
   export type RegionCreateNestedOneWithoutChildrenInput = {
@@ -114235,12 +119810,21 @@ export namespace Prisma {
     set: string[]
   }
 
+  export type OrgStaffCreatetemplateIdsInput = {
+    set: string[]
+  }
+
   export type OrgStaffUpdatedutiesInput = {
     set?: string[]
     push?: string | string[]
   }
 
   export type OrgStaffUpdatefuncPermsInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
+  export type OrgStaffUpdatetemplateIdsInput = {
     set?: string[]
     push?: string | string[]
   }
@@ -115207,6 +120791,24 @@ export namespace Prisma {
     upsert?: FlowTicketUpsertWithoutSignRecordsInput
     connect?: FlowTicketWhereUniqueInput
     update?: XOR<XOR<FlowTicketUpdateToOneWithWhereWithoutSignRecordsInput, FlowTicketUpdateWithoutSignRecordsInput>, FlowTicketUncheckedUpdateWithoutSignRecordsInput>
+  }
+
+  export type OrgPostCreatepermsInput = {
+    set: string[]
+  }
+
+  export type OrgPostUpdatepermsInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
+  export type StaffRoleTemplateCreatefuncPermsInput = {
+    set: string[]
+  }
+
+  export type StaffRoleTemplateUpdatefuncPermsInput = {
+    set?: string[]
+    push?: string | string[]
   }
 
   export type NestedStringFilter<$PrismaModel = never> = {
@@ -138677,6 +144279,22 @@ export namespace Prisma {
      * @deprecated Use ProfileTagVersionDefaultArgs instead
      */
     export type ProfileTagVersionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProfileTagVersionDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use OrgPostDefaultArgs instead
+     */
+    export type OrgPostArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = OrgPostDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use StaffRoleTemplateDefaultArgs instead
+     */
+    export type StaffRoleTemplateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = StaffRoleTemplateDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use OrgDeptDefaultArgs instead
+     */
+    export type OrgDeptArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = OrgDeptDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use PlatformDictDefaultArgs instead
+     */
+    export type PlatformDictArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = PlatformDictDefaultArgs<ExtArgs>
 
   /**
    * Batch Payload for updateMany & deleteMany & createMany

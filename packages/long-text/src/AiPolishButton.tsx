@@ -33,7 +33,7 @@ const btnStyle: CSSProperties = {
 export function AiPolishButton({ state, onPolish, onRevert, messages, disabled }: AiPolishButtonProps) {
   if (state === 'loading') {
     return (
-      <span title={messages.polishing} style={{ ...btnStyle, cursor: 'default' }} aria-label={messages.polishing}>
+      <span data-testid="ai-polish-btn" title={messages.polishing} style={{ ...btnStyle, cursor: 'default' }} aria-label={messages.polishing}>
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
           <circle cx="12" cy="12" r="9" stroke="#F22E56" strokeWidth="3" fill="none" opacity="0.25" />
           <path d="M21 12a9 9 0 0 0-9-9" stroke="#F22E56" strokeWidth="3" fill="none" strokeLinecap="round">
@@ -55,6 +55,7 @@ export function AiPolishButton({ state, onPolish, onRevert, messages, disabled }
     return (
       <button
         type="button"
+        data-testid="ai-polish-btn"
         title={messages.revert}
         aria-label={messages.revert}
         onClick={onRevert}
@@ -83,6 +84,7 @@ export function AiPolishButton({ state, onPolish, onRevert, messages, disabled }
   return (
     <button
       type="button"
+      data-testid="ai-polish-btn"
       title={state === 'error' ? messages.error : messages.polish}
       aria-label={messages.polish}
       onClick={onPolish}

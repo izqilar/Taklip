@@ -29,6 +29,7 @@ import { antdTheme } from './config/theme';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { InspectionGate } from './components/layout/InspectionGate';
 import { getStoredUser } from './utility';
+import { memberLandingPath, type GrantState, type MemberOrgType } from '@h5design/core';
 
 /**
  * 以下页面全部按需加载。
@@ -51,6 +52,13 @@ const AgentCreate = lazy(() => import('./pages/agents').then((m) => ({ default: 
 const AgentEdit = lazy(() => import('./pages/agents').then((m) => ({ default: m.AgentEdit })));
 const RegionTreePage = lazy(() => import('./pages/regions').then((m) => ({ default: m.RegionTreePage })));
 const Dashboard = lazy(() => import('./pages/dashboard').then((m) => ({ default: m.Dashboard })));
+// 成员工作台（入团用户身份改造 v2.1.0）：三层共用同一宿主 + 等待授权页
+const MemberWorkbenchPage = lazy(() =>
+  import('./pages/member/memberWorkbench').then((m) => ({ default: m.MemberWorkbenchPage })),
+);
+const MemberWaitingPage = lazy(() =>
+  import('./pages/member/memberWorkbench').then((m) => ({ default: m.MemberWaitingPage })),
+);
 const WalletList = lazy(() => import('./pages/wallets').then((m) => ({ default: m.WalletList })));
 const WithdrawalList = lazy(() => import('./pages/withdrawals').then((m) => ({ default: m.WithdrawalList })));
 const AuditLogList = lazy(() => import('./pages/audit-logs').then((m) => ({ default: m.AuditLogList })));
@@ -67,6 +75,8 @@ const TemplateReviewList = lazy(() => import('./pages/templates').then((m) => ({
 const RolesPage = lazy(() => import('./pages/roles').then((m) => ({ default: m.RolesPage })));
 const TeamManagePage = lazy(() => import('./pages/teamManage').then((m) => ({ default: m.TeamManagePage })));
 const AdminTeamManagePage = lazy(() => import('./pages/adminTeamManage').then((m) => ({ default: m.AdminTeamManagePage })));
+/** 三视角共用的「申请员工消息队列 · 去处理」详情页 */
+const TeamJoinDetailPage = lazy(() => import('./pages/teamJoinDetail').then((m) => ({ default: m.TeamJoinDetailPage })));
 const QualificationReviewPage = lazy(() =>
   import('./pages/qualificationReview').then((m) => ({ default: m.QualificationReviewPage })),
 );
@@ -82,6 +92,21 @@ const RedlineWordAdmin = lazy(() =>
 const ProfileTagDictAdmin = lazy(() =>
   import('./pages/profileTagDict').then((m) => ({ default: m.ProfileTagDictAdmin })),
 );
+const PlatformDictAdmin = lazy(() =>
+  import('./pages/platformDict').then((m) => ({ default: m.PlatformDictAdmin })),
+);
+// 组织与权限治理后台（阶段二~四 / v1.2 三端分层嵌入）
+const OrgPostsPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.OrgPostsPage })));
+const RoleTemplatesPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.RoleTemplatesPage })));
+const OrgDeptsPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.OrgDeptsPage })));
+const AgentPostsPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.AgentPostsPage })));
+const ProviderPostsPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.ProviderPostsPage })));
+const AgentRoleTemplatesPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.AgentRoleTemplatesPage })));
+const ProviderRoleTemplatesPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.ProviderRoleTemplatesPage })));
+const AgentOrgDeptsPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.AgentOrgDeptsPage })));
+const ProviderOrgDeptsPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.ProviderOrgDeptsPage })));
+const AgentAuditLogPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.AgentAuditLogPage })));
+const ProviderAuditLogPage = lazy(() => import('./pages/orgGovernance').then((m) => ({ default: m.ProviderAuditLogPage })));
 const ProfilePage = lazy(() => import('./pages/account/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const AgentDashboard = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentDashboard })));
 const AgentUsers = lazy(() => import('./pages/consolePages').then((m) => ({ default: m.AgentUsers })));
@@ -221,9 +246,27 @@ const SPWorkEditor = lazy(() =>
 // 登录即定层：首页落点映射到当前角色视角（文档 §4.1 / §7）。
 // 优先用服务端登录响应下发的 home（ROLE_HOME 单一真值），缺失时按角色兜底。
 const HomeRedirect = () => {
-  const stored = getStoredUser<{ role?: string; home?: { origin?: string; path?: string } }>();
+  const stored = getStoredUser<{
+    role?: string;
+    home?: { origin?: string; path?: string };
+    membership?: { orgType?: string; accountStatus?: string; grantState?: string } | null;
+    grantState?: string;
+  }>();
   const role = stored?.role;
-  // 终端用户在运营端登录时会被桥接回 web 端，不会走到这里；
+  // 入团用户（成员）落点：成员工作台 / 等待授权页（判定表与共享包同一真源）
+  if (role === 'USER' && stored?.membership?.orgType) {
+    const grant = (stored.grantState ?? stored.membership.grantState ?? 'UNSET') as GrantState;
+    const memberPath = memberLandingPath(
+      {
+        orgType: stored.membership.orgType as MemberOrgType,
+        accountStatus: stored.membership.accountStatus ?? 'ACTIVE',
+        grantState: grant,
+      },
+      grant,
+    );
+    if (memberPath) return <Navigate to={memberPath} replace />;
+  }
+  // 终端用户在运营端登录会被拒绝（按端拆分会话）；
   // 这里保留 USER 分支只为 ADMIN 切换「用户视角」监督镜像时使用。
   const home =
     stored?.home?.path ??
@@ -354,6 +397,9 @@ export const App = () => (
                 {/* ===================== 管理总台（ADMIN） ===================== */}
                 <Route index element={<HomeRedirect />} />
                 <Route path="/account/profile" element={<ProfilePage />} />
+                {/* ── 成员工作台（三层精简工作台 + 等待授权页，M-14 / M-17）── */}
+                <Route path="/member/waiting" element={<MemberWaitingPage />} />
+                <Route path="/admin/member" element={<MemberWorkbenchPage layer="CONSOLE" />} />
                 <Route path="/admin/dashboard" element={<Dashboard />} />
                 {/* 总台自身图库：不传 layer 即 ADMIN 自身账号的图库（与用户/服务商/代理商视角同一页面） */}
                 <Route path="/admin/gallery" element={<GalleryPage />} />
@@ -370,8 +416,12 @@ export const App = () => (
                 <Route path="/admin/audit-logs" element={<AuditLogList />} />
                 <Route path="/admin/orders" element={<OrderList />} />
                 <Route path="/regions" element={<RegionTreePage />} />
-                <Route path="/admin/feedback" element={<FeedbackList />} />
+                {/* 消息中心分组：通知公告（全量综合消息视图） */}
                 <Route path="/admin/messages" element={<MessageList />} />
+                {/* 原「评价与反馈中心」按工单类型拆分为两个独立菜单页；旧路径重定向到业务反馈，避免旧书签死链 */}
+                <Route path="/admin/service-evaluations" element={<FeedbackList />} />
+                <Route path="/admin/business-feedback" element={<FeedbackList />} />
+                <Route path="/admin/feedback" element={<Navigate to="/admin/business-feedback" replace />} />
                 <Route path="/admin/settings" element={<SettingsPage />} />
                 {/* 平台设置 · AI接入（模型接入 + 渲染角色设置） */}
                 <Route path="/admin/ai-providers" element={<AiProvidersPage />} />
@@ -384,6 +434,7 @@ export const App = () => (
                 <Route path="/admin/roles" element={<RolesPage />} />
                 {/* 总台·团队管理：全平台「加入团队」申请监察台（跨组织治理） */}
                 <Route path="/admin/team" element={<AdminTeamManagePage />} />
+                <Route path="/admin/team/join/:id" element={<TeamJoinDetailPage />} />
                 {/* 入驻审批台：用户资格升级（USER → 服务商 / 代理商）两阶段审核 */}
                 <Route path="/admin/qualifications" element={<QualificationReviewPage />} />
                 <Route path="/admin/qualifications/:id" element={<QualificationDetailPage />} />
@@ -392,6 +443,12 @@ export const App = () => (
                 <Route path="/admin/redline-words" element={<RedlineWordAdmin />} />
                 {/* 总台：用户画像标签字典（平台设置组 · 口径唯一真源 · ADMIN-only） */}
                 <Route path="/admin/profile-tags" element={<ProfileTagDictAdmin />} />
+                {/* 总台：字典管理（平台设置组 · 部门/角色/岗位/键值对同一入口 · ADMIN-only） */}
+                <Route path="/admin/platform-dicts" element={<PlatformDictAdmin />} />
+                {/* 组织与权限治理（阶段二~四）：岗位字典 / 角色模板 / 组织部门 */}
+                <Route path="/admin/org-posts" element={<OrgPostsPage />} />
+                <Route path="/admin/role-templates" element={<RoleTemplatesPage />} />
+                <Route path="/admin/org-depts" element={<OrgDeptsPage />} />
                 {/* 总台治理模块占位（Phase 0）：内容审核 / 招商拓展 / 财务中心 / 合同中枢
                     后续 Phase 1–4 接真实后端端点，复用对应 agent/SP 组件（ALL 作用域）。 */}
                 <Route
@@ -424,6 +481,7 @@ export const App = () => (
                 />
 
                 {/* ===================== 代理商中心（AGENT） ===================== */}
+                <Route path="/agent/member" element={<MemberWorkbenchPage layer="AGENT" />} />
                 <Route path="/agent/dashboard" element={<AgentDashboard />} />
                 <Route path="/agent/gallery" element={<GalleryPage layer="agent" />} />
                 <Route path="/agent/upgrade" element={<UpgradePage kind="agent" />} />
@@ -437,7 +495,13 @@ export const App = () => (
                 <Route path="/agent/messages" element={<MessageList />} />
                 {/* 工作台设置：团队管理（加入申请队列） / 员工角色（成员权限） */}
                 <Route path="/agent/team" element={<TeamManagePage />} />
+                <Route path="/agent/team/join/:id" element={<TeamJoinDetailPage />} />
                 <Route path="/agent/roles" element={<RolesPage />} />
+                {/* 组织与权限治理（v1.2 分层嵌入）：岗位字典只读 / 角色模板·组织部门组织级 / 操作日志只读 */}
+                <Route path="/agent/org-posts" element={<AgentPostsPage />} />
+                <Route path="/agent/role-templates" element={<AgentRoleTemplatesPage />} />
+                <Route path="/agent/org-depts" element={<AgentOrgDeptsPage />} />
+                <Route path="/agent/org-audit" element={<AgentAuditLogPage />} />
                 {/* 内容审核（v2 红线把关核心，独立成组）：模板审核 / 服务审核 —— 真实审核台 */}
                 <Route path="/agent/template-review" element={<AgentTemplateReview />} />
                 <Route path="/agent/service-review" element={<AgentServiceReview />} />
@@ -467,6 +531,7 @@ export const App = () => (
                 <Route path="/agent/withdraw-review" element={<AgentWithdrawReview />} />
 
                 {/* ===================== 服务商中心（SERVICE_PROVIDER） ===================== */}
+                <Route path="/sp/member" element={<MemberWorkbenchPage layer="PROVIDER" />} />
                 <Route path="/sp/studio" element={<SPStudio />} />
                 <Route path="/sp/services" element={<SPServices />} />
                 <Route path="/sp/services/new" element={<SPServiceDetail />} />
@@ -481,7 +546,13 @@ export const App = () => (
                 <Route path="/sp/messages/:id" element={<SPMessageDetail />} />
                 {/* 工作台设置：团队管理（加入申请队列） / 员工角色（成员权限） */}
                 <Route path="/sp/team" element={<TeamManagePage />} />
+                <Route path="/sp/team/join/:id" element={<TeamJoinDetailPage />} />
                 <Route path="/sp/roles" element={<RolesPage />} />
+                {/* 组织与权限治理（v1.2 分层嵌入）：岗位字典只读 / 角色模板·组织部门组织级 / 操作日志只读 */}
+                <Route path="/sp/org-posts" element={<ProviderPostsPage />} />
+                <Route path="/sp/role-templates" element={<ProviderRoleTemplatesPage />} />
+                <Route path="/sp/org-depts" element={<ProviderOrgDeptsPage />} />
+                <Route path="/sp/org-audit" element={<ProviderAuditLogPage />} />
                 {/* 服务商视角新增模块（SELF 作用域端点） */}
                 <Route path="/sp/schedule" element={<ScheduleList />} />
                 <Route path="/sp/schedule/new" element={<SPScheduleDetail />} />

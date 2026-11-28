@@ -87,6 +87,13 @@ export interface IdentityMaterialPanelProps {
   Panel: ComponentType<any>;
   panelTitle?: string;
   panelHint?: string;
+  /**
+   * 板块右上角独立操作（账户详情各板块的「编辑 / 保存 / 取消」）。
+   * 🔴 必须由共享面板原生透传，宿主不可通过内联 `Panel={(p)=>...}` 注入——
+   *    内联组件类型每次渲染都变，会让 React 卸载重建整个面板子树，导致内部受控输入
+   *    （民族 / 出生日期组合框）的下拉状态在 setForm 触发的重渲染后丢失。
+   */
+  panelAction?: ReactNode;
   /** 网格外壳；admin 的 Panel 自带 .profile-grid，故缺省为不包裹 */
   renderGrid?: (children: ReactNode) => ReactNode;
   labels?: Partial<Record<IdentityCertFieldKey, string>>;
@@ -120,6 +127,7 @@ export function IdentityMaterialPanel({
   Panel,
   panelTitle = '身份认证资料',
   panelHint = '实名认证与证件影像',
+  panelAction,
   renderGrid = (children) => <>{children}</>,
   labels,
   footer,
@@ -169,7 +177,7 @@ export function IdentityMaterialPanel({
   }, [linkage, form, view, active, readOnly, labels, onPlainEdit, onPickPhoto, onRemovePhoto, onPreviewPhoto]);
 
   return (
-    <Panel title={panelTitle} hint={panelHint}>
+    <Panel title={panelTitle} hint={panelHint} action={panelAction}>
       {/* 字段必须作为网格的直接子节点：宿主 renderGrid 决定外壳，共享模块不插包裹层。 */}
       {renderGrid(specs.map((spec) => (
         <Fragment key={spec.key}>{renderField(spec)}</Fragment>

@@ -28,6 +28,7 @@ export async function loadStaffContext(
       staffRole: true,
       funcPerms: true,
       dataScope: true,
+      deptId: true,
       accountStatus: true,
     },
   });
@@ -38,6 +39,7 @@ export async function loadStaffContext(
     staffRole: r.staffRole,
     funcPerms: r.funcPerms,
     dataScope: r.dataScope,
+    deptId: r.deptId,
     accountStatus: r.accountStatus,
   }));
 }

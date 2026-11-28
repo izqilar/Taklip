@@ -1,0 +1,16 @@
+{
+  "name": "庆柬云",
+  "appid": "",
+  "description": "庆柬云 TeklipH5 / 微信小程序",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "mp-weixin": {
+    "appid": "wx02504c8b78bc99da",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  }
+}

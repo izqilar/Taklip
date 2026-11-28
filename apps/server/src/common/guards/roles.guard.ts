@@ -33,6 +33,12 @@ interface AuthenticatedRequest {
     providerStatus?: string | null;
     serviceRoles?: string[];
     staff?: { orgType?: string }[];
+    /** 活动组织上下文（入团用户：已授权成员才有值） */
+    activeContext?: {
+      orgType: 'PROVIDER' | 'AGENT' | 'CONSOLE';
+      accountStatus: string;
+      grantState: 'UNSET' | 'GRANTED' | 'REVOKED';
+    };
     [key: string]: unknown;
   };
 }
@@ -65,6 +71,21 @@ export class RolesGuard implements CanActivate {
     }
 
     if (!requiredRoles.includes(userRole)) {
+      // 🔴 入团用户（文档 v2.1.0 M-06）：已授权成员的平台身份是 USER，但应能访问**本层**
+      // 业务端点。仅当「成员层 ↔ 端点要求的所有者角色」严格对应时放行：
+      //   PROVIDER 成员 ↔ @Roles 含 SERVICE_PROVIDER
+      //   AGENT    成员 ↔ @Roles 含 AGENT
+      // CONSOLE 成员**不**借此放行 —— 总台的 ADMIN-only 端点按 R-11 恒 403；
+      // 总台成员可用的业务端点走 @OrgAccess('CONSOLE') 门禁（OrgAccessGuard）。
+      const ctx = user?.activeContext;
+      const memberLayerOk =
+        userRole === 'USER' &&
+        ctx?.accountStatus === 'ACTIVE' &&
+        ctx?.grantState === 'GRANTED' &&
+        ((ctx.orgType === 'PROVIDER' && requiredRoles.includes('SERVICE_PROVIDER')) ||
+          (ctx.orgType === 'AGENT' && requiredRoles.includes('AGENT')));
+      if (memberLayerOk) return true;
+
       throw new ForbiddenException({
         message: '权限不足，无法访问此资源',
         code: ROLE_MISMATCH_CODE,

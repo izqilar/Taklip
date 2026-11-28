@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { loadStaffContext } from '../../console/staff-context';
+import { buildActiveContext, ORG_LAYER_RANK } from '../../common/identity/membership';
 import { JWT_SECRET } from '../jwt-secrets';
 
 interface JwtPayload {
@@ -92,6 +93,14 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     // 每次请求重算，避免旧 JWT 携带已失效的员工关系。
     const staff = await loadStaffContext(this.prisma, user.id);
 
+    // 🔴 活动组织上下文（文档 v2.1.0 §3.1 / M-05）：
+    // 由成员关系派生，作为工作台呈现与数据边界的唯一判定源。单团队约束下至多一条；
+    // 存量多团队未清理前取层级最高一条（与 resolveMembership 同口径，避免判定漂移）。
+    const top = staff.length
+      ? staff.slice().sort((a, b) => (ORG_LAYER_RANK[b.orgType] ?? 0) - (ORG_LAYER_RANK[a.orgType] ?? 0))[0]
+      : null;
+    const activeContext = buildActiveContext({ role: user.role }, top) ?? undefined;
+
     return {
       id: user.id,
       phone: user.phone,
@@ -116,6 +125,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       bio: user.bio,
       email: user.email,
       staff,
+      activeContext,
     };
   }
 }

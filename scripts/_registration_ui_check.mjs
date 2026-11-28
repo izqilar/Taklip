@@ -303,9 +303,10 @@ async function main() {
   const identity = await panelLabels(page, 'panel-identity');
   const security = await panelLabels(page, 'panel-security');
   const scope = await panelLabels(page, 'panel-scope');
-  check('基础数据顺序 = ID / 昵称 / 手机号 / 用户等级 / 电子邮箱 / 认证状态 / 个人简介',
-    JSON.stringify(basis.slice(0, 7)) === JSON.stringify(
-      ['用户 ID', '昵称', '手机号', '用户等级', '电子邮箱', '认证状态', '个人简介']),
+  // 2026-11-26：账户状态合并进基础数据（8 格 4 行）；用户等级 / 认证状态已移到 Hero 账号板块
+  check('基础数据顺序 = ID / 昵称 / 手机号 / 注册时间 / 电子邮箱 / 最后登录 / 个人简介 / 写操作权限',
+    JSON.stringify(basis.slice(0, 8)) === JSON.stringify(
+      ['用户 ID', '昵称', '手机号', '注册时间', '电子邮箱', '最后登录', '个人简介', '写操作权限']),
     basis.join('|'));
   check('身份认证资料顺序 = 人像面 / 国徽面 / 姓名 / 性别 / 民族 / 身份证号 / 出生日期 / 住址 / 有效期至 / 长期有效',
     JSON.stringify(identity) === JSON.stringify(
@@ -325,8 +326,10 @@ async function main() {
   check('系统角色 / 所在地 / 作用域 / 登录层级显示值',
     scopeValues[0] === '客户' && scopeValues[1] === '未设置' &&
     scopeValues[2] === '自身' && scopeValues[3] === '用户视角', scopeValues.join('|'));
-  check('账户状态与会员与资产板块保持原样',
-    bodyText.includes('账户状态') && bodyText.includes('会员与资产'));
+  // 2026-11-26：账户状态已合并进基础数据（写操作权限格含状态标签），会员与资产仍独立
+  check('账户状态已并入基础数据、会员与资产板块存在',
+    bodyText.includes('写操作权限') && bodyText.includes('会员与资产') &&
+    !/账户状态\s*状态与时间信息/.test(bodyText));
 
   // ——— 4. 全站不再有浮动条 / 页内提示只在账户详情 ———
   console.log('\n【4】全站引导收敛');
@@ -361,17 +364,26 @@ async function main() {
   check('引导按钮跳 /user/account', new URL(page.url()).pathname === '/user/account');
   check('弹窗跳转后已关闭', !(await page.$('[data-testid="policy-denied-notice"]')));
 
-  // ——— 6. Hero「编辑」承接转正管线 ———
+  // ——— 6. 账户详情分板块编辑 → 补齐必填 → 转正 + 回跳 ———
+  // 2026-11-26：板块独立编辑；email 在基础数据、识别填充在身份认证、region 在归属与作用域。
   console.log('\n【6】账户详情编辑态 → 补齐必填 → 转正 + 回跳');
-  await waitForSelector(page, '[data-testid="account-edit"]');
-  await page.click('[data-testid="account-edit"]');
+  await waitForSelector(page, '[data-testid="section-edit-basis"]');
+  await page.click('[data-testid="section-edit-basis"]');
   await waitForSelector(page, '[data-testid="account-email"]');
   check('编辑态含电子邮箱输入', !!(await page.$('[data-testid="account-email"]')));
-  check('编辑态含「识别并填充」', !!(await page.$('[data-testid="account-recognize"]')));
-  check('编辑态含省 / 市 / 区域三级层级下拉', !!(await page.$('[data-testid="region-select"]')));
   check('编辑态不出现「设置新密码」输入',
     !(await page.evaluate(() => document.body.innerText.includes('设置新密码'))));
   await setByTestId(page, 'account-email', email);
+  await page.click('[data-testid="section-save-basis"]');
+  await sleep(500);
+  // 身份认证板块：识别并填充入口（只读存在性验证，随即切换到归属板块）
+  await page.click('[data-testid="section-edit-identity"]');
+  await waitForSelector(page, '[data-testid="account-recognize"]');
+  check('编辑态含「识别并填充」', !!(await page.$('[data-testid="account-recognize"]')));
+  // 归属与作用域板块：省 / 市 / 区域三级层级下拉
+  await page.click('[data-testid="section-edit-scope"]');
+  await waitForSelector(page, '[data-testid="region-select"]');
+  check('编辑态含省 / 市 / 区域三级层级下拉', !!(await page.$('[data-testid="region-select"]')));
   await page.click('[data-testid="region-select"]');
   await waitForSelector(page, '[data-testid="region-dropdown"]');
   await waitForLevel(page, '1');
@@ -398,7 +410,7 @@ async function main() {
   const regionLabel = await page.evaluate(() =>
     document.querySelector('[data-testid="region-select"]')?.getAttribute('data-label') ?? '');
   check('按「省 / 市 / 区」完整路径回填', regionLabel === REGION_FULL_PATH, regionLabel);
-  await page.click('[data-testid="account-save"]');
+  await page.click('[data-testid="section-save-scope"]');
   let jumped = false;
   try {
     await page.waitForFunction(
@@ -455,7 +467,7 @@ async function main() {
 
   // ——— 9. 证件两面上传 → 识别并填充 → 保存 → 查看态回显 ———
   console.log('\n【9】证件上传 / 六字段识别填充 / 二次编辑回显');
-  await page.click('[data-testid="account-edit"]');
+  await page.click('[data-testid="section-edit-identity"]');
   await waitForSelector(page, '[data-testid="cert-area-front"]');
   for (const side of ['front', 'back']) {
     const input = await page.$(`[data-testid="cert-area-${side}"] input[type="file"]`);
@@ -487,7 +499,7 @@ async function main() {
     !!filled.realName && ['M', 'F', 'U'].includes(filled.gender) && !!filled.nation &&
     /^\d{4}-\d{2}-\d{2}$/.test(filled.birthDate) && /^\d{17}[\dX]$/.test(filled.idCard) &&
     !!filled.address, JSON.stringify(filled));
-  await page.click('[data-testid="account-save"]');
+  await page.click('[data-testid="section-save-identity"]');
   await waitForText(page, '资料已保存', 15000);
   await page.goto(`${WEB}/user/account`, { waitUntil: 'domcontentloaded' });
   await waitForSelector(page, '[data-testid="panel-identity"]');

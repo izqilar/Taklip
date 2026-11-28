@@ -282,7 +282,8 @@ try {
   // 仍以 state.toast 返回并由详情页内联提示承接，链路语义不变。
   check('S11 提交回执链路与 Web 同款（表单带 state.toast 返回、详情页内联提示）',
     /navigate\(returnTo, \{ replace: true, state: \{ toast/.test(adminForm)
-    && /params\.get\('from'\) === 'sp' \? '\/sp\/qualification-apply' : '\/user\/apply'/.test(adminForm)
+    // 第十轮起 returnTo 抽出 const from 并增加 from=agent 分支，断言只锁定 from=sp 分支（语义不变）
+    && /(?:params\.get\('from'\)|from) === 'sp' \? '\/sp\/qualification-apply'/.test(adminForm)
     && /A\('submitted'/.test(adminForm)
     && /A\('resubmitted'/.test(adminForm)
     && /\(location\.state as any\)\?\.toast/.test(adminList)

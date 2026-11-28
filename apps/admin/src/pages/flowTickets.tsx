@@ -57,10 +57,12 @@ const DOMAIN_ENTRY: Record<
     labelFallback: '前往入驻审批',
   },
   team_join: {
-    // 按「被加入组织」类型分路由：服务商 → /sp/team，代理商 → /agent/team。
+    // 按「被加入组织」类型分路由：服务商 → /sp/team，代理商 → /agent/team，管理总台 → /admin/team。
     // 不能用固定 /agent/team —— 服务商（如阿迪力）点「前往团队加入审核 →」会错落到代理商团队页，
     // 导致其「申请员工消息队列」看不到对应申请（JA-20261105-9DM7 不显示）。
-    byRole: { SERVICE_PROVIDER: '/sp/team', AGENT: '/agent/team' },
+    // 🔴 管理总台是虚拟团队 orgId='console'；镜像单把其受理方角色标成 SERVICE_PROVIDER，
+    // 单靠 byRole 会跳到 /sp/team 而队列为空 —— 须在 readonlyHint 按 orgId 折算为 ADMIN 落点。
+    byRole: { SERVICE_PROVIDER: '/sp/team', AGENT: '/agent/team', ADMIN: '/admin/team' },
     labelKey: 'flow.mirror.goto.teamJoin',
     labelFallback: '前往团队加入审核',
   },
@@ -426,7 +428,12 @@ export const FlowTicketsPage = () => {
     const isInitiator = !!actorId && initiator?.userId === actorId;
 
     const isTeamJoin = detail.bizDomain === 'team_join';
-    const fallbackEntry = resolveDomainEntry(detail.bizDomain, counterpart?.role ?? role);
+    // 🔴 加入管理总台：业务单 orgType=CONSOLE / orgId='console'，镜像单受理方角色却是 SERVICE_PROVIDER。
+    // 按角色映射会落到 /sp/team，而总台的加入申请只在 /admin/team 的跨组织队列里 —— 与侧边栏
+    // 「团队管理」入口不一致，且队列为空。按固定的虚拟组织 id 折算落点，两个入口即同一页面。
+    const isConsoleJoin = isTeamJoin && counterpart?.userId === 'console';
+    const entryRole = isConsoleJoin ? 'ADMIN' : counterpart?.role ?? role;
+    const fallbackEntry = resolveDomainEntry(detail.bizDomain, entryRole);
     const entry =
       isTeamJoin && isInitiator && !isCounterpart
         ? { route: '/user/apply', labelKey: 'flow.mirror.goto.myApply', labelFallback: '查看我的申请' }
@@ -443,7 +450,8 @@ export const FlowTicketsPage = () => {
     // 受理方组织 id：ADMIN 切「代理商视角」却点开一张「加入服务商团队」的工单时，
     // 团队管理页必须按该工单的受理组织取队列，而不是按当前被视察的代理商对象，
     // 否则跨层请求被组织门控拒绝（403）或队列为空、定位不到 JA 申请。
-    if (isTeamJoin && counterpart?.userId) qs.set('org', counterpart.userId);
+    // 管理总台无「组织成员视图」，不带 org；否则深链参数会被误当成视察对象。
+    if (isTeamJoin && counterpart?.userId && !isConsoleJoin) qs.set('org', counterpart.userId);
 
     return {
       note: t('flow.mirror.readonly', '该工单由业务侧自动生成，此处仅查看进度与留痕，操作请在原业务页完成。'),

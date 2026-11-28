@@ -21,6 +21,7 @@
     "@h5design/render": "workspace:*",
     "@h5design/ui": "workspace:*",
     "@h5design/long-text": "workspace:*",
+    "@h5design/member-workspace": "workspace:*",
     "@refinedev/antd": "^5.45.0",
     "@refinedev/core": "^4.57.0",
     "@refinedev/react-router-v6": "^4.5.0",

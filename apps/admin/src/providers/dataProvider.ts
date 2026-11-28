@@ -16,6 +16,8 @@ const POLICY_DENIED_CODES = new Set([
   'PRE_ACTIVE_RESTRICTED',
   'IDENTITY_MATERIAL_REQUIRED',
   'FEATURE_ROLE_FORBIDDEN',
+  // 入团审批：申请方身份资料不全（校验对象是申请方，非登录审批方）
+  'APPLICANT_IDENTITY_INCOMPLETE',
 ]);
 
 /**
@@ -86,16 +88,22 @@ async function parse(res: Response, url?: string): Promise<any> {
     // 命中后由漂移守卫弹友好提示并安排「清登录态 → 跳登录页」，错误文案同步替换为友好提示，
     // 避免 Refine / 业务页把「权限不足，无法访问此资源」这类原始错误直接抛给用户。
     if (res.status === 403 && (body as any)?.code === ROLE_MISMATCH_CODE && (body as any)?.identity) {
-      reportFromServerIdentity((body as any).identity);
-      const err = new Error(IDENTITY_CHANGED_MESSAGE) as Error & {
-        statusCode?: number;
-        url?: string;
-        code?: string;
-      };
-      err.statusCode = 403;
-      err.code = ROLE_MISMATCH_CODE;
-      if (url) err.url = url;
-      throw err;
+      const drifted = reportFromServerIdentity((body as any).identity);
+      // 🔴 只有平台角色「真的变了」才是资质漂移（替换文案 + 打 ROLE_MISMATCH 码）。
+      // 角色未变的 403（典型：入团 USER 经票据进了运营端、访问 ADMIN-only 看板接口）
+      // 只是普通权限不足，不能标成「账号资质已变更」，否则业务页会误显示该文案。
+      if (drifted) {
+        const err = new Error(IDENTITY_CHANGED_MESSAGE) as Error & {
+          statusCode?: number;
+          url?: string;
+          code?: string;
+        };
+        err.statusCode = 403;
+        err.code = ROLE_MISMATCH_CODE;
+        if (url) err.url = url;
+        throw err;
+      }
+      // 未漂移：让下面的通用错误体解析处理，保留服务端原始 message（权限不足…）。
     }
 
     // ★ 会员状态 / 高风险材料 / 角色功能准入被统一策略层拒绝：
@@ -115,6 +123,7 @@ async function parse(res: Response, url?: string): Promise<any> {
             message: typeof bodyAny.message === 'string' ? bodyAny.message : '',
             guide: typeof bodyAny.guide === 'string' ? bodyAny.guide : '/user/account',
             feature: bodyAny.feature,
+            missing: Array.isArray(bodyAny.missing) ? bodyAny.missing : undefined,
             source: 'admin',
           },
         }),

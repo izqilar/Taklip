@@ -157,7 +157,8 @@ async function webFlow(page) {
   );
   ok('A1 字段顺序与共享真源一致（身份证号在出生日期之前）', JSON.stringify(viewOrder) === JSON.stringify(ORDER), viewOrder.join('|'));
 
-  await page.locator('[data-testid="account-edit"]').first().click();
+  // 2026-11-26：各板块独立编辑，证件字段在「身份认证资料」板块
+  await page.locator('[data-testid="section-edit-identity"]').first().click();
   await sleep(600);
 
   const idInput = page.locator('[data-testid="account-idCard"]').first();
@@ -260,7 +261,8 @@ async function adminView(page, view, phone) {
   await openView(page, view);
   if (view !== 'console') await pickObject(page, phone);
 
-  await page.locator('button', { hasText: /^(代管编辑|编辑)$/ }).first().click();
+  // 2026-11-26：各板块独立编辑，精确点「身份认证资料」板块右上角的编辑入口
+  await page.locator('[data-testid="section-action-identity"] button').first().click();
   await sleep(800);
 
   const order = await page.$$eval('[data-testid="panel-identity-material"] > .pfield', (els) =>

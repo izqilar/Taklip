@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { T } from '../../config/theme';
 import { LayerHeader } from './LayerHeader';
 import { LayerSider } from './LayerSider';
@@ -35,6 +36,10 @@ const PageLoading = () => (
  */
 export const AdminLayout = ({ children }: { children: ReactNode }) => {
   const { view, preview, setPreview } = useLayer();
+  const location = useLocation();
+  // 等待授权页是“零团队数据”的受限壳：只渲染页面本身，不挂侧栏 / 顶栏 / 对象检索条，
+  // 避免 PENDING/UNSET/REVOKED 用户仍看到整套业务菜单与升格入口（R-04）。
+  const isWaitingRoute = location.pathname === '/member/waiting';
   const role = getStoredUser<{ role?: string }>()?.role;
   // 对象检索条（视察窗口）：仅在「非自身视角」显示 —— 即 ADMIN 视察他人，
   // 或真实 AGENT 在用户视角视察辖区用户。真实 SERVICE_PROVIDER/AGENT/USER 登录后的
@@ -55,6 +60,17 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
+
+  // 等待授权页：只保留内容区，侧栏/顶栏/对象检索条一律不渲染。
+  if (isWaitingRoute) {
+    return (
+      <div style={{ minHeight: '100vh', background: T.page }}>
+        <main style={{ padding: '20px 24px 32px', minHeight: '100vh' }}>
+          <Suspense fallback={<PageLoading />}>{children}</Suspense>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div

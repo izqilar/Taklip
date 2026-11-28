@@ -63,7 +63,7 @@ export const MessageList = () => {
    * 若用 role==='AGENT' 判定通道，ADMIN 视察时会走全量通道，权威公告就会混入「业务消息」——
    * 这正是本缺陷的根因。故一律以 pathname 判定：
    *   /agent/messages  → 代理商「业务消息」（kind=business，排除 ANNOUNCEMENT）
-   *   /admin/messages  → 总台「消息中心」综合视图（全量，同时承担发布与公告审核职能）
+   *   /admin/messages  → 总台「通知公告」综合视图（全量，同时承担发布与公告审核职能）
    */
   const isAgentView = pathname.startsWith('/agent/');
 
@@ -101,7 +101,7 @@ export const MessageList = () => {
    * 通道互斥（按路由判定，覆盖 ADMIN 视察代理商窗口）：
    *   /agent/messages → kind=business（非 ANNOUNCEMENT），权威公告归「通知公告」页
    *                     （/agent/notices，取 kind=announcement），两页互不交叉。
-   *   /admin/messages → 总台消息中心综合视图，保持全量。
+   *   /admin/messages → 总台通知公告综合视图，保持全量。
    */
   const loadInbox = async () => {
     setLoading(true);
@@ -402,8 +402,8 @@ export const MessageList = () => {
           isAgentView
             ? '代理商 · 业务消息'
             : isAdmin
-              ? '总台 · 消息中心'
-              : '消息中心'
+              ? '总台 · 通知公告'
+              : '通知公告'
         }
       />
 

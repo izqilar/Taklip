@@ -266,8 +266,8 @@ export class AdminController {
    * 与 provider-review（已有服务商的扩展业务资质）是两条不同的队列，勿混用。
    */
   @Get('qualifications')
-  @Roles('ADMIN')
-  @UseGuards(RolesGuard)
+  @OrgAccess('CONSOLE', { requirePerm: 'qualification:manage', requireScope: 'all' })
+  @UseGuards(OrgAccessGuard)
   async listQualifications(@Query('status') status?: string, @Query('kind') kind?: string) {
     const where: any = {};
     if (status) where.status = status;
@@ -785,8 +785,8 @@ export class AdminController {
 
   /** 提现记录列表（ADMIN 全量，支持 ?status=pending 筛选） */
   @Get('withdrawals')
-  @Roles('ADMIN')
-  @UseGuards(RolesGuard)
+  @OrgAccess('CONSOLE', { requirePerm: 'withdrawal:review', requireScope: 'all' })
+  @UseGuards(OrgAccessGuard)
   listWithdrawals(
     @Query('status') status?: string,
     @Query('page') page?: string,
@@ -827,8 +827,8 @@ export class AdminController {
 
   /** 审计留痕列表（ADMIN 全量，可按目标类型/对象/动作过滤） */
   @Get('audit-logs')
-  @Roles('ADMIN')
-  @UseGuards(RolesGuard)
+  @OrgAccess('CONSOLE', { requirePerm: 'finance:reconcile', requireScope: 'all' })
+  @UseGuards(OrgAccessGuard)
   listAuditLogs(
     @Query('targetType') targetType?: string,
     @Query('targetId') targetId?: string,
@@ -845,8 +845,8 @@ export class AdminController {
 
   /** 订单列表（ADMIN 全量） */
   @Get('orders')
-  @Roles('ADMIN')
-  @UseGuards(RolesGuard)
+  @OrgAccess('CONSOLE', { requirePerm: 'order:view', requireScope: 'all' })
+  @UseGuards(OrgAccessGuard)
   listOrders(
     @Query('status') status?: string,
     @Query('buyerId') buyerId?: string,
@@ -867,8 +867,8 @@ export class AdminController {
 
   /** 钱包总览（ADMIN 全量，分页；运营端 wallets 页资源 admin/wallets） */
   @Get('wallets')
-  @Roles('ADMIN')
-  @UseGuards(RolesGuard)
+  @OrgAccess('CONSOLE', { requirePerm: 'finance:view', requireScope: 'all' })
+  @UseGuards(OrgAccessGuard)
   listWallets(
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
@@ -966,8 +966,17 @@ export class AdminController {
   @Get('team')
   @OrgAccess('CONSOLE')
   @UseGuards(OrgAccessGuard)
-  team(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.staff.list('CONSOLE', CONSOLE_ORG_ID, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20);
+  team(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('q') q?: string,
+    @Query('accountStatus') accountStatus?: string,
+    @Query('staffRole') staffRole?: string,
+    @Query('grantState') grantState?: string,
+    @Query('deptId') deptId?: string,
+  ) {
+    return this.staff.list('CONSOLE', CONSOLE_ORG_ID, page ? Number(page) : 1, pageSize ? Number(pageSize) : 20,
+      { q, accountStatus, staffRole, grantState, deptId });
   }
 
   @Get('team/role-pool')
@@ -1003,6 +1012,34 @@ export class AdminController {
   @UseGuards(OrgAccessGuard)
   deleteStaff(@Req() req: AdminRequest, @Param('id') id: string) {
     return this.staff.remove(req.user, 'CONSOLE', CONSOLE_ORG_ID, id);
+  }
+
+  /** 授权候选项（Q6）：三层岗位/权限/范围/默认，来自 core 真源，前端授权抽屉统一消费 */
+  @Get('authorization/options')
+  @OrgAccess('CONSOLE', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  authorizationOptions(@Query('serviceType') serviceType?: string) {
+    return this.staff.authorizationOptions('CONSOLE', serviceType);
+  }
+
+  /** 授权：为有效成员分配岗位 / 功能权限 / 数据范围（授权态 → GRANTED） */
+  @Post('team/:id/grant')
+  @OrgAccess('CONSOLE', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  grantStaff(
+    @Req() req: AdminRequest,
+    @Param('id') id: string,
+    @Body() body: { staffRole?: string; funcPerms?: string[]; dataScope?: string; serviceType?: string },
+  ) {
+    return this.staff.grant(req.user, 'CONSOLE', CONSOLE_ORG_ID, id, body ?? {});
+  }
+
+  /** 撤销授权：清空功能权限并留痕（授权态 → REVOKED，立即失去工作台准入） */
+  @Post('team/:id/grant/revoke')
+  @OrgAccess('CONSOLE', { requirePerm: 'team:manage' })
+  @UseGuards(OrgAccessGuard)
+  revokeStaffGrant(@Req() req: AdminRequest, @Param('id') id: string, @Body() body: { reason?: string }) {
+    return this.staff.revokeGrant(req.user, 'CONSOLE', CONSOLE_ORG_ID, id, body?.reason);
   }
 
   /** 员工操作时间线（P3 可视化）：总台层成员审计，受 OrgAccess 保护 */

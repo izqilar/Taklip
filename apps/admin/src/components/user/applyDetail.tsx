@@ -25,7 +25,9 @@ const A = (k: string, zh: string) => t(`common:userCenter.apply.${k}`, zh);
 const dt = (v: any) => (v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '—');
 
 export type ApplyKind = 'JOIN' | 'SETTLE';
-export type OrgLayer = 'PROVIDER' | 'AGENT';
+/** CONSOLE = 管理总台（平台自有虚拟团队，orgId 固定 'console'）。
+ *  与 web `ApplyForm.tsx` 的 OrgLayer 严格同枚举：仅「加入」隧道可选，无辖区、无归属团队。 */
+export type OrgLayer = 'PROVIDER' | 'AGENT' | 'CONSOLE';
 
 /** 「我的申请」行视图模型（两个运营端视角各自把接口数据映射成该形状） */
 export interface ApplyRowView {

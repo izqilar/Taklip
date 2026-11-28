@@ -84,8 +84,9 @@ export const ACCOUNT_NAV: Record<LayerKey, { links: AccountLink[]; tools: Accoun
     tools: [
       { label: '区域管理', to: '/regions' },
       { label: '数据导出', to: '/admin/users' },
-      { label: '公告管理', to: '/admin/messages' },
-      { label: '反馈中心', to: '/admin/feedback' },
+      { label: '通知公告', to: '/admin/messages' },
+      { label: '服务评价', to: '/admin/service-evaluations' },
+      { label: '业务反馈', to: '/admin/business-feedback' },
       { label: '账户详情', to: '/account/profile' },
     ],
   },

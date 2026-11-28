@@ -90,3 +90,13 @@ Aliyun OCR API.txt
 .workbuddy/tmp_*
 # 构建校验临时产物（vite build --outDir .verify-dist，用于绕开构建目录占用校验）
 .verify-dist/
+
+# 浏览器/E2E 探针产物与一次性诊断脚本（截图、临时配置快照、算法草稿）
+.tmp_probe/
+.workbuddy/tmp*/
+apps/web/vite.config.ts.timestamp-*.mjs
+dfs_binary_tree.py
+scripts/_e2e_*.png
+scripts/_guard_*.png
+scripts/_verify_*.png
+scripts/_shot_*.png

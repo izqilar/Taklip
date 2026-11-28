@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -52,8 +53,11 @@ export function AiPolishProvider({
   const [defaultVendor, setDefaultVendor] = useState<string | undefined>();
   const [roles, setRoles] = useState<AiRenderRoleLite[]>([]);
   const merged: AiPolishMessages = { ...DEFAULT_MESSAGES, ...(messages ?? {}) };
+  /** 最近一次 config/roles 拉取时间（focus / visibilitychange 兜底重拉的节流依据） */
+  const lastLoadAtRef = useRef(0);
 
   const load = useCallback(async () => {
+    lastLoadAtRef.current = Date.now();
     const f = fetchImpl ?? fetch;
     const headers: Record<string, string> = {};
     if (getToken) {
@@ -76,6 +80,12 @@ export function AiPolishProvider({
   }, [baseUrl, getToken, fetchImpl]);
 
   useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** 页面重新可见 / 聚焦时的兜底重拉（1.5s 节流，避免 visibilitychange + focus 双触发重复请求） */
+  const reloadThrottled = useCallback(() => {
+    if (Date.now() - lastLoadAtRef.current < 1500) return;
     void load();
   }, [load]);
 
@@ -102,6 +112,12 @@ export function AiPolishProvider({
       if (v !== lastVersion) {
         lastVersion = v;
         void load();
+      } else {
+        // 🔴 跨端兜底：web(:5173) 与 admin(:5174) 的 localStorage 互相隔离，
+        //    运营端「模型接入」启用/停用后写的版本戳到不了 web 端 ⇒ web 端 Provider
+        //    一直缓存旧的 globalEnabled，出现「运营端有 AI 润色按钮、web 端同字段没有」。
+        //    页面重新可见时无条件重拉一次 config，保证两端按钮显隐最终一致。
+        reloadThrottled();
       }
     };
     const onFocus = () => {
@@ -109,6 +125,8 @@ export function AiPolishProvider({
       if (v !== lastVersion) {
         lastVersion = v;
         void load();
+      } else {
+        reloadThrottled();
       }
     };
 
@@ -120,7 +138,7 @@ export function AiPolishProvider({
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onFocus);
     };
-  }, [load]);
+  }, [load, reloadThrottled]);
 
   const resolveRole = useCallback(
     (scene?: string, role?: string): AiRenderRoleLite | undefined => {
